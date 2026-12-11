@@ -133,7 +133,8 @@ fun NavGraph(
     val voicePrefs = remember { GeminiVoicePreferences(context.applicationContext) }
     val aiChefRepository = remember { AiChefRepository(context.applicationContext) }
     val communityRepository = remember { CommunityRepository(context.applicationContext) }
-    val authSession by authRepository.sessionFlow.collectAsState(initial = AuthSessionState())
+    val initialAuthSession = remember(authRepository) { authRepository.getInitialSessionState() }
+    val authSession by authRepository.sessionFlow.collectAsState(initial = initialAuthSession)
     val userPrefs by prefsRepo.preferencesFlow.collectAsState(initial = UserPreferencesState())
     val selectedVoiceId by voicePrefs.selectedVoiceId.collectAsState(initial = GeminiVoiceCatalog.voices.first().id)
     val favoriteIds by recipeRepository.favoriteIds.collectAsState(initial = emptySet())

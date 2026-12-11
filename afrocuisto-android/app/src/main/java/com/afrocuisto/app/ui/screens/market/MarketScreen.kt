@@ -94,10 +94,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.R
-import com.afrocuisto.app.data.model.BoutiqueProduct
 import com.afrocuisto.app.data.model.MarketCurrency
 import com.afrocuisto.app.data.model.ShoppingItem
-import com.afrocuisto.app.data.repository.BoutiqueRepository
 import com.afrocuisto.app.data.repository.ShoppingRepository
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.AfroPullToRefreshBox
@@ -119,11 +117,6 @@ import java.util.Locale
 private val MarketRadius28 = RoundedCornerShape(28.dp)
 private val MarketTopSheetRadius28 = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
-private enum class MarketTab {
-    BOUTIQUE,
-    ACTIVE
-}
-
 private enum class ActiveListFilter(val label: String) {
     ALL("Tout"),
     PENDING("À acheter"),
@@ -142,8 +135,7 @@ private val QUICK_QUANTITIES = listOf("250 g", "500 g", "1 kg", "1 boîte", "1 b
 
 @Composable
 fun MarketScreen(
-    repository: ShoppingRepository = remember { ShoppingRepository() },
-    boutiqueRepository: BoutiqueRepository = remember { BoutiqueRepository() }
+    repository: ShoppingRepository = remember { ShoppingRepository() }
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = isAfroDarkTheme()
@@ -153,19 +145,11 @@ fun MarketScreen(
     val archivedItems by repository.archivedItems.collectAsState()
     val currency by repository.currency.collectAsState()
 
-    val boutiqueProducts by boutiqueRepository.products.collectAsState()
-    val boutiqueCart by boutiqueRepository.cart.collectAsState()
-    val boutiqueOrders by boutiqueRepository.orders.collectAsState()
-
-    var selectedTab by remember { mutableStateOf(MarketTab.BOUTIQUE) }
     var showArchivesInList by remember { mutableStateOf(false) }
     var activeFilter by remember { mutableStateOf(ActiveListFilter.ALL) }
     var searchOrQuickName by remember { mutableStateOf("") }
 
     var editorTarget by remember { mutableStateOf<MarketEditorTarget?>(null) }
-    var selectedBoutiqueProduct by remember { mutableStateOf<BoutiqueProduct?>(null) }
-    var showBoutiqueCartSheet by remember { mutableStateOf(false) }
-    var showBoutiqueOrdersSheet by remember { mutableStateOf(false) }
     var showClearArchivesDialog by remember { mutableStateOf(false) }
     var archiveBannerMessage by remember { mutableStateOf<String?>(null) }
 
@@ -231,127 +215,29 @@ fun MarketScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             EditorialPageHeader(
-                title = if (selectedTab == MarketTab.BOUTIQUE) "Mon panier" else "Ma liste",
+                title = "Ma liste",
                 trailingAction = {
-                    AnimatedContent(
-                        targetState = selectedTab,
-                        transitionSpec = {
-                            val forward = targetState == MarketTab.ACTIVE
-                            (slideInHorizontally(tween(240)) { if (forward) it / 4 else -it / 4 } +
-                                fadeIn(tween(240)) +
-                                scaleIn(initialScale = 0.94f, animationSpec = tween(240)))
-                                .togetherWith(
-                                    slideOutHorizontally(tween(180)) { if (forward) -it / 4 else it / 4 } +
-                                        fadeOut(tween(180)) +
-                                        scaleOut(targetScale = 0.94f, animationSpec = tween(180))
+                    Surface(
+                        shape = MarketRadius28,
+                        color = AfroOrange.copy(alpha = 0.14f)
+                    ) {
+                        AnimatedContent(
+                            targetState = if (showArchivesInList) archivedItems.size else pendingItems.size,
+                            transitionSpec = {
+                                (scaleIn(spring(dampingRatio = 0.65f)) + fadeIn()).togetherWith(
+                                    scaleOut() + fadeOut()
                                 )
-                                .using(SizeTransform(clip = false))
-                        },
-                        label = "marketHeaderTrailingTransition"
-                    ) { tab ->
-                        if (tab == MarketTab.BOUTIQUE) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                // Bouton conditionnel "Mes commandes" uniquement sur Boutique
-                                Surface(
-                                    shape = MarketRadius28,
-                                    color = if (isDark) colorScheme.surfaceVariant else Color(0xFFF1F5F9),
-                                    border = BorderStroke(1.dp, if (isDark) colorScheme.outline else Color(0xFFE2E8F0)),
-                                    modifier = Modifier.afroSpringClickable(
-                                        pressedScale = 0.94f,
-                                        haptic = AfroHapticKind.SELECTION
-                                    ) { showBoutiqueOrdersSheet = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_solar_clipboard_list_linear),
-                                            contentDescription = "Mes commandes",
-                                            tint = colorScheme.onSurface,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = if (boutiqueOrders.isNotEmpty()) {
-                                                "Mes commandes (${boutiqueOrders.size})"
-                                            } else {
-                                                "Mes commandes"
-                                            },
-                                            fontSize = 11.5.sp,
-                                            lineHeight = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colorScheme.onSurface
-                                        )
-                                    }
-                                }
-
-                                // Bouton Panier Boutique sur la même ligne que le titre
-                                val cartTotalCount = boutiqueCart.sumOf { it.quantity }
-                                Surface(
-                                    shape = MarketRadius28,
-                                    color = AfroOrange.copy(alpha = 0.14f),
-                                    border = BorderStroke(1.dp, AfroOrange.copy(alpha = 0.35f)),
-                                    modifier = Modifier.afroSpringClickable(
-                                        pressedScale = 0.92f,
-                                        haptic = AfroHapticKind.SELECTION
-                                    ) { showBoutiqueCartSheet = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(
-                                                id = if (cartTotalCount > 0) R.drawable.ic_solar_bag_bold else R.drawable.ic_solar_bag_linear
-                                            ),
-                                            contentDescription = "Panier Boutique",
-                                            tint = AfroOrange,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        if (cartTotalCount > 0) {
-                                            Surface(shape = CircleShape, color = AfroOrange) {
-                                                Text(
-                                                    text = "$cartTotalCount",
-                                                    fontSize = 10.5.sp,
-                                                    lineHeight = 12.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color.White,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Surface(
-                                shape = MarketRadius28,
-                                color = AfroOrange.copy(alpha = 0.14f)
-                            ) {
-                                AnimatedContent(
-                                    targetState = if (showArchivesInList) archivedItems.size else pendingItems.size,
-                                    transitionSpec = {
-                                        (scaleIn(spring(dampingRatio = 0.65f)) + fadeIn()).togetherWith(
-                                            scaleOut() + fadeOut()
-                                        )
-                                    },
-                                    label = "marketPendingCounter"
-                                ) { count ->
-                                    Text(
-                                        text = if (showArchivesInList) "$count archivés" else "$count à acheter",
-                                        fontSize = 12.sp,
-                                        lineHeight = 14.sp,
-                                        color = AfroOrange,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
+                            },
+                            label = "marketPendingCounter"
+                        ) { count ->
+                            Text(
+                                text = if (showArchivesInList) "$count archivés" else "$count à acheter",
+                                fontSize = 12.sp,
+                                lineHeight = 14.sp,
+                                color = AfroOrange,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
                         }
                     }
                 }
@@ -363,17 +249,17 @@ fun MarketScreen(
                     EditorialSearchBar(
                         value = searchOrQuickName,
                         onValueChange = { searchOrQuickName = it },
-                        placeholder = when {
-                            selectedTab == MarketTab.BOUTIQUE -> "Rechercher ingrédient, fruit, légume..."
-                            showArchivesInList -> "Rechercher dans les archives..."
-                            else -> "Rechercher ou ajouter (ex: Gombo...)"
+                        placeholder = if (showArchivesInList) {
+                            "Rechercher dans les archives..."
+                        } else {
+                            "Rechercher ou ajouter (ex: Gombo...)"
                         },
                         leadingIcon = null,
                         shape = MarketRadius28,
                         modifier = Modifier.weight(1f)
                     )
 
-                    if (selectedTab == MarketTab.ACTIVE && !showArchivesInList) {
+                    if (!showArchivesInList) {
                         Spacer(modifier = Modifier.width(10.dp))
 
                         Surface(
@@ -407,27 +293,9 @@ fun MarketScreen(
                 }
             }
 
-            // Segmented Switcher: Boutique vs Ma liste (Archives intégrées dans Ma liste)
-            MarketTabSwitcher(
-                selectedTab = selectedTab,
-                activeCount = items.size,
-                onSelectTab = { tab ->
-                    if (tab != selectedTab) {
-                        haptics.selectionTick()
-                        selectedTab = tab
-                    }
-                },
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
-            )
-
-            // Sous-sélecteur Ma liste / Archives uniquement sur l'onglet Ma liste
-            AnimatedVisibility(
-                visible = selectedTab == MarketTab.ACTIVE,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Row(
-                    modifier = Modifier
+            // Sous-sélecteur Ma liste / Archives
+            Row(
+                modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -465,7 +333,6 @@ fun MarketScreen(
                         }
                     }
                 }
-            }
 
             // Confirmation banner right after archiving
             AnimatedVisibility(
@@ -516,7 +383,6 @@ fun MarketScreen(
                                     .clip(MarketRadius28)
                                     .clickable {
                                         haptics.selectionTick()
-                                        selectedTab = MarketTab.ACTIVE
                                         showArchivesInList = true
                                         archiveBannerMessage = null
                                     }
@@ -536,26 +402,14 @@ fun MarketScreen(
                     .weight(1f)
             ) {
             AnimatedContent(
-                targetState = selectedTab to showArchivesInList,
+                targetState = showArchivesInList,
                 transitionSpec = {
                     fadeIn(tween(220)) togetherWith fadeOut(tween(180))
                 },
                 label = "marketTabContent",
                 modifier = Modifier.fillMaxSize()
-            ) { (tab, showArchives) ->
+            ) { showArchives ->
                 when {
-                    tab == MarketTab.BOUTIQUE -> {
-                        BoutiqueContent(
-                            products = boutiqueProducts,
-                            cart = boutiqueCart,
-                            searchQuery = searchOrQuickName,
-                            currency = currency,
-                            onAddProduct = { product -> boutiqueRepository.addToCart(product, 1) },
-                            onUpdateQuantity = { id, qty -> boutiqueRepository.updateQuantity(id, qty) },
-                            onOpenProductDetail = { product -> selectedBoutiqueProduct = product }
-                        )
-                    }
-
                     !showArchives -> {
                         ActiveMarketContent(
                             items = items,
@@ -628,7 +482,7 @@ fun MarketScreen(
 
         // Sticky Bottom Archive Dock when 1+ items are marked on the Active list
         AnimatedVisibility(
-            visible = selectedTab == MarketTab.ACTIVE && !showArchivesInList && checkedItems.isNotEmpty(),
+            visible = !showArchivesInList && checkedItems.isNotEmpty(),
             enter = slideInVertically(
                 initialOffsetY = { it },
                 animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
@@ -721,49 +575,6 @@ fun MarketScreen(
                         Text("Annuler")
                     }
                 }
-            )
-        }
-
-        selectedBoutiqueProduct?.let { product ->
-            BoutiqueProductDetailSheet(
-                product = product,
-                currency = currency,
-                onDismiss = { selectedBoutiqueProduct = null },
-                onAddToCart = { qty, note -> boutiqueRepository.addToCart(product, qty, note) },
-                onAddToShoppingList = {
-                    repository.addItem(
-                        name = product.name,
-                        quantity = product.unitLabel,
-                        category = product.category.label,
-                        price = product.priceFcfa
-                    )
-                    archiveBannerMessage = "« ${product.name} » ajouté à Ma liste"
-                }
-            )
-        }
-
-        if (showBoutiqueCartSheet) {
-            BoutiqueCartSheet(
-                cart = boutiqueCart,
-                currency = currency,
-                onDismiss = { showBoutiqueCartSheet = false },
-                onUpdateQuantity = { id, qty -> boutiqueRepository.updateQuantity(id, qty) },
-                onPlaceOrder = { slot, addr, method ->
-                    boutiqueRepository.placeOrder(
-                        deliverySlot = slot,
-                        address = addr,
-                        paymentMethod = method
-                    )
-                }
-            )
-        }
-
-        if (showBoutiqueOrdersSheet) {
-            BoutiqueOrdersSheet(
-                orders = boutiqueOrders,
-                currency = currency,
-                onDismiss = { showBoutiqueOrdersSheet = false },
-                onMarkDelivered = { orderId -> boutiqueRepository.markOrderDelivered(orderId) }
             )
         }
     }
@@ -1383,85 +1194,6 @@ private fun MarketBudgetDashboardCard(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = AfroOrange
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarketTabSwitcher(
-    selectedTab: MarketTab,
-    activeCount: Int,
-    onSelectTab: (MarketTab) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
-    val trackBg = if (isDark) colorScheme.surfaceVariant else Color(0xFFE9EEF5)
-    val pillBg = if (isDark) colorScheme.surface else Color.White
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .clip(MarketRadius28)
-            .background(trackBg)
-            .padding(4.dp)
-    ) {
-        val tabWidth = maxWidth / 2
-        val targetOffset = if (selectedTab == MarketTab.BOUTIQUE) 0.dp else tabWidth
-        val pillOffset by animateDpAsState(
-            targetValue = targetOffset,
-            animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
-            label = "marketTabOffset"
-        )
-
-        Surface(
-            modifier = Modifier
-                .offset(x = pillOffset)
-                .width(tabWidth)
-                .fillMaxHeight(),
-            shape = MarketRadius28,
-            color = pillBg,
-            shadowElevation = if (isDark) 0.dp else 2.dp
-        ) {}
-
-        Row(modifier = Modifier.fillMaxSize()) {
-            listOf(
-                Triple(MarketTab.BOUTIQUE, "Boutique", R.drawable.ic_solar_bag_linear),
-                Triple(MarketTab.ACTIVE, "Ma liste ($activeCount)", R.drawable.ic_solar_clipboard_list_linear)
-            ).forEach { (tab, label, iconRes) ->
-                val isSelected = tab == selectedTab
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) colorScheme.onSurface else colorScheme.onSurfaceVariant,
-                    label = "marketTabColor"
-                )
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(MarketRadius28)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onSelectTab(tab) },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        painter = painterResource(id = iconRes),
-                        contentDescription = null,
-                        tint = if (isSelected) AfroOrange else colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = label,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = textColor
                     )
                 }
             }

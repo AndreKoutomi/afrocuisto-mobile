@@ -275,7 +275,8 @@ fun ProfileScreen(
 
     val prefsRepo = userPreferencesRepository ?: remember { UserPreferencesRepository(context.applicationContext) }
     val authRepo = authRepository ?: remember { AuthRepository(context.applicationContext, prefsRepo) }
-    val authSession by authRepo.sessionFlow.collectAsState(initial = AuthSessionState())
+    val initialAuthSession = remember(authRepo) { authRepo.getInitialSessionState() }
+    val authSession by authRepo.sessionFlow.collectAsState(initial = initialAuthSession)
     val voicePrefs = remember { GeminiVoicePreferences(context.applicationContext) }
     val bugReportRepo = remember { BugReportRepository(context.applicationContext) }
     val otaManager = remember { OtaUpdateManager(context.applicationContext) }
@@ -2059,14 +2060,10 @@ private fun AccountDetailsBottomSheet(
                         }
                     ) {
                         Text(
-                            text = when {
-                                authSession.isAuthenticated && authSession.isEmailVerified -> "Compte vérifié"
-                                authSession.isAuthenticated -> "Compte connecté"
-                                else -> "Session invité"
-                            },
+                            text = if (authSession.isEmailVerified) "Compte vérifié" else "Compte connecté",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (authSession.isAuthenticated) AccentEmerald else AfroOrange,
+                            color = AccentEmerald,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
@@ -2094,7 +2091,7 @@ private fun AccountDetailsBottomSheet(
                     HorizontalDivider(color = palette.border)
                     AccountInfoDetailRow(
                         label = "Adresse e-mail",
-                        value = authSession.email.ifBlank { "Non renseignée (mode invité)" },
+                        value = authSession.email.ifBlank { "Compte connecté" },
                         palette = palette
                     )
                     HorizontalDivider(color = palette.border)

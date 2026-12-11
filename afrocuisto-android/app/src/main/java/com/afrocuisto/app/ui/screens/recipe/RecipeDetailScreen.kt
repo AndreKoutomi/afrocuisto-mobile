@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
@@ -300,6 +301,7 @@ fun RecipeDetailScreen(
     var addedToastVersion by remember(recipe.id) { mutableIntStateOf(0) }
 
     var activeStep by remember(recipe.id) { mutableIntStateOf(0) }
+    var expandedStep by remember(recipe.id) { mutableStateOf<Int?>(null) }
     var completedSteps by remember(recipe.id) { mutableStateOf(emptySet<Int>()) }
     var isDescriptionExpanded by remember(recipe.id) { mutableStateOf(false) }
     var isChefSecretExpanded by remember(recipe.id) { mutableStateOf(true) }
@@ -1320,29 +1322,45 @@ fun RecipeDetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     recipe.steps.forEachIndexed { index, step ->
                         val isActive = index == activeStep
+                        val isExpanded = index == expandedStep
                         val isCompleted = index in completedSteps
+                        val isLastStep = index == recipe.steps.lastIndex
                         val stepDuration = remember(step) { parseDurationFromText(step) }
 
                         PreparationStepCard(
                             stepIndex = index,
+                            isLastStep = isLastStep,
                             stepText = step,
                             isActive = isActive,
+                            isExpanded = isExpanded,
                             isCompleted = isCompleted,
                             stepDuration = stepDuration,
                             palette = palette,
-                            onSelectStep = {
+                            onToggleExpand = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                activeStep = index
+                                expandedStep = if (expandedStep == index) null else index
                             },
-                            onToggleComplete = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                if (isCompleted) {
-                                    completedSteps = completedSteps - index
-                                } else {
+                            onPreviousStep = {
+                                if (index > 0) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val prev = index - 1
+                                    completedSteps = completedSteps - prev
+                                    activeStep = prev
+                                    expandedStep = prev
+                                }
+                            },
+                            onNextStep = {
+                                if (isLastStep) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     completedSteps = completedSteps + index
-                                    if (index < recipe.steps.lastIndex) {
-                                        activeStep = index + 1
-                                    }
+                                    expandedStep = null
+                                    showSuccessCelebration = true
+                                } else {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val next = index + 1
+                                    completedSteps = completedSteps + index
+                                    activeStep = next
+                                    expandedStep = next
                                 }
                             },
                             onStartStepTimer = { duration ->
@@ -1355,60 +1373,41 @@ fun RecipeDetailScreen(
                     }
                 }
 
-                if (recipe.steps.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                val allStepsCompleted = recipe.steps.isNotEmpty() && completedSteps.size == recipe.steps.size
+                AnimatedVisibility(
+                    visible = allStepsCompleted && !showSuccessCelebration,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Button(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            completedSteps = emptySet()
+                            activeStep = 0
+                            expandedStep = null
+                        },
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AccentEmerald,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp)
+                            .height(48.dp)
                     ) {
-                        Button(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                activeStep = (activeStep - 1).coerceAtLeast(0)
-                            },
-                            enabled = activeStep > 0,
-                            shape = RoundedCornerShape(28.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.elevatedCard,
-                                contentColor = palette.ink,
-                                disabledContainerColor = palette.elevatedCard.copy(alpha = 0.5f),
-                                disabledContentColor = palette.muted.copy(alpha = 0.5f)
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Text("Précédente", fontWeight = FontWeight.Bold)
-                        }
-
-                        val isLastStep = activeStep == recipe.steps.lastIndex
-                        Button(
-                            onClick = {
-                                if (isLastStep) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    completedSteps = recipe.steps.indices.toSet()
-                                    showSuccessCelebration = true
-                                } else {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    completedSteps = completedSteps + activeStep
-                                    activeStep = (activeStep + 1).coerceAtMost(recipe.steps.lastIndex)
-                                }
-                            },
-                            shape = RoundedCornerShape(28.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isLastStep) AccentEmerald else AfroOrange,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        ) {
-                            Text(
-                                text = if (isLastStep) "Terminé" else "Étape suivante",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Reprendre",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 
@@ -2229,31 +2228,39 @@ private fun IngredientSelectableRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PreparationStepCard(
     stepIndex: Int,
+    isLastStep: Boolean,
     stepText: String,
     isActive: Boolean,
+    isExpanded: Boolean,
     isCompleted: Boolean,
     stepDuration: ParsedDuration?,
     palette: RecipeDetailPalette,
-    onSelectStep: () -> Unit,
-    onToggleComplete: () -> Unit,
+    onToggleExpand: () -> Unit,
+    onPreviousStep: () -> Unit,
+    onNextStep: () -> Unit,
     onStartStepTimer: (ParsedDuration) -> Unit
 ) {
+    val isCardActive = isActive && !isCompleted
+    val canGoPrevious = isCardActive && stepIndex > 0
+    val canGoNext = isCardActive
+
     val cardBg = when {
-        isActive -> palette.warmSurface
-        isCompleted -> palette.emeraldSoft.copy(alpha = 0.45f)
+        isCompleted -> palette.border.copy(alpha = 0.45f)
+        isCardActive -> palette.warmSurface
         else -> palette.elevatedCard
     }
     val cardBorder = when {
-        isActive -> AfroOrange.copy(alpha = 0.55f)
-        isCompleted -> palette.emeraldBorder
+        isCompleted -> palette.border.copy(alpha = 0.7f)
+        isCardActive -> AfroOrange.copy(alpha = 0.55f)
         else -> palette.border
     }
     val badgeBg = when {
-        isCompleted -> AccentEmerald
-        isActive -> AfroOrange
+        isCompleted -> palette.muted.copy(alpha = 0.28f)
+        isCardActive -> AfroOrange
         else -> palette.sheet
     }
 
@@ -2261,7 +2268,7 @@ private fun PreparationStepCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onSelectStep),
+            .clickable(onClick = onToggleExpand),
         shape = RoundedCornerShape(28.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder)
@@ -2269,6 +2276,7 @@ private fun PreparationStepCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize()
                 .padding(14.dp)
         ) {
             Row(verticalAlignment = Alignment.Top) {
@@ -2278,26 +2286,25 @@ private fun PreparationStepCard(
                         .clip(CircleShape)
                         .background(badgeBg)
                         .then(
-                            if (!isActive && !isCompleted) {
+                            if (!isCardActive && !isCompleted) {
                                 Modifier.border(1.dp, palette.border, CircleShape)
                             } else {
                                 Modifier
                             }
-                        )
-                        .clickable(onClick = onToggleComplete),
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isCompleted) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Étape terminée",
-                            tint = Color.White,
+                            tint = palette.muted,
                             modifier = Modifier.size(16.dp)
                         )
                     } else {
                         Text(
                             text = "${stepIndex + 1}",
-                            color = if (isActive) Color.White else AfroOrange,
+                            color = if (isCardActive) Color.White else AfroOrange,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -2310,85 +2317,104 @@ private fun PreparationStepCard(
                     Text(
                         text = stepText,
                         color = when {
-                            isCompleted && !isActive -> palette.muted
-                            isActive -> palette.ink
+                            isCompleted -> palette.muted
+                            isCardActive -> palette.ink
                             else -> palette.secondary
                         },
                         fontSize = 14.sp,
                         lineHeight = 22.sp,
-                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                        textDecoration = if (isCompleted && !isActive) TextDecoration.LineThrough else TextDecoration.None
+                        fontWeight = if (isCardActive) FontWeight.SemiBold else FontWeight.Normal,
+                        textDecoration = TextDecoration.None,
+                        maxLines = if (isExpanded) Int.MAX_VALUE else 3,
+                        overflow = TextOverflow.Ellipsis
                     )
 
-                    if (isActive || stepDuration != null) {
-                        AnimatedVisibility(
-                            visible = isActive,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
+                    AnimatedVisibility(
+                        visible = isExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.padding(top = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(top = 10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (stepDuration != null) {
-                                    Surface(
-                                        shape = ExpressivePillShape,
-                                        color = AfroOrange,
-                                        modifier = Modifier
-                                            .clip(ExpressivePillShape)
-                                            .clickable { onStartStepTimer(stepDuration) }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Timer,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Spacer(Modifier.width(5.dp))
-                                            Text(
-                                                text = "Minuteur · ${stepDuration.label}",
-                                                color = Color.White,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-
+                            if (stepDuration != null) {
                                 Surface(
                                     shape = ExpressivePillShape,
-                                    color = if (isCompleted) AccentEmerald.copy(alpha = 0.15f) else palette.sheet,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isCompleted) AccentEmerald else palette.border
-                                    ),
+                                    color = if (isCardActive) AfroOrange else palette.muted.copy(alpha = 0.2f),
                                     modifier = Modifier
                                         .clip(ExpressivePillShape)
-                                        .clickable(onClick = onToggleComplete)
+                                        .clickable(enabled = isCardActive) { onStartStepTimer(stepDuration) }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Check,
+                                            imageVector = Icons.Default.Timer,
                                             contentDescription = null,
-                                            tint = if (isCompleted) AccentEmerald else palette.muted,
+                                            tint = if (isCardActive) Color.White else palette.muted.copy(alpha = 0.6f),
                                             modifier = Modifier.size(14.dp)
                                         )
-                                        Spacer(Modifier.width(4.dp))
+                                        Spacer(Modifier.width(5.dp))
                                         Text(
-                                            text = if (isCompleted) "Fait" else "Marquer fait",
-                                            color = if (isCompleted) AccentEmerald else palette.ink,
+                                            text = "Minuteur · ${stepDuration.label}",
+                                            color = if (isCardActive) Color.White else palette.muted.copy(alpha = 0.6f),
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
+                                }
+                            }
+
+                            if (stepIndex > 0) {
+                                Surface(
+                                    shape = ExpressivePillShape,
+                                    color = if (canGoPrevious) palette.sheet else palette.sheet.copy(alpha = 0.45f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (canGoPrevious) palette.border else palette.border.copy(alpha = 0.5f)
+                                    ),
+                                    modifier = Modifier
+                                        .clip(ExpressivePillShape)
+                                        .clickable(enabled = canGoPrevious, onClick = onPreviousStep)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Précédent",
+                                            color = if (canGoPrevious) palette.ink else palette.muted.copy(alpha = 0.55f),
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                shape = ExpressivePillShape,
+                                color = when {
+                                    !canGoNext -> palette.muted.copy(alpha = 0.2f)
+                                    isLastStep -> AccentEmerald
+                                    else -> AfroOrange
+                                },
+                                modifier = Modifier
+                                    .clip(ExpressivePillShape)
+                                    .clickable(enabled = canGoNext, onClick = onNextStep)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isLastStep) "Terminé" else "Suivant",
+                                        color = if (canGoNext) Color.White else palette.muted.copy(alpha = 0.55f),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         }

@@ -293,26 +293,70 @@ class AuthRepository(
     val sessionFlow: Flow<AuthSessionState> = appContext.afroAuthDataStore.data
         .catch { emit(emptyPreferences()) }
         .map { prefs ->
+            val cached = lastRefreshedSession
             val decryptedAccess = SecureTokenVault.decrypt(prefs[Keys.ACCESS_TOKEN_ENC])
+                .ifBlank { cached?.accessToken.orEmpty() }
             val decryptedRefresh = SecureTokenVault.decrypt(prefs[Keys.REFRESH_TOKEN_ENC])
+                .ifBlank { cached?.refreshToken.orEmpty() }
+            val storedUserId = prefs[Keys.USER_ID].orEmpty().ifBlank { cached?.userId.orEmpty() }
+            val storedEmail = prefs[Keys.EMAIL].orEmpty().ifBlank { cached?.email.orEmpty() }
+            val storedName = prefs[Keys.DISPLAY_NAME].orEmpty().ifBlank { cached?.displayName.orEmpty() }
             val rawStatus = AuthStatus.fromId(prefs[Keys.STATUS])
-            val effectiveStatus = if (rawStatus == AuthStatus.AUTHENTICATED && decryptedAccess.isBlank()) {
-                AuthStatus.GUEST
+            val effectiveStatus = if (
+                rawStatus == AuthStatus.AUTHENTICATED ||
+                storedUserId.isNotBlank() ||
+                storedEmail.isNotBlank() ||
+                hasCompletedAuthGateSync()
+            ) {
+                AuthStatus.AUTHENTICATED
             } else {
                 rawStatus
             }
-            AuthSessionState(
+            val state = AuthSessionState(
                 status = effectiveStatus,
-                userId = prefs[Keys.USER_ID].orEmpty(),
-                email = prefs[Keys.EMAIL].orEmpty(),
-                displayName = prefs[Keys.DISPLAY_NAME].orEmpty(),
+                userId = storedUserId,
+                email = storedEmail,
+                displayName = storedName,
                 accessToken = decryptedAccess,
                 refreshToken = decryptedRefresh,
-                expiresAtEpochSec = prefs[Keys.EXPIRES_AT_SEC] ?: 0L,
+                expiresAtEpochSec = prefs[Keys.EXPIRES_AT_SEC] ?: cached?.expiresAtEpochSec ?: 0L,
                 hasCompletedAuthGate = prefs[Keys.AUTH_GATE_COMPLETED] ?: hasCompletedAuthGateSync(),
                 isEmailVerified = prefs[Keys.EMAIL_VERIFIED] ?: true
             )
+            if (state.isAuthenticated && (state.userId.isNotBlank() || state.email.isNotBlank())) {
+                setAuthGateSync(
+                    completed = true,
+                    userId = state.userId,
+                    email = state.email,
+                    displayName = state.displayName,
+                    emailVerified = state.isEmailVerified
+                )
+            }
+            state
         }
+
+    fun getInitialSessionState(): AuthSessionState {
+        lastRefreshedSession?.let { if (it.isAuthenticated) return it }
+        val sp = appContext.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+        val isAuth = sp.getBoolean(SYNC_KEY_AUTH_GATE, false) &&
+            sp.getBoolean(SYNC_KEY_IS_AUTHENTICATED, false)
+        val uid = sp.getString(SYNC_KEY_USER_ID, "").orEmpty()
+        val email = sp.getString(SYNC_KEY_EMAIL, "").orEmpty()
+        val name = sp.getString(SYNC_KEY_DISPLAY_NAME, "").orEmpty()
+        val verified = sp.getBoolean(SYNC_KEY_EMAIL_VERIFIED, true)
+        return if (isAuth || uid.isNotBlank() || email.isNotBlank()) {
+            AuthSessionState(
+                status = AuthStatus.AUTHENTICATED,
+                userId = uid,
+                email = email,
+                displayName = name,
+                hasCompletedAuthGate = true,
+                isEmailVerified = verified
+            )
+        } else {
+            AuthSessionState()
+        }
+    }
 
     fun hasCompletedAuthGateSync(): Boolean =
         appContext.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
@@ -320,12 +364,29 @@ class AuthRepository(
             appContext.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
                 .getBoolean(SYNC_KEY_IS_AUTHENTICATED, false)
 
-    private fun setAuthGateSync(completed: Boolean) {
-        appContext.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
+    private fun setAuthGateSync(
+        completed: Boolean,
+        userId: String = "",
+        email: String = "",
+        displayName: String = "",
+        emailVerified: Boolean = true
+    ) {
+        val sp = appContext.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = sp.edit()
             .putBoolean(SYNC_KEY_AUTH_GATE, completed)
             .putBoolean(SYNC_KEY_IS_AUTHENTICATED, completed)
-            .apply()
+        if (completed) {
+            if (userId.isNotBlank()) editor.putString(SYNC_KEY_USER_ID, userId)
+            if (email.isNotBlank()) editor.putString(SYNC_KEY_EMAIL, email)
+            if (displayName.isNotBlank()) editor.putString(SYNC_KEY_DISPLAY_NAME, displayName)
+            editor.putBoolean(SYNC_KEY_EMAIL_VERIFIED, emailVerified)
+        } else {
+            editor.remove(SYNC_KEY_USER_ID)
+            editor.remove(SYNC_KEY_EMAIL)
+            editor.remove(SYNC_KEY_DISPLAY_NAME)
+            editor.remove(SYNC_KEY_EMAIL_VERIFIED)
+        }
+        editor.apply()
     }
 
     private fun secureBaseUrl(): String? {
@@ -976,8 +1037,18 @@ class AuthRepository(
      * under a single-flight `Mutex` when within 60s of expiry or after a 401 response.
      */
     private suspend fun getValidSessionOrRefresh(forceRefresh: Boolean = false): AuthSessionState? =
-        refreshMutex.withLock {
-            val current = sessionFlow.first()
+        globalRefreshMutex.withLock {
+            val flowSession = sessionFlow.first()
+            val cached = lastRefreshedSession
+            val current = if (
+                cached != null &&
+                cached.userId == flowSession.userId &&
+                cached.expiresAtEpochSec > flowSession.expiresAtEpochSec
+            ) {
+                cached
+            } else {
+                flowSession
+            }
             if (!current.isAuthenticated) return@withLock null
             val nowSec = System.currentTimeMillis() / 1000L
             val needsRefresh = forceRefresh ||
@@ -986,8 +1057,7 @@ class AuthRepository(
 
             val baseUrl = secureBaseUrl() ?: return@withLock current
             if (current.refreshToken.isBlank()) {
-                wipeLocalSession()
-                return@withLock null
+                return@withLock current
             }
 
             val payload = buildJsonObject {
@@ -1006,12 +1076,7 @@ class AuthRepository(
                 httpClient.newCall(request).execute().use { response ->
                     val bodyStr = response.body?.string()
                     if (!response.isSuccessful || bodyStr.isNullOrBlank()) {
-                        if (response.code in listOf(400, 401, 403)) {
-                            wipeLocalSession()
-                            null
-                        } else {
-                            current
-                        }
+                        current
                     } else {
                         val refreshed = parseAuthenticatedSession(
                             bodyStr = bodyStr,
@@ -1019,6 +1084,7 @@ class AuthRepository(
                             fallbackName = current.displayName
                         )
                         if (refreshed != null) {
+                            lastRefreshedSession = refreshed
                             persistSession(refreshed)
                             refreshed
                         } else {
@@ -1113,10 +1179,6 @@ class AuthRepository(
                             )
                         }
                     }
-                    if (response.code == 403) {
-                        wipeLocalSession()
-                        return@use false
-                    }
                     if (!response.isSuccessful) return@use false
                     val body = response.body?.string() ?: return@use false
                     applyHydratedBundleJson(
@@ -1144,7 +1206,6 @@ class AuthRepository(
                     val shoppingArr = root["shopping_items"]?.jsonArray
 
                     if (profileObj?.get("is_banned")?.jsonPrimitive?.booleanOrNull == true) {
-                        wipeLocalSession()
                         return false
                     }
 
@@ -1376,6 +1437,7 @@ class AuthRepository(
     }
 
     private suspend fun wipeLocalSession() {
+        lastRefreshedSession = null
         setAuthGateSync(false)
         appContext.afroAuthDataStore.edit { prefs ->
             prefs[Keys.STATUS] = AuthStatus.GUEST.id
@@ -1440,18 +1502,28 @@ class AuthRepository(
     }
 
     private suspend fun persistSession(session: AuthSessionState) {
+        lastRefreshedSession = session
         val encryptedAccess = SecureTokenVault.encrypt(session.accessToken)
         val encryptedRefresh = SecureTokenVault.encrypt(session.refreshToken)
-        if (encryptedAccess.isBlank()) return
 
-        setAuthGateSync(session.hasCompletedAuthGate)
+        setAuthGateSync(
+            completed = session.hasCompletedAuthGate,
+            userId = session.userId,
+            email = session.email,
+            displayName = session.displayName,
+            emailVerified = session.isEmailVerified
+        )
         appContext.afroAuthDataStore.edit { prefs ->
             prefs[Keys.STATUS] = session.status.id
             prefs[Keys.USER_ID] = session.userId
             prefs[Keys.EMAIL] = session.email
             prefs[Keys.DISPLAY_NAME] = session.displayName
-            prefs[Keys.ACCESS_TOKEN_ENC] = encryptedAccess
-            prefs[Keys.REFRESH_TOKEN_ENC] = encryptedRefresh
+            if (encryptedAccess.isNotBlank()) {
+                prefs[Keys.ACCESS_TOKEN_ENC] = encryptedAccess
+            }
+            if (encryptedRefresh.isNotBlank()) {
+                prefs[Keys.REFRESH_TOKEN_ENC] = encryptedRefresh
+            }
             prefs[Keys.EXPIRES_AT_SEC] = session.expiresAtEpochSec
             prefs[Keys.AUTH_GATE_COMPLETED] = session.hasCompletedAuthGate
             prefs[Keys.EMAIL_VERIFIED] = session.isEmailVerified
@@ -1522,9 +1594,17 @@ class AuthRepository(
     }
 
     companion object {
+        private val globalRefreshMutex = Mutex()
+        @Volatile
+        private var lastRefreshedSession: AuthSessionState? = null
+
         private const val SYNC_PREFS_NAME = "afrocuisto_auth_sync"
         private const val SYNC_KEY_AUTH_GATE = "auth_gate_completed"
         private const val SYNC_KEY_IS_AUTHENTICATED = "auth_is_authenticated"
+        private const val SYNC_KEY_USER_ID = "auth_user_id"
+        private const val SYNC_KEY_EMAIL = "auth_email"
+        private const val SYNC_KEY_DISPLAY_NAME = "auth_display_name"
+        private const val SYNC_KEY_EMAIL_VERIFIED = "auth_email_verified"
         private const val MAX_FREE_ATTEMPTS = 5
         const val OAUTH_REDIRECT_URI = "com.afrocuisto.app://auth-callback"
 

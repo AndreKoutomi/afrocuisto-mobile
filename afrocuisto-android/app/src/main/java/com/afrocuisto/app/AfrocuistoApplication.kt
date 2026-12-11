@@ -10,7 +10,6 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.afrocuisto.app.data.network.NetworkMonitor
 import com.afrocuisto.app.data.repository.AppNotificationCenter
-import com.afrocuisto.app.data.repository.BoutiqueRepository
 import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.data.repository.ShoppingRepository
 
@@ -20,7 +19,6 @@ class AfrocuistoApplication : Application(), ImageLoaderFactory {
         NetworkMonitor.init(this)
         RecipeRepository.init(this)
         ShoppingRepository.init(this)
-        BoutiqueRepository.init(this)
         AppNotificationCenter.init(this)
     }
 

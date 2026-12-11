@@ -2,7 +2,6 @@ package com.afrocuisto.app.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.afrocuisto.app.data.model.BoutiqueOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,8 +15,6 @@ import java.util.TimeZone
 @Serializable
 enum class AppNotificationType {
     NEW_RECIPE,
-    ORDER_CREATED,
-    ORDER_DELIVERED,
     GENERAL
 }
 
@@ -89,36 +86,6 @@ object AppNotificationCenter {
             )
         }
         remoteNotifications.value = mapped
-        rebuild()
-    }
-
-    fun addOrderCreatedNotification(order: BoutiqueOrder) {
-        val count = order.items.sumOf { it.quantity }
-        val notif = AppNotification(
-            id = "order_created_${order.id}_${System.currentTimeMillis()}",
-            title = "Commande ${order.id} confirmée",
-            body = "$count article${if (count > 1) "s" else ""} • ${order.deliverySlot} • ${order.address}",
-            type = AppNotificationType.ORDER_CREATED,
-            actionRoute = "market",
-            createdAtMillis = System.currentTimeMillis(),
-            isRead = false
-        )
-        localNotifications.value = listOf(notif) + localNotifications.value
-        rebuild()
-    }
-
-    fun addOrderDeliveredNotification(order: BoutiqueOrder) {
-        val count = order.items.sumOf { it.quantity }
-        val notif = AppNotification(
-            id = "order_delivered_${order.id}_${System.currentTimeMillis()}",
-            title = "Commande ${order.id} livrée !",
-            body = "Vos $count article${if (count > 1) "s" else ""} frais ont été livrés à « ${order.address} ». Bonne cuisine !",
-            type = AppNotificationType.ORDER_DELIVERED,
-            actionRoute = "market",
-            createdAtMillis = System.currentTimeMillis(),
-            isRead = false
-        )
-        localNotifications.value = listOf(notif) + localNotifications.value
         rebuild()
     }
 

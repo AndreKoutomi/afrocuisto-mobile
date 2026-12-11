@@ -652,18 +652,8 @@ private fun StandardNotificationCard(
     isDark: Boolean
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val isDelivered = notification.type == AppNotificationType.ORDER_DELIVERED
-    val isOrder = notification.type == AppNotificationType.ORDER_CREATED || isDelivered
-    val accent = when (notification.type) {
-        AppNotificationType.ORDER_DELIVERED -> NotifEmerald
-        AppNotificationType.ORDER_CREATED -> AfroOrange
-        else -> colorScheme.primary
-    }
-    val iconRes = when (notification.type) {
-        AppNotificationType.ORDER_DELIVERED -> R.drawable.ic_solar_delivery_linear
-        AppNotificationType.ORDER_CREATED -> R.drawable.ic_solar_bag_bold
-        else -> R.drawable.ic_solar_bell_linear
-    }
+    val accent = colorScheme.primary
+    val iconRes = R.drawable.ic_solar_bell_linear
     val cardBg = if (isDark) colorScheme.surfaceVariant else Color.White
     val borderColor = if (!notification.isRead) {
         accent.copy(alpha = 0.42f)
@@ -748,15 +738,6 @@ private fun StandardNotificationCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (isOrder) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = if (isDelivered) "Commande livrée • Voir dans Boutique →" else "Suivre ma commande →",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accent
-                    )
-                }
             }
         }
     }
