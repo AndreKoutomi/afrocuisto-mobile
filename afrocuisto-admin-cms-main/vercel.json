@@ -1,8 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/api/supabase/:path*",
-      "destination": "/api/supabase?__proxy_path=:path*"
+      "source": "/api/supabase/:__proxy_path*",
+      "destination": "/api/supabase?__proxy_path=:__proxy_path*"
     },
     {
       "source": "/((?!api/).*)",
