@@ -7,7 +7,7 @@ export type AdminAuthResult =
   | { ok: true; admin: VerifiedAdmin; supabaseUrl: string; serviceRoleKey: string }
   | { ok: false; response: Response };
 
-const DEFAULT_ALLOWED_EMAILS = ['andre.koutomi98@gmail.com'];
+const DEFAULT_ALLOWED_EMAILS = ['andre.koutomi98@gmail.com', 'afrocuisto@gmail.com'];
 
 function getAllowedAdminEmails(): string[] {
   const raw = process.env.ADMIN_ALLOWED_EMAILS;

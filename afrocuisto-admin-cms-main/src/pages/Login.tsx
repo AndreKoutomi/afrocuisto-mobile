@@ -26,7 +26,7 @@ export function Login() {
             if (authError) throw authError;
 
             const { data: { user } } = await supabase.auth.getUser();
-            const authorizedEmails = ['andre.koutomi98@gmail.com'];
+            const authorizedEmails = ['andre.koutomi98@gmail.com', 'afrocuisto@gmail.com'];
             const normalizedEmail = (user?.email || '').trim().toLowerCase();
 
             if (!user || !authorizedEmails.includes(normalizedEmail)) {
