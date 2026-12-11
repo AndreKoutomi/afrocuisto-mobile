@@ -90,7 +90,11 @@ async function handleProxy(request: Request): Promise<Response> {
     });
     responseHeaders.set('Cache-Control', 'no-store');
 
-    const responseBody = request.method === 'HEAD' ? null : await upstreamRes.arrayBuffer();
+    const nullBodyStatuses = new Set([204, 205, 304]);
+    const responseBody =
+      request.method === 'HEAD' || nullBodyStatuses.has(upstreamRes.status)
+        ? null
+        : await upstreamRes.arrayBuffer();
     return new Response(responseBody, {
       status: upstreamRes.status,
       statusText: upstreamRes.statusText,
