@@ -248,7 +248,7 @@ export function RecipeForm() {
                 .from('recipe-images')
                 .upload(filePath, croppedBlob, { contentType: 'image/jpeg' });
             if (uploadError) throw uploadError;
-            const { data } = supabaseAdmin.storage.from('recipe-images').getPublicUrl(filePath);
+            const { data } = supabase.storage.from('recipe-images').getPublicUrl(filePath);
             setFormData(prev => ({ ...prev, image: data.publicUrl }));
         } catch (err) {
             console.error('Upload error:', err);

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AdminSelect } from '../components/AdminSelect';
 import {
     KeyRound, Sparkles, CheckCircle2, AlertCircle, Eye, EyeOff,
     Save, RotateCcw, ShieldCheck, Loader2
 } from '../components/SolarIcons';
 import { AI_STORAGE_KEYS, getStoredAiModel, getStoredGeminiKey } from '../lib/ai';
+import { supabase } from '../lib/supabase';
 
 interface GeminiModelOption {
     value: string;
@@ -19,9 +20,10 @@ const FALLBACK_MODELS: GeminiModelOption[] = [
 ];
 
 export function SettingsPage() {
-    const envKey = ((import.meta as any).env?.VITE_GEMINI_API_KEY || '').trim();
     const envModel = ((import.meta as any).env?.VITE_AI_MODEL || 'gemini-3.8-flash').trim();
 
+    const [hasServerKey, setHasServerKey] = useState(false);
+    const [serverDefaultModel, setServerDefaultModel] = useState(envModel);
     const [apiKey, setApiKey] = useState(() => getStoredGeminiKey());
     const [model, setModel] = useState(() => getStoredAiModel() || envModel);
     const [showKey, setShowKey] = useState(false);
@@ -35,8 +37,35 @@ export function SettingsPage() {
     const [validating, setValidating] = useState(false);
     const [status, setStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-    const effectiveKey = apiKey.trim() || envKey;
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (!session?.access_token) return;
+                const res = await fetch('/api/ai-models', {
+                    headers: { Authorization: `Bearer ${session.access_token}` },
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!cancelled) {
+                    setHasServerKey(Boolean(data?.hasServerKey));
+                    if (data?.defaultModel) {
+                        setServerDefaultModel(data.defaultModel);
+                        if (!getStoredAiModel()) {
+                            setModel(data.defaultModel);
+                        }
+                    }
+                }
+            } catch {
+                // ignore offline/dev check
+            }
+        })();
+        return () => { cancelled = true; };
+    }, []);
+
     const isUsingCustomKey = Boolean(apiKey.trim());
+    const hasEffectiveKey = isUsingCustomKey || hasServerKey;
 
     const handleKeyChange = (value: string) => {
         setApiKey(value);
@@ -44,7 +73,7 @@ export function SettingsPage() {
     };
 
     const handleValidateKey = async () => {
-        if (!effectiveKey) {
+        if (!hasEffectiveKey) {
             setStatus({
                 type: 'error',
                 message: 'Veuillez saisir une clé API Gemini avant de valider.',
@@ -57,29 +86,27 @@ export function SettingsPage() {
         setKeyValidated(false);
 
         try {
-            const res = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(effectiveKey)}`
-            );
-            const data = await res.json();
-            if (!res.ok) {
-                throw new Error(data?.error?.message || `Erreur HTTP ${res.status}`);
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token) {
+                throw new Error('Session administrateur expirée. Veuillez vous reconnecter.');
             }
 
-            const rawModels: any[] = Array.isArray(data?.models) ? data.models : [];
-            const compatible: GeminiModelOption[] = rawModels
-                .filter((m) => {
-                    const id = String(m?.name || '').replace(/^models\//, '');
-                    const methods: string[] = Array.isArray(m?.supportedGenerationMethods)
-                        ? m.supportedGenerationMethods
-                        : [];
-                    return id.startsWith('gemini') && methods.includes('generateContent');
-                })
-                .map((m) => {
-                    const id = String(m.name).replace(/^models\//, '');
-                    const display = m.displayName ? `${m.displayName} (${id})` : id;
-                    return { value: id, label: display };
-                });
+            const res = await fetch('/api/ai-models', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({
+                    customApiKey: apiKey.trim() || undefined,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data?.error || `Erreur HTTP ${res.status}`);
+            }
 
+            const compatible: GeminiModelOption[] = Array.isArray(data?.models) ? data.models : [];
             if (compatible.length === 0) {
                 throw new Error('Clé valide, mais aucun modèle Gemini compatible (generateContent) n’a été trouvé.');
             }
@@ -135,12 +162,12 @@ export function SettingsPage() {
         localStorage.removeItem(AI_STORAGE_KEYS.GEMINI_API_KEY);
         localStorage.removeItem(AI_STORAGE_KEYS.AI_MODEL);
         setApiKey('');
-        setModel(envModel);
+        setModel(serverDefaultModel);
         setModels(FALLBACK_MODELS);
         setKeyValidated(false);
         setStatus({
             type: 'success',
-            message: 'Paramètres réinitialisés sur les valeurs par défaut du fichier .env.',
+            message: 'Paramètres réinitialisés sur la configuration sécurisée du serveur.',
         });
     };
 
@@ -157,16 +184,16 @@ export function SettingsPage() {
                                 Configuration API Gemini
                             </h2>
                             <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
-                                Validez votre clé API pour charger la liste des modèles Gemini compatibles.
+                                Les appels Gemini passent par le proxy serveur sécurisé (/api/ai).
                             </p>
                         </div>
                     </div>
 
-                    <span className={`badge ${effectiveKey ? 'badge-success' : 'badge-primary'}`}>
+                    <span className={`badge ${hasEffectiveKey ? 'badge-success' : 'badge-primary'}`}>
                         {isUsingCustomKey
                             ? 'Clé personnalisée active'
-                            : envKey
-                                ? 'Clé .env active'
+                            : hasServerKey
+                                ? 'Clé serveur sécurisée active'
                                 : 'Non configurée'}
                     </span>
                 </div>
@@ -192,13 +219,13 @@ export function SettingsPage() {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                     <div>
-                        <label className="form-label">1. Clé API Google Gemini</label>
+                        <label className="form-label">1. Clé API Google Gemini (optionnel)</label>
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                             <div style={{ position: 'relative', flex: '1 1 280px' }}>
                                 <input
                                     type={showKey ? 'text' : 'password'}
                                     className="form-control font-mono"
-                                    placeholder={envKey ? 'Clé définie dans .env (laisser vide pour utiliser .env)' : 'AIzaSy...'}
+                                    placeholder={hasServerKey ? 'Clé sécurisée côté serveur (laisser vide pour l’utiliser)' : 'AIzaSy...'}
                                     value={apiKey}
                                     onChange={(e) => handleKeyChange(e.target.value)}
                                     style={{ paddingRight: '44px', height: '46px' }}
@@ -215,7 +242,7 @@ export function SettingsPage() {
                             <button
                                 type="button"
                                 onClick={handleValidateKey}
-                                disabled={validating || !effectiveKey}
+                                disabled={validating || !hasEffectiveKey}
                                 className="btn btn-secondary"
                                 style={{ height: '46px', whiteSpace: 'nowrap' }}
                             >
@@ -224,7 +251,7 @@ export function SettingsPage() {
                             </button>
                         </div>
                         <p style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                            Stockée localement dans ce navigateur. Prioritaire sur <code style={{ fontSize: '11px' }}>VITE_GEMINI_API_KEY</code>.
+                            Laissez vide pour utiliser la clé privée <code style={{ fontSize: '11px' }}>GEMINI_API_KEY</code> configurée côté serveur Vercel.
                         </p>
                     </div>
 
