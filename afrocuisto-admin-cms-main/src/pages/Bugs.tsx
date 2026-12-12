@@ -185,7 +185,7 @@ export function Bugs() {
                     background: 'linear-gradient(135deg, #fb5607 0%, #ff8c42 100%)',
                     borderRadius: 24, padding: '22px 20px',
                     color: '#fff', position: 'relative', overflow: 'hidden',
-                    boxShadow: '0 8px 24px rgba(251,86,7,0.25)',
+                    boxShadow: '0 8px 24px rgba(24,22,21,0.14)',
                 }}>
                     <div style={{ position: 'absolute', right: -16, top: -16, width: 90, height: 90, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
                     <p style={{ margin: 0, fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: 'rgba(255,255,255,0.6)' }}>Total bugs</p>
@@ -349,7 +349,7 @@ export function Bugs() {
                                                 background: '#fff',
                                                 borderRadius: 20,
                                                 border: `1.5px solid ${isSelected ? '#fb5607' : '#f0f0f0'}`,
-                                                boxShadow: isSelected ? '0 4px 24px rgba(251,86,7,0.12)' : '0 1px 6px rgba(0,0,0,0.04)',
+                                                boxShadow: isSelected ? '0 4px 18px rgba(24,22,21,0.1)' : '0 1px 6px rgba(0,0,0,0.04)',
                                                 padding: '18px 20px',
                                                 cursor: 'pointer',
                                                 transition: 'all 0.2s',

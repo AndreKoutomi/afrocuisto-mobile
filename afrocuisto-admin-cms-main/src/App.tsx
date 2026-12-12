@@ -87,10 +87,11 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     }
   };
 
-  const userInitial = session?.user?.email?.charAt(0).toUpperCase() || 'A';
+  const rawName = (session?.user?.email || 'Admin').split('@')[0].split('.')[0];
+  const userInitial = rawName.slice(0, 2).toUpperCase() || 'AD';
 
   return (
-    <div className="app-container">
+    <div className={`app-container ${isSidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
       <div
         className={`sidebar-overlay ${isMobileMenuOpen ? 'active' : ''}`}
         onClick={() => setIsMobileMenuOpen(false)}
@@ -104,6 +105,7 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
           localStorage.setItem('afrocuisto_sidebar_collapsed', String(val));
         }}
         onLogout={onLogout}
+        userEmail={session?.user?.email}
       />
 
       <main className="main-content">
@@ -140,10 +142,10 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
                 background: 'var(--surface)',
                 border: '1px solid var(--border)',
                 padding: '7px 14px',
-                borderRadius: '12px',
+                borderRadius: '999px',
               }}
             >
-              <Search size={15} color="var(--text-muted)" />
+              <Search size={14} color="var(--text-muted)" />
               <input
                 type="text"
                 placeholder="Rechercher une recette..."
@@ -151,8 +153,8 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
                   border: 'none',
                   background: 'transparent',
                   outline: 'none',
-                  width: '180px',
-                  fontSize: '13px',
+                  width: '170px',
+                  fontSize: '12.5px',
                   fontWeight: 600,
                   color: 'var(--text-main)',
                   boxShadow: 'none',
@@ -162,13 +164,21 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
             </div>
 
             <button
+              type="button"
+              onClick={() => navigate('/recipes/create')}
+              className="topbar-search topbar-cta"
+            >
+              + Nouvelle recette
+            </button>
+
+            <button
               onClick={onToggleTheme}
               title={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
               aria-label="Basculer le thème"
               style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '11px',
+                width: '36px',
+                height: '36px',
+                borderRadius: '999px',
                 border: '1px solid var(--border)',
                 background: 'var(--surface)',
                 color: 'var(--text-secondary)',
@@ -177,42 +187,25 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
                 justifyContent: 'center',
               }}
             >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             </button>
 
             <div
               style={{
+                width: 34,
+                height: 34,
+                borderRadius: '999px',
+                background: 'var(--espresso)',
+                color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '10px',
-                padding: '4px 10px 4px 4px',
-                borderRadius: '12px',
-                border: '1px solid var(--border)',
-                background: 'var(--surface)',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: '12.5px',
               }}
+              title={session?.user?.email}
             >
-              <div
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: '9px',
-                  background: 'var(--primary-gradient)',
-                  color: '#fff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 800,
-                  fontSize: '13px',
-                }}
-              >
-                {userInitial}
-              </div>
-              <div className="topbar-search" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>Admin</span>
-                <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
-                  {session?.user?.email}
-                </span>
-              </div>
+              {userInitial}
             </div>
           </div>
         </header>

@@ -1,168 +1,302 @@
-import { NavLink } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
-    LayoutDashboard, BookText, LayoutGrid, MessageSquare, Users,
-    Sparkles, Bell, ChevronLeft, ChevronRight, LogOut, Share2,
-    Bug, Smartphone, UserCheck, Settings
+  Bell,
+  BookText,
+  Bug,
+  ChevronLeft,
+  ChevronRight,
+  LayoutDashboard,
+  LayoutGrid,
+  LogOut,
+  MessageSquare,
+  Settings,
+  Share2,
+  Smartphone,
+  Sparkles,
+  UserCheck,
+  Users,
 } from './SolarIcons';
+import { supabaseAdmin } from '../lib/supabase';
 import logoAdmin from '../assets/logo_admin.png';
+import './sidebar.css';
 
 interface SidebarProps {
-    isCollapsed: boolean;
-    setIsCollapsed: (val: boolean) => void;
-    isMobileOpen?: boolean;
-    onLogout: () => void;
+  isCollapsed: boolean;
+  setIsCollapsed: (val: boolean) => void;
+  isMobileOpen?: boolean;
+  onLogout: () => void;
+  userEmail?: string;
 }
 
-export function Sidebar({ isCollapsed, setIsCollapsed, isMobileOpen, onLogout }: SidebarProps) {
+interface SidebarCounts {
+  recipes: number;
+  suggestions: number;
+  bugs: number;
+  users: number;
+}
+
+interface NavItemConfig {
+  to: string;
+  label: string;
+  icon: React.FC<{ size?: number | string }>;
+  badgeKey?: keyof SidebarCounts;
+  badgeTone?: 'neutral' | 'amber' | 'red';
+}
+
+interface NavGroupConfig {
+  label: string;
+  items: NavItemConfig[];
+}
+
+const NAV_GROUPS: NavGroupConfig[] = [
+  {
+    label: 'Pilotage',
+    items: [
+      { to: '/dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+      { to: '/recipes', label: 'Recettes', icon: BookText, badgeKey: 'recipes', badgeTone: 'neutral' },
+      { to: '/sections', label: 'Sections accueil', icon: LayoutGrid },
+      { to: '/contributions', label: 'Suggestions', icon: Sparkles, badgeKey: 'suggestions', badgeTone: 'amber' },
+    ],
+  },
+  {
+    label: 'Communauté & App',
+    items: [
+      { to: '/users', label: 'Utilisateurs', icon: Users, badgeKey: 'users', badgeTone: 'neutral' },
+      { to: '/community', label: 'Communauté', icon: Share2 },
+      { to: '/feedback', label: 'Avis & Notes', icon: MessageSquare },
+      { to: '/bugs', label: 'Rapports Bugs', icon: Bug, badgeKey: 'bugs', badgeTone: 'red' },
+      { to: '/beta-testers', label: 'Waitlist Bêta', icon: UserCheck },
+      { to: '/notifications', label: 'Notifications', icon: Bell },
+      { to: '/releases', label: 'Releases OTA', icon: Smartphone },
+    ],
+  },
+];
+
+export function Sidebar({
+  isCollapsed,
+  setIsCollapsed,
+  isMobileOpen,
+  onLogout,
+  userEmail,
+}: SidebarProps) {
+  const location = useLocation();
+  const [counts, setCounts] = useState<SidebarCounts>({
+    recipes: 0,
+    suggestions: 0,
+    bugs: 0,
+    users: 0,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadBadges() {
+      try {
+        const [recipesRes, suggestionsRes, bugsRes, usersRes] = await Promise.all([
+          supabaseAdmin.from('recipes').select('*', { count: 'exact', head: true }),
+          supabaseAdmin.from('dish_suggestions').select('*', { count: 'exact', head: true }),
+          supabaseAdmin
+            .from('bug_reports')
+            .select('*', { count: 'exact', head: true })
+            .in('status', ['Nouveau', 'En cours', 'open', 'in_progress']),
+          supabaseAdmin.from('profiles').select('*', { count: 'exact', head: true }),
+        ]);
+
+        if (!cancelled) {
+          setCounts({
+            recipes: recipesRes.count ?? 0,
+            suggestions: suggestionsRes.count ?? 0,
+            bugs: bugsRes.count ?? 0,
+            users: usersRes.count ?? 0,
+          });
+        }
+      } catch {
+        // Silent fallback
+      }
+    }
+    loadBadges();
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname]);
+
+  const rawName = (userEmail || 'Admin').split('@')[0].split('.')[0];
+  const displayName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+  const initials = displayName.slice(0, 2).toUpperCase();
+
+  const totalOverview = Math.max(counts.recipes + counts.suggestions + counts.bugs, 1);
+  const pctRecipes = Math.max(12, Math.round((counts.recipes / totalOverview) * 100));
+  const pctSuggestions = Math.max(8, Math.round((counts.suggestions / totalOverview) * 100));
+  const pctBugs = Math.max(6, Math.round((counts.bugs / totalOverview) * 100));
+
+  const renderNavLink = (item: NavItemConfig) => {
+    const Icon = item.icon;
+    const isCurrent =
+      location.pathname === item.to ||
+      location.pathname.startsWith(`${item.to}/`);
+    const badgeVal = item.badgeKey ? counts[item.badgeKey] : 0;
+    const showBadge = Boolean(item.badgeKey && badgeVal > 0);
+
     return (
-        <aside
-            className={`sidebar ${isCollapsed ? 'collapsed' : ''} ${isMobileOpen ? 'mobile-open' : ''}`}
-            style={{ position: 'relative' }}
-        >
-            <button
-                className="sidebar-toggle"
-                onClick={() => setIsCollapsed(!isCollapsed)}
-                style={{
-                    position: 'absolute',
-                    right: '-13px',
-                    top: '26px',
-                    background: 'var(--surface)',
-                    border: '1px solid var(--border)',
-                    borderRadius: '50%',
-                    width: '26px',
-                    height: '26px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    zIndex: 30,
-                    boxShadow: 'var(--shadow-sm)',
-                    color: 'var(--text-main)'
-                }}
-                title={isCollapsed ? 'Agrandir le menu' : 'Réduire le menu'}
-                aria-label={isCollapsed ? 'Agrandir le menu' : 'Réduire le menu'}
-            >
-                {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-            </button>
+      <NavLink
+        key={item.to}
+        to={item.to}
+        className={`sb-link ${isCurrent ? 'is-active' : ''}`}
+      >
+        {isCurrent && (
+          <motion.span
+            layoutId="sbActivePill"
+            className="sb-active-pill"
+            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+          />
+        )}
 
-            <div className="sidebar-header">
-                <img
-                    src={logoAdmin}
-                    alt="AfroCuisto"
-                    style={{
-                        width: '36px',
-                        height: '36px',
-                        objectFit: 'cover',
-                        borderRadius: '10px',
-                        border: '1px solid var(--border)',
-                        flexShrink: 0,
-                    }}
-                />
-                {!isCollapsed && (
-                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                        <div style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-                            <span style={{ color: 'var(--text-main)' }}>Afro</span>
-                            <span style={{ color: 'var(--primary)' }}>Cuisto</span>
-                        </div>
-                        <span style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            letterSpacing: '0.08em',
-                            color: 'var(--text-muted)',
-                            textTransform: 'uppercase',
-                            marginTop: '2px',
-                        }}>
-                            Studio CMS
-                        </span>
-                    </div>
-                )}
-            </div>
+        <span className="sb-link-icon">
+          <Icon size={16} />
+        </span>
+        <span className="sb-link-label">{item.label}</span>
 
-            <nav className="sidebar-nav">
-                <span className="nav-label">Général</span>
+        {showBadge && (
+          <span
+            className={`sb-pill-badge ${
+              item.badgeTone === 'red'
+                ? 'is-red'
+                : item.badgeTone === 'amber'
+                  ? 'is-amber'
+                  : ''
+            }`}
+          >
+            {badgeVal}
+          </span>
+        )}
 
-                <NavLink to="/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <LayoutDashboard size={18} />
-                    <span>Tableau de bord</span>
-                </NavLink>
-
-                <span className="nav-label">Contenu App</span>
-
-                <NavLink to="/recipes" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <BookText size={18} />
-                    <span>Recettes</span>
-                </NavLink>
-
-                <NavLink to="/sections" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <LayoutGrid size={18} />
-                    <span>Sections d’accueil</span>
-                </NavLink>
-
-                <NavLink to="/contributions" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <Sparkles size={18} />
-                    <span>Suggestions plats</span>
-                </NavLink>
-
-                <span className="nav-label">Communauté & Support</span>
-
-                <NavLink to="/users" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <Users size={18} />
-                    <span>Utilisateurs</span>
-                </NavLink>
-
-                <NavLink to="/community" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <Share2 size={18} />
-                    <span>Communauté</span>
-                </NavLink>
-
-                <NavLink to="/feedback" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <MessageSquare size={18} />
-                    <span>Avis & Notes</span>
-                </NavLink>
-
-                <NavLink to="/bugs" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <Bug size={18} />
-                    <span>Rapports de Bugs</span>
-                </NavLink>
-
-                <NavLink to="/beta-testers" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <UserCheck size={18} />
-                    <span>Waitlist Bêta</span>
-                </NavLink>
-
-                <span className="nav-label">Déploiement</span>
-
-                <NavLink to="/notifications" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <Bell size={18} />
-                    <span>Notifications App</span>
-                </NavLink>
-
-                <NavLink to="/releases" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <Smartphone size={18} />
-                    <span>Mises à jour OTA</span>
-                </NavLink>
-
-                <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                    <Settings size={18} />
-                    <span>Paramètres IA</span>
-                </NavLink>
-            </nav>
-
-            <div style={{ padding: '12px', borderTop: '1px solid var(--border)' }}>
-                <button
-                    onClick={onLogout}
-                    className="nav-item"
-                    style={{
-                        width: '100%',
-                        color: 'var(--danger)',
-                        justifyContent: isCollapsed ? 'center' : 'flex-start',
-                    }}
-                    title="Déconnexion"
-                >
-                    <LogOut size={18} />
-                    {!isCollapsed && <span>Déconnexion</span>}
-                </button>
-            </div>
-        </aside>
+        <span className="sb-tooltip">
+          {item.label}
+          {showBadge ? ` · ${badgeVal}` : ''}
+        </span>
+      </NavLink>
     );
+  };
+
+  return (
+    <aside
+      className={`sb-aside ${isCollapsed ? 'is-collapsed' : ''} ${isMobileOpen ? 'mobile-open' : ''}`}
+      aria-label="Navigation principale"
+    >
+      {/* Top Brand + Collapse */}
+      <div className="sb-header">
+        <Link to="/dashboard" className="sb-brand-link">
+          <img src={logoAdmin} alt="AfroCuisto" className="sb-logo-img" />
+          {!isCollapsed && (
+            <div className="sb-brand-text">
+              <span className="sb-brand-name">
+                Afro<span>Cuisto</span>
+              </span>
+              <span className="sb-brand-sub">Studio CMS</span>
+            </div>
+          )}
+        </Link>
+
+        <button
+          type="button"
+          className="sb-collapse-btn"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          title={isCollapsed ? 'Déplier la barre latérale' : 'Réduire la barre latérale'}
+          aria-label={isCollapsed ? 'Déplier la barre latérale' : 'Réduire la barre latérale'}
+        >
+          {isCollapsed ? <ChevronRight size={13} /> : <ChevronLeft size={14} />}
+        </button>
+      </div>
+
+      {/* Navigation Groups */}
+      <nav className="sb-nav">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} className="sb-group">
+            <span className="sb-group-title">{group.label}</span>
+            {group.items.map(renderNavLink)}
+          </div>
+        ))}
+      </nav>
+
+      {/* Bottom Mini Summary Card */}
+      <div className="sb-mini-summary">
+        <div className="sb-mini-top">
+          <span>Aperçu studio</span>
+          <span>temps réel</span>
+        </div>
+        <div className="sb-mini-metric">
+          <span className="sb-mini-num">{counts.recipes}</span>
+          <span className="sb-mini-unit">recettes actives</span>
+        </div>
+        <div className="sb-mini-bar" aria-hidden="true">
+          <span
+            className="sb-mini-seg"
+            style={{ width: `${pctRecipes}%`, background: '#fb5607' }}
+          />
+          <span
+            className="sb-mini-seg"
+            style={{ width: `${pctSuggestions}%`, background: '#ff9f43' }}
+          />
+          <span
+            className="sb-mini-seg"
+            style={{ width: `${pctBugs}%`, background: '#10b981' }}
+          />
+        </div>
+        <div className="sb-mini-legend">
+          <div className="sb-mini-row">
+            <span className="sb-mini-row-left">
+              <span className="sb-mini-dot" style={{ background: '#fb5607' }} />
+              Recettes
+            </span>
+            <span className="sb-mini-row-val">{counts.recipes}</span>
+          </div>
+          <div className="sb-mini-row">
+            <span className="sb-mini-row-left">
+              <span className="sb-mini-dot" style={{ background: '#ff9f43' }} />
+              Suggestions
+            </span>
+            <span className="sb-mini-row-val">{counts.suggestions}</span>
+          </div>
+          <div className="sb-mini-row">
+            <span className="sb-mini-row-left">
+              <span className="sb-mini-dot" style={{ background: '#10b981' }} />
+              Bugs ouverts
+            </span>
+            <span className="sb-mini-row-val">{counts.bugs}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Settings + Profile Footer */}
+      <div className="sb-bottom">
+        {renderNavLink({ to: '/settings', label: 'Paramètres IA', icon: Settings })}
+
+        <div className="sb-user-card">
+          <div className="sb-avatar" title={userEmail || 'Administrateur'}>
+            {initials}
+          </div>
+          {!isCollapsed && (
+            <>
+              <div className="sb-user-meta">
+                <span className="sb-user-role">{displayName} Admin</span>
+                <span className="sb-user-email">
+                  {userEmail || 'afrocuisto@gmail.com'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="sb-logout-icon-btn"
+                title="Déconnexion"
+                aria-label="Déconnexion"
+              >
+                <LogOut size={15} />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
 }

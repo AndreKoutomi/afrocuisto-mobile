@@ -184,7 +184,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
         transition: 'all 0.15s',
         ...(variant === 'primary' ? {
             background: 'linear-gradient(135deg, #ff7a2a, #fb5607)',
-            color: '#fff', boxShadow: '0 4px 16px rgba(251,86,7,0.35)',
+            color: '#fff', boxShadow: '0 4px 14px rgba(24,22,21,0.16)',
         } : variant === 'secondary' ? {
             background: '#f3f4f6', color: '#374151',
         } : {
@@ -210,7 +210,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                             width: '44px', height: '44px', borderRadius: '14px',
                             background: 'linear-gradient(135deg, #ff7a2a, #fb5607)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            boxShadow: '0 4px 12px rgba(251,86,7,0.3)',
+                            boxShadow: '0 4px 12px rgba(24,22,21,0.14)',
                         }}>
                             <Sparkles size={20} color="#fff" />
                         </div>
@@ -329,7 +329,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                 background: 'linear-gradient(135deg, #fff5f0, #ffe4d4)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 margin: '0 auto 20px',
-                                boxShadow: '0 8px 24px rgba(251,86,7,0.15)',
+                                boxShadow: '0 8px 24px rgba(24,22,21,0.08)',
                             }}>
                                 <Sparkles size={32} color="#fb5607" />
                             </div>

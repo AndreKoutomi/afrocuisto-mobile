@@ -237,7 +237,7 @@ const DishSuggestionForm: React.FC<DishSuggestionFormProps> = ({ onSubmit }) => 
                     fontSize: 14,
                     fontWeight: 900,
                     cursor: !isValid || isSubmitting ? 'not-allowed' : 'pointer',
-                    boxShadow: !isValid || isSubmitting ? 'none' : '0 10px 30px rgba(251, 86, 7, 0.18)',
+                    boxShadow: !isValid || isSubmitting ? 'none' : '0 6px 18px rgba(24, 22, 21, 0.14)',
                 }}
             >
                 {isSubmitting ? 'Envoi en cours...' : 'Soumettre la suggestion'}

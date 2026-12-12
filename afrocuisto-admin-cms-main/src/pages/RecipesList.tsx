@@ -132,14 +132,14 @@ export function RecipesList() {
     // Styles CSS réutilisables dans le code
     const inputStyle: React.CSSProperties = {
         height: '42px', borderRadius: '12px',
-        border: '1.5px solid #e5e7eb', fontSize: '13px', fontWeight: 500,
-        color: '#111827', backgroundColor: '#fff',
+        border: '1px solid var(--border)', fontSize: '13px', fontWeight: 500,
+        color: 'var(--text-main)', backgroundColor: 'var(--surface-hover)',
         padding: '0 14px', outline: 'none', transition: 'border-color 0.2s',
     };
 
     const cardStyle: React.CSSProperties = {
-        background: '#fff', borderRadius: '20px',
-        border: '1px solid #f0f0f0', boxShadow: '0 1px 6px rgba(0,0,0,0.04)',
+        background: 'var(--surface)', borderRadius: '20px',
+        border: '1px solid var(--border)', boxShadow: 'var(--shadow-soft)',
     };
 
     // --- RENDU VISUEL (HTML) ---
@@ -147,83 +147,69 @@ export function RecipesList() {
         <div style={{ width: '100%', boxSizing: 'border-box' }}>
 
             {/* En-tête de la page */}
-            <div className="flex-responsive" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <div className="flex-responsive" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '12px' }}>
                 <div>
-                    <p style={{ margin: '4px 0 0', color: '#6b7280', fontSize: '14px' }}>Gérez les plats et spécialités culinaires</p>
+                    <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '13.5px', fontWeight: 500 }}>
+                        Gérez les plats, fiches techniques et spécialités culinaires
+                    </p>
                 </div>
-                {/* Boutons d'action (Refresh, IA, Ajout) */}
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {/* Boutons d'action */}
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <button
                         onClick={fetchRecipes}
-                        style={{
-                            width: '40px', height: '40px', borderRadius: '12px',
-                            background: '#f3f4f6', border: '1px solid #e5e7eb',
-                            cursor: 'pointer', color: '#6b7280',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}
-                        title="Rafraîchir"
+                        className="dash-icon-circle"
+                        style={{ width: '36px', height: '36px' }}
+                        title="Actualiser"
+                        aria-label="Actualiser"
                     >
-                        <RefreshCw size={16} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+                        <RefreshCw size={15} className={loading ? 'spinning' : ''} />
                     </button>
                     <button
                         onClick={handleSeedDemo}
                         disabled={seeding}
+                        className="btn btn-secondary"
                         style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '8px',
-                            background: '#fff', color: '#374151',
-                            border: '1px solid #e5e7eb',
-                            borderRadius: '14px', padding: '10px 16px',
-                            fontSize: '13px', fontWeight: 700, cursor: 'pointer',
+                            borderRadius: '999px', padding: '8px 15px',
+                            fontSize: '12.5px', height: '36px',
                         }}
                         title="Importer les recettes de démonstration dans Supabase"
                     >
-                        <Database size={15} /> {seeding ? 'Import...' : 'Importer démo'}
+                        <Database size={14} /> {seeding ? 'Import...' : 'Importer démo'}
                     </button>
                     <button
                         onClick={() => setShowAIWizard(true)}
                         style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '8px',
-                            background: 'linear-gradient(135deg, #7c3aed, #6d28d9)',
+                            display: 'inline-flex', alignItems: 'center', gap: '7px',
+                            background: 'var(--primary)',
                             color: '#fff', border: 'none',
-                            borderRadius: '14px', padding: '10px 18px',
-                            fontSize: '14px', fontWeight: 700, cursor: 'pointer',
-                            boxShadow: '0 4px 16px rgba(109,40,217,0.3)',
+                            borderRadius: '999px', padding: '8px 16px',
+                            height: '36px',
+                            fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
+                            boxShadow: 'var(--shadow-primary)',
                         }}
                     >
-                        <Sparkles size={16} /> Générer par IA
+                        <Sparkles size={15} /> Générer par IA
                     </button>
-                    <Link
-                        to="/recipes/create"
-                        style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '8px',
-                            background: 'var(--primary)', color: '#fff', textDecoration: 'none',
-                            borderRadius: '14px', padding: '10px 20px',
-                            fontSize: '14px', fontWeight: 700,
-                            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15)',
-                        }}
-                    >
-                        <Plus size={17} /> Nouvelle Recette
-                    </Link>
                 </div>
             </div>
 
             {/* Barre de statistiques (Chiffres clés) */}
             <div className="grid-responsive-stats">
                 {[
-                    { label: 'Total recettes', value: recipes.length, icon: ChefHat, color: 'var(--primary)', bg: '#fff5f0' },
-                    { label: 'Résultats', value: filteredRecipes.length, icon: Search, color: '#059669', bg: '#d1fae5' },
-                    { label: 'Catégories', value: [...new Set(recipes.map(r => r.category).filter(Boolean))].length, icon: Filter, color: '#d97706', bg: '#fef3c7' },
-                    { label: 'Régions', value: [...new Set(recipes.map(r => r.region).filter(Boolean))].length, icon: MapPin, color: '#0891b2', bg: '#e0f2fe' },
+                    { label: 'Total recettes', value: recipes.length, icon: ChefHat, color: '#e87424', bg: 'rgba(232, 116, 36, 0.12)' },
+                    { label: 'Résultats', value: filteredRecipes.length, icon: Search, color: '#6f7c2b', bg: 'rgba(111, 124, 43, 0.12)' },
+                    { label: 'Catégories', value: [...new Set(recipes.map(r => r.category).filter(Boolean))].length, icon: Filter, color: '#e89b24', bg: 'rgba(232, 155, 36, 0.14)' },
+                    { label: 'Régions', value: [...new Set(recipes.map(r => r.region).filter(Boolean))].length, icon: MapPin, color: 'var(--text-secondary)', bg: 'var(--surface-muted)' },
                 ].map(stat => {
                     const Icon = stat.icon;
                     return (
-                        <div key={stat.label} style={{ ...cardStyle, padding: '16px 18px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div key={stat.label} style={{ ...cardStyle, padding: '15px 18px', display: 'flex', alignItems: 'center', gap: '12px' }}>
                             <div style={{ width: '38px', height: '38px', borderRadius: '11px', background: stat.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                 <Icon size={17} color={stat.color} />
                             </div>
                             <div>
-                                <p style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#111827', lineHeight: 1 }}>{stat.value}</p>
-                                <p style={{ margin: '3px 0 0', fontSize: '11px', color: '#9ca3af', fontWeight: 600 }}>{stat.label}</p>
+                                <p style={{ margin: 0, fontSize: '21px', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1 }}>{stat.value}</p>
+                                <p style={{ margin: '4px 0 0', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{stat.label}</p>
                             </div>
                         </div>
                     );
@@ -298,26 +284,26 @@ export function RecipesList() {
                 ) : filteredRecipes.length === 0 ? (
                     // Si rien ne correspond à la recherche
                     <div style={{ textAlign: 'center', padding: '64px 24px' }}>
-                        <div style={{ width: '60px', height: '60px', background: '#f3f4f6', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
-                            <ChefHat size={28} color="#d1d5db" />
+                        <div style={{ width: '60px', height: '60px', background: 'var(--surface-muted)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
+                            <ChefHat size={28} color="var(--text-muted)" />
                         </div>
-                        <p style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#374151' }}>Aucune recette trouvée</p>
-                        <p style={{ margin: '6px 0 0', fontSize: '13px', color: '#9ca3af' }}>Modifiez vos filtres ou ajoutez une nouvelle recette.</p>
+                        <p style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>Aucune recette trouvée</p>
+                        <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--text-muted)' }}>Modifiez vos filtres ou ajoutez une nouvelle recette.</p>
                     </div>
                 ) : (
                     <>
                         {/* En-tête du tableau (noms des colonnes) */}
                         <div className="table-header-hidden" style={{
                             display: 'grid',
-                            gridTemplateColumns: '56px 1fr 130px 160px 100px 110px',
+                            gridTemplateColumns: '56px minmax(170px, 1.05fr) minmax(170px, 1fr) 185px 100px 96px',
                             gap: '0 12px',
                             padding: '12px 20px',
-                            background: '#f9fafb',
+                            background: 'var(--surface-hover)',
                             borderRadius: '20px 20px 0 0',
-                            borderBottom: '1px solid #f0f0f0',
+                            borderBottom: '1px solid var(--border)',
                         }}>
                             {['Image', 'Nom', 'Région', 'Catégorie', 'Difficulté', 'Actions'].map(h => (
-                                <span key={h} style={{ fontSize: '10px', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{h}</span>
+                                <span key={h} style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{h}</span>
                             ))}
                         </div>
 
@@ -325,7 +311,7 @@ export function RecipesList() {
                         <>
                             {filteredRecipes.map((recipe, idx) => {
                                 const catMeta = getCategoryMeta(recipe.category);
-                                const diffMeta = DIFFICULTY_META[recipe.difficulty] || { color: '#6b7280', bg: '#f3f4f6' };
+                                const diffMeta = DIFFICULTY_META[recipe.difficulty] || { color: 'var(--text-muted)', bg: 'var(--surface-muted)' };
                                 const isDeleting = deletingId === recipe.id;
 
                                 return (
@@ -334,20 +320,19 @@ export function RecipesList() {
                                         className="recipe-mobile-row"
                                         style={{
                                             display: 'grid',
-                                            gridTemplateColumns: '56px 1fr 130px 160px 100px 110px',
+                                            gridTemplateColumns: '56px minmax(170px, 1.05fr) minmax(170px, 1fr) 185px 100px 96px',
                                             gap: '0 12px',
                                             alignItems: 'center',
-                                            padding: '10px 8px',
-                                            borderRadius: '14px',
-                                            borderBottom: idx < filteredRecipes.length - 1 ? '1px solid #f9fafb' : 'none',
+                                            padding: '10px 20px',
+                                            borderBottom: idx < filteredRecipes.length - 1 ? '1px solid var(--border)' : 'none',
                                             transition: 'background 0.15s',
                                             opacity: isDeleting ? 0.4 : 1,
                                         }}
-                                        onMouseEnter={e => (e.currentTarget.style.background = '#fafafa')}
+                                        onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-hover)')}
                                         onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                                     >
                                         {/* Colonne 1 : Image du plat */}
-                                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', overflow: 'hidden', background: '#f3f4f6', flexShrink: 0 }}>
+                                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', overflow: 'hidden', background: 'var(--surface-muted)', flexShrink: 0 }}>
                                             {recipe.image ? (
                                                 <img
                                                     src={recipe.image}
@@ -357,42 +342,49 @@ export function RecipesList() {
                                                 />
                                             ) : (
                                                 <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                    <ChefHat size={18} color="#d1d5db" />
+                                                    <ChefHat size={18} color="var(--text-muted)" />
                                                 </div>
                                             )}
                                         </div>
 
                                         {/* Colonne 2 : Nom et Temps de préparation */}
                                         <div style={{ minWidth: 0 }}>
-                                            <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                 {recipe.name}
                                             </p>
                                             {recipe.prep_time && (
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px' }}>
-                                                    <Clock size={11} color="#9ca3af" />
-                                                    <span style={{ fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>{recipe.prep_time}</span>
+                                                    <Clock size={11} color="var(--text-muted)" />
+                                                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>{recipe.prep_time}</span>
                                                 </div>
                                             )}
                                         </div>
 
                                         {/* Colonne 3 : Région d'origine */}
-                                        <p style={{ margin: 0, fontSize: '12px', color: '#6b7280', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                        <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-secondary)', fontSize: '12px', fontWeight: 500 }}>
                                             {recipe.region ? (
-                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                                    <MapPin size={11} color="#9ca3af" /> {recipe.region}
-                                                </span>
+                                                <>
+                                                    <MapPin size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                                                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={recipe.region}>
+                                                        {recipe.region}
+                                                    </span>
+                                                </>
                                             ) : '—'}
-                                        </p>
+                                        </div>
 
                                         {/* Colonne 4 : Badge de Catégorie */}
                                         <div style={{ minWidth: 0 }}>
-                                            <span style={{
-                                                display: 'inline-block', fontSize: '10px', fontWeight: 700,
-                                                color: catMeta.color, background: catMeta.bg,
-                                                borderRadius: '8px', padding: '3px 10px',
-                                                whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                                                maxWidth: '155px',
-                                            }}>
+                                            <span
+                                                title={catMeta.label || recipe.category || '—'}
+                                                style={{
+                                                    display: 'inline-block', fontSize: '10.5px', fontWeight: 700,
+                                                    color: 'var(--text-secondary)', background: 'var(--surface-muted)',
+                                                    border: '1px solid var(--border)',
+                                                    borderRadius: '999px', padding: '4px 10px',
+                                                    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                                                    maxWidth: '180px',
+                                                }}
+                                            >
                                                 {catMeta.label || recipe.category || '—'}
                                             </span>
                                         </div>
@@ -401,14 +393,14 @@ export function RecipesList() {
                                         <div>
                                             {recipe.difficulty ? (
                                                 <span style={{
-                                                    display: 'inline-block', fontSize: '10px', fontWeight: 700,
+                                                    display: 'inline-block', fontSize: '10.5px', fontWeight: 700,
                                                     color: diffMeta.color, background: diffMeta.bg,
-                                                    borderRadius: '8px', padding: '3px 10px',
+                                                    borderRadius: '999px', padding: '4px 10px',
                                                 }}>
                                                     {recipe.difficulty}
                                                 </span>
                                             ) : (
-                                                <span style={{ color: '#d1d5db', fontSize: '13px' }}>—</span>
+                                                <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>—</span>
                                             )}
                                         </div>
 
@@ -418,12 +410,12 @@ export function RecipesList() {
                                                 to={`/recipes/edit/${recipe.id}`}
                                                 style={{
                                                     width: '34px', height: '34px', borderRadius: '10px',
-                                                    background: '#f3f4f6', border: '1px solid #e5e7eb',
+                                                    background: 'var(--surface-hover)', border: '1px solid var(--border)',
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    color: '#6b7280', textDecoration: 'none', transition: 'all 0.15s',
+                                                    color: 'var(--text-secondary)', textDecoration: 'none', transition: 'all 0.15s',
                                                 }}
-                                                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#e5e7eb'; }}
-                                                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#f3f4f6'; }}
+                                                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-muted)'; }}
+                                                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; }}
                                             >
                                                 <Edit2 size={14} />
                                             </Link>
@@ -432,13 +424,13 @@ export function RecipesList() {
                                                 disabled={isDeleting}
                                                 style={{
                                                     width: '34px', height: '34px', borderRadius: '10px',
-                                                    background: '#fff5f5', border: '1px solid #fee2e2',
-                                                    cursor: 'pointer', color: '#ef4444',
+                                                    background: 'rgba(217, 72, 59, 0.12)', border: '1px solid rgba(217, 72, 59, 0.25)',
+                                                    cursor: 'pointer', color: 'var(--danger)',
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                     transition: 'all 0.15s',
                                                 }}
-                                                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#fee2e2'; }}
-                                                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#fff5f5'; }}
+                                                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217, 72, 59, 0.22)'; }}
+                                                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217, 72, 59, 0.12)'; }}
                                             >
                                                 <Trash2 size={14} />
                                             </button>
@@ -449,8 +441,8 @@ export function RecipesList() {
                         </>
 
                         {/* Bas du tableau : Compteur de résultats */}
-                        <div style={{ padding: '12px 20px', borderTop: '1px solid #f3f4f6', background: '#fafafa', borderRadius: '0 0 20px 20px' }}>
-                            <p style={{ margin: 0, fontSize: '12px', color: '#9ca3af', fontWeight: 600 }}>
+                        <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', background: 'var(--surface-hover)', borderRadius: '0 0 20px 20px' }}>
+                            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
                                 {filteredRecipes.length} recette{filteredRecipes.length !== 1 ? 's' : ''} affichée{filteredRecipes.length !== 1 ? 's' : ''}
                                 {recipes.length !== filteredRecipes.length && ` sur ${recipes.length}`}
                             </p>

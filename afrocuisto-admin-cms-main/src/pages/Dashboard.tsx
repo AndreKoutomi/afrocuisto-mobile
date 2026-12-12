@@ -1,40 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  AnimatePresence,
-  motion,
-  useMotionTemplate,
-  useMotionValue,
-  useSpring,
-} from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { supabaseAdmin } from '../lib/supabase';
 import {
-  Activity,
   ArrowUpRight,
-  Bell,
-  BookText,
-  Bug,
-  CheckCircle2,
-  ChefHat,
-  Edit,
-  Flame,
-  History,
-  LayoutGrid,
-  MessageSquare,
-  PlusCircle,
+  ChevronRight,
   RefreshCw,
-  Smartphone,
-  Sparkles,
-  TrendingUp,
-  Users,
+  Search,
 } from '../components/SolarIcons';
 import {
+  AnimatedAreaChart,
   AnimatedCounter,
-  AreaSparkline,
+  AnimatedDualWaveGraphic,
+  AnimatedHistogramGraphic,
+  AnimatedLayoutGraphic,
+  AnimatedRadarGraphic,
   DASHBOARD_EASE,
-  RadialGauge,
   SpotlightCard,
-  staggerContainer,
 } from '../components/dashboard/DashboardPrimitives';
 import './dashboard.css';
 
@@ -44,66 +26,48 @@ interface DashboardStats {
   users: number;
   contributions: number;
   openBugs: number;
-  releases: number;
 }
 
-interface FeaturedDish {
+type TableFilter = 'all' | 'recipe' | 'suggestion' | 'bug';
+
+interface StudioRow {
   id: string;
-  name: string;
-  image_url: string | null;
-}
-
-interface CategoryStat {
-  name: string;
-  count: number;
-  percentage: number;
-  color: string;
-}
-
-type ActivityCategory = 'all' | 'recipe' | 'suggestion' | 'bug';
-
-interface ActivityItem {
-  id: string;
-  category: Exclude<ActivityCategory, 'all'>;
+  kind: Exclude<TableFilter, 'all'>;
   title: string;
-  desc: string;
+  subtitle: string;
+  metric: string;
+  statusLabel: string;
+  statusNote: string;
+  statusColor: string;
+  detail: string;
   date: string;
   to: string;
-  color: string;
-  bg: string;
   thumb?: string | null;
-  kind: 'recipe_new' | 'recipe_update' | 'suggestion' | 'bug';
+  initials: string;
+  avatarBg: string;
+  avatarColor: string;
 }
 
-const CATEGORY_PALETTE = [
-  'linear-gradient(90deg, #fb5607 0%, #ff8c38 100%)',
-  'linear-gradient(90deg, #7c3aed 0%, #a78bfa 100%)',
-  'linear-gradient(90deg, #10b981 0%, #34d399 100%)',
-  'linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%)',
-  'linear-gradient(90deg, #3b82f6 0%, #60a5fa 100%)',
+interface CategoryShare {
+  name: string;
+  count: number;
+  pct: number;
+  color: string;
+}
+
+const DIST_COLORS = ['#fb5607', '#ff9f43', '#10b981', '#94a3b8'];
+
+const AVATAR_TONES = [
+  { bg: 'rgba(251, 86, 7, 0.13)', color: '#fb5607' },
+  { bg: 'rgba(16, 185, 129, 0.13)', color: '#059669' },
+  { bg: 'rgba(245, 158, 11, 0.14)', color: '#d97706' },
+  { bg: 'rgba(59, 130, 246, 0.13)', color: '#2563eb' },
 ];
 
-function formatRelativeTime(isoDate: string): string {
-  const diffMs = Date.now() - new Date(isoDate).getTime();
-  const minutes = Math.max(0, Math.floor(diffMs / 60000));
-  if (minutes < 1) return 'À l’instant';
-  if (minutes < 60) return `Il y a ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Il y a ${hours} h`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return 'Hier';
-  if (days < 7) return `Il y a ${days} j`;
-  return new Date(isoDate).toLocaleDateString('fr-FR', {
-    day: 'numeric',
-    month: 'short',
-  });
-}
-
-function getGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Bonjour';
-  if (hour < 18) return 'Bon après-midi';
-  return 'Bonsoir';
+function getInitials(text: string): string {
+  const parts = text.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return text.slice(0, 2).toUpperCase();
 }
 
 export function Dashboard() {
@@ -113,40 +77,28 @@ export function Dashboard() {
     users: 0,
     contributions: 0,
     openBugs: 0,
-    releases: 0,
   });
+  const [rows, setRows] = useState<StudioRow[]>([]);
+  const [categories, setCategories] = useState<CategoryShare[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activities, setActivities] = useState<ActivityItem[]>([]);
-  const [filter, setFilter] = useState<ActivityCategory>('all');
-  const [featuredDishes, setFeaturedDishes] = useState<FeaturedDish[]>([]);
-  const [categories, setCategories] = useState<CategoryStat[]>([]);
-  const [sparkPoints, setSparkPoints] = useState<number[]>([2, 4, 3, 6, 5, 8, 9]);
-  const [latestRelease, setLatestRelease] = useState<string>('v1.1.0');
-  const [latestSuggestionName, setLatestSuggestionName] = useState<string | null>(null);
+  const [filter, setFilter] = useState<TableFilter>('all');
+  const [search, setSearch] = useState('');
+  const [sparkPoints, setSparkPoints] = useState<number[]>([2, 3, 4, 5, 6, 7, 8]);
+  const [selectedRowKey, setSelectedRowKey] = useState<string>('');
 
-  // Hero interactive cursor aura
-  const heroRef = useRef<HTMLDivElement>(null);
-  const heroX = useMotionValue(-400);
-  const heroY = useMotionValue(-400);
-  const smoothHeroX = useSpring(heroX, { stiffness: 180, damping: 28 });
-  const smoothHeroY = useSpring(heroY, { stiffness: 180, damping: 28 });
-  const heroGlow = useMotionTemplate`radial-gradient(420px circle at ${smoothHeroX}px ${smoothHeroY}px, rgba(251, 86, 7, 0.24), transparent 70%)`;
-
-  const fetchData = useCallback(async (isManualRefresh = false) => {
-    if (isManualRefresh) setRefreshing(true);
+  const fetchData = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
     try {
       const [
-        recipesRes,
-        sectionsRes,
-        usersRes,
-        suggestionsRes,
-        bugsRes,
-        releasesRes,
-        allRecipesMetaRes,
-        latestSuggestionsRes,
-        latestBugsRes,
-        latestReleaseRes,
+        recipesCountRes,
+        sectionsCountRes,
+        usersCountRes,
+        suggestionsCountRes,
+        bugsCountRes,
+        recipesDataRes,
+        suggestionsDataRes,
+        bugsDataRes,
       ] = await Promise.all([
         supabaseAdmin.from('recipes').select('*', { count: 'exact', head: true }),
         supabaseAdmin.from('home_sections').select('*', { count: 'exact', head: true }).eq('is_active', true),
@@ -156,156 +108,158 @@ export function Dashboard() {
           .from('bug_reports')
           .select('*', { count: 'exact', head: true })
           .in('status', ['Nouveau', 'En cours', 'open', 'in_progress']),
-        supabaseAdmin.from('app_releases').select('*', { count: 'exact', head: true }),
         supabaseAdmin
           .from('recipes')
-          .select('id, name, category, image_url, created_at, updated_at')
+          .select('id, name, category, region, difficulty, image, created_at, updated_at')
           .order('updated_at', { ascending: false })
-          .limit(120),
+          .limit(100),
         supabaseAdmin
           .from('dish_suggestions')
-          .select('id, dish_name, created_at')
+          .select('id, dish_name, region, status, created_at')
           .order('created_at', { ascending: false })
           .limit(6),
         supabaseAdmin
           .from('bug_reports')
-          .select('id, title, status, created_at')
+          .select('id, title, status, severity, created_at')
           .order('created_at', { ascending: false })
-          .limit(4),
-        supabaseAdmin
-          .from('app_releases')
-          .select('version_name, channel')
-          .order('created_at', { ascending: false })
-          .limit(1),
+          .limit(6),
       ]);
 
-      const totalRecipes = recipesRes.count || 0;
-
       setStats({
-        recipes: totalRecipes,
-        sections: sectionsRes.count || 0,
-        users: usersRes.count || 0,
-        contributions: suggestionsRes.count || 0,
-        openBugs: bugsRes.count || 0,
-        releases: releasesRes.count || 0,
+        recipes: recipesCountRes.count || 0,
+        sections: sectionsCountRes.count || 0,
+        users: usersCountRes.count || 0,
+        contributions: suggestionsCountRes.count || 0,
+        openBugs: bugsCountRes.count || 0,
       });
 
-      const releaseRow = latestReleaseRes.data?.[0] as { version_name?: string; channel?: string } | undefined;
-      if (releaseRow?.version_name) {
-        setLatestRelease(
-          releaseRow.version_name.startsWith('v') ? releaseRow.version_name : `v${releaseRow.version_name}`
-        );
-      }
-
-      const recipesData = (allRecipesMetaRes.data || []) as Array<{
+      const recipesList = (recipesDataRes.data || []) as Array<{
         id: string;
         name: string;
         category?: string | null;
-        image_url?: string | null;
+        region?: string | null;
+        difficulty?: string | null;
+        image?: string | null;
         created_at: string;
         updated_at: string;
       }>;
 
-      setFeaturedDishes(
-        recipesData
-          .filter((r) => Boolean(r.image_url))
-          .slice(0, 4)
-          .map((r) => ({ id: r.id, name: r.name, image_url: r.image_url || null }))
-      );
-
-      // Compute top 5 categories
-      const catCounts = new Map<string, number>();
-      for (const r of recipesData) {
+      const catMap = new Map<string, number>();
+      for (const r of recipesList) {
         const key = (r.category || 'Autres').trim() || 'Autres';
-        catCounts.set(key, (catCounts.get(key) || 0) + 1);
+        catMap.set(key, (catMap.get(key) || 0) + 1);
       }
-      const denom = Math.max(recipesData.length, 1);
-      const sortedCats: CategoryStat[] = Array.from(catCounts.entries())
+      const totalRec = Math.max(recipesList.length, 1);
+      const shares = Array.from(catMap.entries())
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
+        .slice(0, 4)
         .map(([name, count], idx) => ({
           name,
           count,
-          percentage: Math.round((count / denom) * 100),
-          color: CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length],
+          pct: Math.max(8, Math.round((count / totalRec) * 100)),
+          color: DIST_COLORS[idx % DIST_COLORS.length],
         }));
-      setCategories(sortedCats);
+      setCategories(shares);
 
-      // Build 7-bucket cumulative curve from recent recipes
-      if (recipesData.length > 0) {
-        const sortedChrono = [...recipesData].sort(
+      if (recipesList.length > 0) {
+        const chrono = [...recipesList].sort(
           (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
         );
         const buckets = 7;
-        const step = Math.max(1, Math.floor(sortedChrono.length / buckets));
-        const curve: number[] = [];
+        const step = Math.max(1, Math.ceil(chrono.length / buckets));
+        const pts: number[] = [];
         for (let i = 0; i < buckets; i++) {
-          const sliceEnd = i === buckets - 1 ? sortedChrono.length : Math.min(sortedChrono.length, (i + 1) * step);
-          curve.push(sliceEnd);
+          pts.push(Math.min(chrono.length, (i + 1) * step));
         }
-        setSparkPoints(curve);
+        setSparkPoints(pts);
       }
 
-      const recipeActivities: ActivityItem[] = recipesData.slice(0, 6).map((r) => {
+      const recipeRows: StudioRow[] = recipesList.slice(0, 10).map((r, i) => {
         const isNew = Math.abs(new Date(r.updated_at).getTime() - new Date(r.created_at).getTime()) < 2000;
+        const tone = AVATAR_TONES[i % AVATAR_TONES.length];
         return {
           id: r.id,
-          category: 'recipe',
-          kind: isNew ? 'recipe_new' : 'recipe_update',
+          kind: 'recipe',
           title: r.name,
-          desc: isNew ? 'Nouvelle recette publiée' : 'Fiche recette mise à jour',
+          subtitle: r.region || 'Cuisine africaine',
+          metric: r.difficulty || 'Moyen',
+          statusLabel: isNew ? 'Nouvelle recette' : 'Fiche mise à jour',
+          statusNote: r.category || 'Catalogue',
+          statusColor: isNew ? '#10b981' : '#fb5607',
+          detail: r.category || 'Plat',
           date: r.updated_at,
           to: `/recipes/edit/${r.id}`,
-          color: isNew ? '#10b981' : '#3b82f6',
-          bg: isNew ? 'rgba(16, 185, 129, 0.12)' : 'rgba(59, 130, 246, 0.12)',
-          thumb: r.image_url,
+          thumb: r.image,
+          initials: getInitials(r.name),
+          avatarBg: tone.bg,
+          avatarColor: tone.color,
         };
       });
 
-      const suggestionsData = (latestSuggestionsRes.data || []) as Array<{
+      const sugList = (suggestionsDataRes.data || []) as Array<{
         id: string;
         dish_name: string;
-        created_at: string;
-      }>;
-      setLatestSuggestionName(suggestionsData[0]?.dish_name || null);
-
-      const suggestionActivities: ActivityItem[] = suggestionsData.map((s) => ({
-        id: s.id,
-        category: 'suggestion',
-        kind: 'suggestion',
-        title: s.dish_name,
-        desc: 'Suggestion proposée par la communauté',
-        date: s.created_at,
-        to: '/contributions',
-        color: '#fb5607',
-        bg: 'rgba(251, 86, 7, 0.12)',
-      }));
-
-      const bugsData = (latestBugsRes.data || []) as Array<{
-        id: string;
-        title?: string | null;
+        region?: string | null;
         status?: string | null;
         created_at: string;
       }>;
-      const bugActivities: ActivityItem[] = bugsData.map((b) => ({
-        id: b.id,
-        category: 'bug',
-        kind: 'bug',
-        title: b.title || 'Signalement utilisateur',
-        desc: `Rapport de bug • ${b.status || 'Ouvert'}`,
-        date: b.created_at,
-        to: '/bugs',
-        color: '#ef4444',
-        bg: 'rgba(239, 68, 68, 0.12)',
-      }));
+      const sugRows: StudioRow[] = sugList.map((s, i) => {
+        const tone = AVATAR_TONES[(i + 1) % AVATAR_TONES.length];
+        return {
+          id: s.id,
+          kind: 'suggestion',
+          title: s.dish_name,
+          subtitle: s.region || 'Communauté mobile',
+          metric: 'Suggestion',
+          statusLabel: 'À examiner',
+          statusNote: s.status || 'En attente',
+          statusColor: '#f59e0b',
+          detail: 'Idée plat',
+          date: s.created_at,
+          to: '/contributions',
+          initials: getInitials(s.dish_name),
+          avatarBg: tone.bg,
+          avatarColor: tone.color,
+        };
+      });
 
-      const merged = [...recipeActivities, ...suggestionActivities, ...bugActivities]
-        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-        .slice(0, 12);
+      const bugList = (bugsDataRes.data || []) as Array<{
+        id: string;
+        title?: string | null;
+        status?: string | null;
+        severity?: string | null;
+        created_at: string;
+      }>;
+      const bugRows: StudioRow[] = bugList.map((b, i) => {
+        const tone = AVATAR_TONES[(i + 2) % AVATAR_TONES.length];
+        return {
+          id: b.id,
+          kind: 'bug',
+          title: b.title || 'Signalement mobile',
+          subtitle: b.severity ? `Priorité ${b.severity}` : 'Application Android',
+          metric: 'Bug',
+          statusLabel: b.status || 'Ouvert',
+          statusNote: 'Support technique',
+          statusColor: '#ef4444',
+          detail: 'Triage',
+          date: b.created_at,
+          to: '/bugs',
+          initials: 'BG',
+          avatarBg: tone.bg,
+          avatarColor: tone.color,
+        };
+      });
 
-      setActivities(merged);
+      const combined = [...recipeRows, ...sugRows, ...bugRows].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      );
+
+      setRows(combined);
+      if (combined.length > 0) {
+        setSelectedRowKey((prev) => prev || `${combined[0].kind}-${combined[0].id}`);
+      }
     } catch (err) {
-      console.error('Error fetching dashboard data:', err);
+      console.error('Error loading dashboard:', err);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -316,620 +270,379 @@ export function Dashboard() {
     fetchData(false);
   }, [fetchData]);
 
-  const healthScore = useMemo(() => {
-    if (loading) return 96;
-    let score = 100;
-    score -= Math.min(30, stats.openBugs * 6);
-    if (stats.sections === 0) score -= 10;
-    if (stats.recipes === 0) score -= 15;
-    return Math.max(55, Math.min(100, score));
-  }, [loading, stats.openBugs, stats.sections, stats.recipes]);
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows
+      .filter((r) => filter === 'all' || r.kind === filter)
+      .filter(
+        (r) =>
+          !q ||
+          r.title.toLowerCase().includes(q) ||
+          r.subtitle.toLowerCase().includes(q) ||
+          r.detail.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [rows, filter, search]);
 
-  const filteredActivities = useMemo(() => {
-    if (filter === 'all') return activities.slice(0, 7);
-    return activities.filter((a) => a.category === filter).slice(0, 7);
-  }, [activities, filter]);
+  const selectedRow = useMemo(() => {
+    return (
+      filteredRows.find((r) => `${r.kind}-${r.id}` === selectedRowKey) ||
+      filteredRows[0] ||
+      null
+    );
+  }, [filteredRows, selectedRowKey]);
 
-  const quickActions = [
+  const kpis = [
     {
-      label: 'Nouvelle Recette',
-      desc: 'Créer ou générer avec Gemini IA',
-      to: '/recipes/create',
-      icon: BookText,
-      color: '#fb5607',
-      bg: 'rgba(251, 86, 7, 0.12)',
+      label: 'Recettes',
+      value: stats.recipes,
+      note: 'publiées',
+      dot: '#fb5607',
+      to: '/recipes',
+      graphic: <AnimatedAreaChart points={sparkPoints} color="#fb5607" />,
     },
     {
-      label: 'Nouvelle Section',
-      desc: 'Composer la vitrine mobile',
-      to: '/sections/create',
-      icon: LayoutGrid,
-      color: '#7c3aed',
-      bg: 'rgba(124, 58, 237, 0.12)',
+      label: 'Sections actives',
+      value: stats.sections,
+      note: 'accueil',
+      dot: '#10b981',
+      to: '/sections',
+      graphic: <AnimatedLayoutGraphic color="#10b981" />,
     },
     {
-      label: 'Release OTA',
-      desc: 'Déployer une mise à jour APK',
-      to: '/releases',
-      icon: Smartphone,
-      color: '#3b82f6',
-      bg: 'rgba(59, 130, 246, 0.12)',
+      label: 'Utilisateurs',
+      value: stats.users,
+      note: 'inscrits',
+      dot: '#f59e0b',
+      to: '/users',
+      graphic: <AnimatedHistogramGraphic color="#f59e0b" />,
     },
     {
-      label: 'Notification App',
-      desc: 'Alerter toute la communauté',
-      to: '/notifications',
-      icon: Bell,
-      color: '#10b981',
-      bg: 'rgba(16, 185, 129, 0.12)',
+      label: 'Suggestions',
+      value: stats.contributions,
+      note: 'en attente',
+      dot: '#fb5607',
+      to: '/contributions',
+      graphic: <AnimatedDualWaveGraphic color="#fb5607" />,
+    },
+    {
+      label: 'Bugs ouverts',
+      value: stats.openBugs,
+      note: stats.openBugs > 0 ? 'à traiter' : 'système sain',
+      dot: stats.openBugs > 0 ? '#ef4444' : '#10b981',
+      to: '/bugs',
+      graphic: <AnimatedRadarGraphic hasAlert={stats.openBugs > 0} />,
     },
   ];
 
-  const filterTabs: Array<{ id: ActivityCategory; label: string }> = [
-    { id: 'all', label: 'Tout' },
-    { id: 'recipe', label: 'Recettes' },
-    { id: 'suggestion', label: 'Suggestions' },
-    { id: 'bug', label: 'Bugs' },
+  const filterTabs: Array<{ id: TableFilter; label: string; count?: number }> = [
+    { id: 'all', label: 'Tout', count: rows.length },
+    { id: 'recipe', label: 'Recettes', count: stats.recipes },
+    { id: 'suggestion', label: 'Suggestions', count: stats.contributions },
+    { id: 'bug', label: 'Bugs', count: stats.openBugs },
   ];
-
-  const todayLabel = new Date().toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-
-  const renderActivityIcon = (kind: ActivityItem['kind']) => {
-    if (kind === 'recipe_new') return <PlusCircle size={17} />;
-    if (kind === 'recipe_update') return <Edit size={17} />;
-    if (kind === 'bug') return <Bug size={17} />;
-    return <MessageSquare size={17} />;
-  };
 
   return (
     <motion.div
       className="dash-root"
-      variants={staggerContainer}
-      initial="hidden"
-      animate="show"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: DASHBOARD_EASE }}
     >
-      {/* ── 1. Hero Command Banner ─────────────────────────────────────────── */}
-      <motion.section
-        ref={heroRef}
-        className="dash-hero"
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: DASHBOARD_EASE }}
-        onMouseMove={(e) => {
-          const rect = heroRef.current?.getBoundingClientRect();
-          if (!rect) return;
-          heroX.set(e.clientX - rect.left);
-          heroY.set(e.clientY - rect.top);
-        }}
-        onMouseLeave={() => {
-          heroX.set(-400);
-          heroY.set(-400);
-        }}
-      >
-        <div className="dash-hero-grid-bg" aria-hidden="true" />
-        <motion.div
-          className="dash-hero-mouse-glow"
-          aria-hidden="true"
-          style={{ background: heroGlow }}
-        />
-
-        <div className="dash-hero-content">
-          <div className="dash-hero-left">
-            <div className="dash-hero-pills">
-              <span className="dash-live-pill">
-                <span className="dash-live-dot" />
-                Studio Live
-              </span>
-              <span className="dash-version-pill">
-                <Smartphone size={12} />
-                OTA {latestRelease}
-              </span>
-              <span className="dash-version-pill" style={{ textTransform: 'capitalize' }}>
-                {todayLabel}
-              </span>
-            </div>
-
-            <h2 className="dash-hero-title">
-              {getGreeting()}, pilotez <span>AfroCuisto</span> en temps réel.
-            </h2>
-            <p className="dash-hero-subtitle">
-              Vue consolidée de votre catalogue culinaire, de l’engagement communauté et de la santé de l’application mobile.
-            </p>
-          </div>
-
-          <div className="dash-hero-right">
-            <div className="dash-hero-gauge-card">
-              <RadialGauge percentage={healthScore} size={78} strokeWidth={6} label="Santé" />
-              <div className="dash-hero-gauge-meta">
-                <span className="dash-hero-gauge-title">Indice Plateforme</span>
-                <span className="dash-hero-gauge-sub">
-                  {stats.openBugs === 0
-                    ? 'Aucun incident critique'
-                    : `${stats.openBugs} bug${stats.openBugs > 1 ? 's' : ''} à traiter`}
-                </span>
-              </div>
-            </div>
-
-            <div className="dash-hero-actions">
-              <Link to="/recipes/create" className="dash-hero-cta">
-                <Sparkles size={16} />
-                Nouvelle Recette
-              </Link>
-              <motion.button
-                type="button"
-                className="dash-hero-refresh"
-                onClick={() => fetchData(true)}
-                aria-label="Actualiser les données"
-                title="Actualiser"
-                animate={{ rotate: refreshing ? 360 : 0 }}
-                transition={{
-                  duration: 0.75,
-                  repeat: refreshing ? Infinity : 0,
-                  ease: 'linear',
+      {/* ── 1. Top 5-Card Animated Graphics KPI Strip ─────────────────────── */}
+      <div className="dash-kpi-strip">
+        {kpis.map((kpi, idx) => (
+          <motion.div
+            key={kpi.label}
+            style={{ height: '100%' }}
+            initial={{ opacity: 0, y: 16, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.45, delay: idx * 0.05, ease: DASHBOARD_EASE }}
+          >
+            <SpotlightCard
+              className="dash-kpi-card"
+              accentColor="rgba(120, 113, 108, 0.09)"
+              style={{ padding: 0, borderRadius: 18, height: '100%' }}
+            >
+              <Link
+                to={kpi.to}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  height: '100%',
+                  gap: 12,
+                  padding: '18px 20px 16px',
+                  textDecoration: 'none',
+                  color: 'inherit',
                 }}
               >
-                <RefreshCw size={17} />
-              </motion.button>
-            </div>
-          </div>
-        </div>
-      </motion.section>
-
-      {/* ── 2. Signature Asymmetric Bento KPI Grid ─────────────────────────── */}
-      <div className="dash-bento-grid">
-        {/* Flagship Card — Recettes publiées (5 cols) */}
-        <SpotlightCard
-          className="dash-col-5 dash-flagship-card"
-          accentColor="rgba(251, 86, 7, 0.18)"
-        >
-          <Link to="/recipes" className="dash-card-link">
-            <div className="dash-card-top">
-              <div className="dash-card-eyebrow">
-                <div
-                  className="dash-icon-badge"
-                  style={{ background: 'rgba(251, 86, 7, 0.14)', color: '#fb5607' }}
-                >
-                  <ChefHat size={20} />
-                </div>
-                <div>
-                  <div className="dash-card-label">Recettes publiées</div>
-                  <div className="dash-card-sub">Catalogue culinaire actif</div>
-                </div>
-              </div>
-              <span className="dash-corner-arrow">
-                <ArrowUpRight size={15} />
-              </span>
-            </div>
-
-            <div className="dash-metric-row">
-              <div>
-                <AnimatedCounter value={stats.recipes} loading={loading} />
-                <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="dash-status-chip healthy">
-                    <TrendingUp size={12} />
-                    Catalogue vivant
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, whiteSpace: 'nowrap' }}>
+                  <span className="dash-kpi-label">{kpi.label}</span>
+                  <span className="dash-kpi-note">
+                    <span className="dash-dot" style={{ background: kpi.dot }} />
+                    {kpi.note}
                   </span>
                 </div>
-              </div>
 
-              {featuredDishes.length > 0 && (
-                <div className="dash-thumb-stack" title="Dernières recettes illustrées">
-                  {featuredDishes.map((dish) => (
-                    <img
-                      key={dish.id}
-                      src={dish.image_url || ''}
-                      alt={dish.name}
-                      className="dash-thumb-item"
-                      loading="lazy"
-                    />
-                  ))}
+                <div className="dash-kpi-bottom">
+                  <span className="dash-kpi-num">
+                    <AnimatedCounter value={kpi.value} loading={loading} />
+                  </span>
                 </div>
-              )}
-            </div>
 
-            <AreaSparkline points={sparkPoints} color="#fb5607" height={48} id="recipes" />
-          </Link>
-        </SpotlightCard>
-
-        {/* Utilisateurs inscrits (4 cols) */}
-        <SpotlightCard className="dash-col-4" accentColor="rgba(16, 185, 129, 0.16)">
-          <Link to="/users" className="dash-card-link">
-            <div className="dash-card-top">
-              <div className="dash-card-eyebrow">
-                <div
-                  className="dash-icon-badge"
-                  style={{ background: 'rgba(16, 185, 129, 0.14)', color: '#10b981' }}
-                >
-                  <Users size={20} />
-                </div>
-                <div>
-                  <div className="dash-card-label">Utilisateurs inscrits</div>
-                  <div className="dash-card-sub">Communauté AfroCuisto</div>
-                </div>
-              </div>
-              <span className="dash-corner-arrow">
-                <ArrowUpRight size={15} />
-              </span>
-            </div>
-
-            <div className="dash-metric-row">
-              <AnimatedCounter value={stats.users} loading={loading} />
-              <div className="dash-segment-bars" aria-hidden="true">
-                {[38, 56, 48, 72, 65, 88, 100].map((h, idx) => (
-                  <span
-                    key={idx}
-                    className="dash-segment-bar"
-                    style={{
-                      height: `${h}%`,
-                      transitionDelay: `${idx * 25}ms`,
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <span className="dash-status-chip healthy">
-              <CheckCircle2 size={12} />
-              Comptes synchronisés Supabase Auth
-            </span>
-          </Link>
-        </SpotlightCard>
-
-        {/* Sections actives (3 cols) */}
-        <SpotlightCard className="dash-col-3" accentColor="rgba(124, 58, 237, 0.17)">
-          <Link to="/sections" className="dash-card-link">
-            <div className="dash-card-top">
-              <div className="dash-card-eyebrow">
-                <div
-                  className="dash-icon-badge"
-                  style={{ background: 'rgba(124, 58, 237, 0.14)', color: '#7c3aed' }}
-                >
-                  <LayoutGrid size={20} />
-                </div>
-                <div>
-                  <div className="dash-card-label">Sections actives</div>
-                  <div className="dash-card-sub">Écran d’accueil</div>
-                </div>
-              </div>
-              <span className="dash-corner-arrow">
-                <ArrowUpRight size={15} />
-              </span>
-            </div>
-
-            <AnimatedCounter value={stats.sections} loading={loading} />
-
-            <div className="dash-mini-wireframe" aria-hidden="true">
-              <span className="dash-wire-bar" style={{ width: '72%' }} />
-              <span className="dash-wire-bar" style={{ width: '92%' }} />
-              <span className="dash-wire-bar" style={{ width: '54%' }} />
-            </div>
-          </Link>
-        </SpotlightCard>
-
-        {/* Suggestions de plats (4 cols) */}
-        <SpotlightCard className="dash-col-4" accentColor="rgba(245, 158, 11, 0.17)">
-          <Link to="/contributions" className="dash-card-link">
-            <div className="dash-card-top">
-              <div className="dash-card-eyebrow">
-                <div
-                  className="dash-icon-badge"
-                  style={{ background: 'rgba(245, 158, 11, 0.14)', color: '#f59e0b' }}
-                >
-                  <Flame size={20} />
-                </div>
-                <div>
-                  <div className="dash-card-label">Suggestions de plats</div>
-                  <div className="dash-card-sub">Boîte à idées utilisateurs</div>
-                </div>
-              </div>
-              <span className="dash-corner-arrow">
-                <ArrowUpRight size={15} />
-              </span>
-            </div>
-
-            <div className="dash-metric-row">
-              <AnimatedCounter value={stats.contributions} loading={loading} />
-              <span className="dash-status-chip amber">
-                <Sparkles size={12} />
-                {latestSuggestionName
-                  ? latestSuggestionName.slice(0, 18) + (latestSuggestionName.length > 18 ? '…' : '')
-                  : 'En attente'}
-              </span>
-            </div>
-          </Link>
-        </SpotlightCard>
-
-        {/* Bugs ouverts (4 cols) */}
-        <SpotlightCard
-          className="dash-col-4"
-          accentColor={
-            stats.openBugs > 0 ? 'rgba(239, 68, 68, 0.17)' : 'rgba(16, 185, 129, 0.15)'
-          }
-        >
-          <Link to="/bugs" className="dash-card-link">
-            <div className="dash-card-top">
-              <div className="dash-card-eyebrow">
-                <div
-                  className="dash-icon-badge"
-                  style={{
-                    background:
-                      stats.openBugs > 0
-                        ? 'rgba(239, 68, 68, 0.14)'
-                        : 'rgba(16, 185, 129, 0.14)',
-                    color: stats.openBugs > 0 ? '#ef4444' : '#10b981',
-                  }}
-                >
-                  <Bug size={20} />
-                </div>
-                <div>
-                  <div className="dash-card-label">Bugs ouverts</div>
-                  <div className="dash-card-sub">Radar qualité mobile</div>
-                </div>
-              </div>
-              <span className="dash-corner-arrow">
-                <ArrowUpRight size={15} />
-              </span>
-            </div>
-
-            <div className="dash-metric-row">
-              <AnimatedCounter value={stats.openBugs} loading={loading} />
-              <span className={`dash-status-chip ${stats.openBugs > 0 ? 'alert' : 'healthy'}`}>
-                {stats.openBugs > 0 ? 'Triage recommandé' : 'Système sain'}
-              </span>
-            </div>
-          </Link>
-        </SpotlightCard>
-
-        {/* Releases OTA (4 cols) */}
-        <SpotlightCard className="dash-col-4" accentColor="rgba(59, 130, 246, 0.17)">
-          <Link to="/releases" className="dash-card-link">
-            <div className="dash-card-top">
-              <div className="dash-card-eyebrow">
-                <div
-                  className="dash-icon-badge"
-                  style={{ background: 'rgba(59, 130, 246, 0.14)', color: '#3b82f6' }}
-                >
-                  <Smartphone size={20} />
-                </div>
-                <div>
-                  <div className="dash-card-label">Releases OTA</div>
-                  <div className="dash-card-sub">Distribution Android</div>
-                </div>
-              </div>
-              <span className="dash-corner-arrow">
-                <ArrowUpRight size={15} />
-              </span>
-            </div>
-
-            <div className="dash-metric-row">
-              <AnimatedCounter value={stats.releases} loading={loading} />
-              <span className="dash-mono-chip">Dernière : {latestRelease}</span>
-            </div>
-          </Link>
-        </SpotlightCard>
+                <div style={{ marginTop: 2 }}>{kpi.graphic}</div>
+              </Link>
+            </SpotlightCard>
+          </motion.div>
+        ))}
       </div>
 
-      {/* ── 3. Lower Editorial Split: Live Timeline + Analytics & Deck ─────── */}
-      <div className="dash-lower-grid">
-        {/* Left: Interactive Live Activity Timeline */}
-        <motion.section
-          className="dash-panel"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.2, ease: DASHBOARD_EASE }}
-        >
-          <div className="dash-panel-header">
-            <div className="dash-panel-title-wrap">
-              <div
-                className="dash-icon-badge"
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 10,
-                  background: 'var(--primary-light)',
-                  color: 'var(--primary)',
-                }}
-              >
-                <Activity size={17} />
-              </div>
-              <div>
-                <h3 className="dash-panel-title">Flux d’activité en direct</h3>
-                <p className="dash-panel-sub">
-                  Recettes, suggestions et signalements les plus récents
-                </p>
-              </div>
+      {/* ── 2. Full-Width Catalogue & Activity + Distribution ─────────────── */}
+      <div className="dash-left-col">
+        <section className="dash-card">
+          <div className="dash-card-head">
+            <div className="dash-card-title-row">
+              <h2 className="dash-card-title">Activité & Catalogue</h2>
+              <span className="dash-card-count">{stats.recipes}</span>
             </div>
 
-            <div className="dash-filter-tabs" role="tablist" aria-label="Filtrer les activités">
-              {filterTabs.map((tab) => {
-                const isActive = filter === tab.id;
+            <div className="dash-head-actions">
+              <button
+                type="button"
+                className="dash-icon-circle"
+                onClick={() => fetchData(true)}
+                title="Actualiser"
+                aria-label="Actualiser"
+              >
+                <RefreshCw size={14} className={refreshing ? 'spinning' : ''} />
+              </button>
+              <Link
+                to="/recipes"
+                className="dash-icon-circle"
+                title="Ouvrir le catalogue complet"
+              >
+                <ArrowUpRight size={14} />
+              </Link>
+            </div>
+          </div>
+
+          <div className="dash-toolbar">
+            <div className="dash-pill-tabs" role="tablist">
+              {filterTabs.map((t) => {
+                const isActive = filter === t.id;
                 return (
                   <button
-                    key={tab.id}
+                    key={t.id}
                     type="button"
                     role="tab"
                     aria-selected={isActive}
-                    className={`dash-filter-tab ${isActive ? 'active' : ''}`}
-                    onClick={() => setFilter(tab.id)}
+                    className={`dash-pill-tab ${isActive ? 'is-active' : ''}`}
+                    onClick={() => setFilter(t.id)}
                   >
                     {isActive && (
                       <motion.span
-                        layoutId="dashActivityTabPill"
-                        className="dash-filter-pill"
-                        transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                        layoutId="dashTableTabBg"
+                        className="dash-pill-tab-bg"
+                        transition={{ type: 'spring', stiffness: 450, damping: 32 }}
                       />
                     )}
-                    {tab.label}
+                    {t.label}
+                    {typeof t.count === 'number' && ` ${t.count}`}
                   </button>
                 );
               })}
             </div>
-          </div>
 
-          <div className="dash-timeline">
-            {loading ? (
-              <div>
-                {[0, 1, 2, 3, 4].map((idx) => (
-                  <div key={idx} className="dash-skeleton-row" />
-                ))}
-              </div>
-            ) : filteredActivities.length === 0 ? (
-              <div className="dash-empty">
-                <History size={34} style={{ opacity: 0.35 }} />
-                <p style={{ margin: 0, fontSize: '13.5px', fontWeight: 700 }}>
-                  Aucun événement dans cette catégorie.
-                </p>
-              </div>
-            ) : (
-              <AnimatePresence mode="popLayout">
-                {filteredActivities.map((activity, idx) => (
-                  <motion.div
-                    key={`${activity.kind}-${activity.id}`}
-                    layout
-                    initial={{ opacity: 0, x: -12 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 12 }}
-                    transition={{
-                      duration: 0.32,
-                      delay: idx * 0.03,
-                      ease: DASHBOARD_EASE,
-                    }}
-                  >
-                    <Link to={activity.to} className="dash-timeline-item">
-                      {activity.thumb ? (
-                        <img
-                          src={activity.thumb}
-                          alt={activity.title}
-                          className="dash-timeline-thumb"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div
-                          className="dash-timeline-node"
-                          style={{ background: activity.bg, color: activity.color }}
-                        >
-                          {renderActivityIcon(activity.kind)}
-                        </div>
-                      )}
-
-                      <div className="dash-timeline-body">
-                        <p className="dash-timeline-title">{activity.title}</p>
-                        <p className="dash-timeline-desc">{activity.desc}</p>
-                      </div>
-
-                      <div className="dash-timeline-time">
-                        <p className="dash-timeline-rel">{formatRelativeTime(activity.date)}</p>
-                        <p className="dash-timeline-clock">
-                          {new Date(activity.date).toLocaleTimeString('fr-FR', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </p>
-                      </div>
-                    </Link>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            )}
-          </div>
-        </motion.section>
-
-        {/* Right: Category Breakdown + Command Deck */}
-        <div className="dash-right-stack">
-          {/* Répartition du Catalogue */}
-          <motion.section
-            className="dash-panel"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.26, ease: DASHBOARD_EASE }}
-          >
-            <div className="dash-panel-header">
-              <div>
-                <h3 className="dash-panel-title">Répartition du catalogue</h3>
-                <p className="dash-panel-sub">Top 5 des catégories de recettes</p>
-              </div>
-              <span className="dash-mono-chip">{stats.recipes} plats</span>
+            <div className="dash-search-box">
+              <Search size={13} color="var(--text-muted)" />
+              <input
+                type="text"
+                placeholder="Rechercher un plat ou sujet..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
+          </div>
 
-            <div className="dash-cat-list">
-              {loading ? (
-                [0, 1, 2, 3].map((i) => (
-                  <div key={i} className="dash-skeleton-row" style={{ height: 34 }} />
-                ))
-              ) : categories.length === 0 ? (
-                <div className="dash-empty" style={{ padding: '24px 12px' }}>
-                  <p style={{ margin: 0, fontSize: 12.5 }}>Aucune catégorie disponible.</p>
-                </div>
-              ) : (
-                categories.map((cat, idx) => (
-                  <div key={cat.name} className="dash-cat-row">
-                    <div className="dash-cat-meta">
-                      <span className="dash-cat-name">{cat.name}</span>
-                      <span className="dash-cat-count">
-                        {cat.count} ({cat.percentage}%)
-                      </span>
+          <div className="dash-table-wrap">
+            <table className="dash-table">
+              <thead>
+                <tr>
+                  <th>Élément</th>
+                  <th>Type</th>
+                  <th>Statut & suivi</th>
+                  <th>Catégorie</th>
+                  <th style={{ textAlign: 'right' }}>Mise à jour</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  [0, 1, 2, 3, 4].map((i) => (
+                    <tr key={i}>
+                      <td colSpan={5} style={{ padding: '10px 0' }}>
+                        <div className="dash-skeleton-row" style={{ height: 38, marginBottom: 0 }} />
+                      </td>
+                    </tr>
+                  ))
+                ) : filteredRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', padding: '28px 12px', color: 'var(--text-muted)' }}>
+                      Aucun élément correspondant à ce filtre.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRows.map((row) => {
+                    const key = `${row.kind}-${row.id}`;
+                    const isSelected = selectedRow && `${selectedRow.kind}-${selectedRow.id}` === key;
+                    return (
+                      <tr
+                        key={key}
+                        className={`dash-table-row ${isSelected ? 'is-selected' : ''}`}
+                        onClick={() => setSelectedRowKey(key)}
+                      >
+                        <td>
+                          <div className="dash-cell-entity">
+                            {row.thumb ? (
+                              <img
+                                src={row.thumb}
+                                alt={row.title}
+                                className="dash-avatar-circle"
+                              />
+                            ) : (
+                              <div
+                                className="dash-avatar-circle"
+                                style={{ background: row.avatarBg, color: row.avatarColor }}
+                              >
+                                {row.initials}
+                              </div>
+                            )}
+                            <div>
+                              <div className="dash-entity-name">{row.title}</div>
+                              <div className="dash-entity-sub">{row.subtitle}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td style={{ fontWeight: 600 }}>{row.metric}</td>
+                        <td>
+                          <div className="dash-status-main">
+                            <span
+                              className="dash-dot"
+                              style={{ background: row.statusColor }}
+                            />
+                            <span>{row.statusLabel}</span>
+                          </div>
+                          <div className="dash-status-sub">{row.statusNote}</div>
+                        </td>
+                        <td style={{ fontWeight: 600 }}>{row.detail}</td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontWeight: 600 }}>
+                            {new Date(row.date).toLocaleDateString('fr-FR', {
+                              day: 'numeric',
+                              month: 'short',
+                            })}
+                          </div>
+                          <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+                            {new Date(row.date).toLocaleTimeString('fr-FR', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <AnimatePresence mode="wait">
+            {selectedRow && (
+              <motion.div
+                key={`${selectedRow.kind}-${selectedRow.id}`}
+                className="dash-callout-bar"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: DASHBOARD_EASE }}
+              >
+                <div className="dash-callout-left">
+                  {selectedRow.thumb ? (
+                    <img
+                      src={selectedRow.thumb}
+                      alt={selectedRow.title}
+                      className="dash-avatar-circle"
+                    />
+                  ) : (
+                    <div
+                      className="dash-avatar-circle"
+                      style={{ background: selectedRow.avatarBg, color: selectedRow.avatarColor }}
+                    >
+                      {selectedRow.initials}
                     </div>
-                    <div className="dash-cat-track">
-                      <motion.div
-                        className="dash-cat-fill"
-                        style={{ background: cat.color, width: `${Math.max(cat.percentage, 4)}%` }}
-                        initial={{ scaleX: 0 }}
-                        animate={{ scaleX: 1 }}
-                        transition={{
-                          duration: 0.8,
-                          delay: 0.25 + idx * 0.08,
-                          ease: DASHBOARD_EASE,
-                        }}
-                      />
+                  )}
+                  <div>
+                    <div className="dash-entity-name">
+                      {selectedRow.title} · {selectedRow.subtitle}
+                    </div>
+                    <div className="dash-entity-sub">
+                      {selectedRow.statusLabel} — {selectedRow.detail}
                     </div>
                   </div>
-                ))
-              )}
-            </div>
-          </motion.section>
+                </div>
 
-          {/* Command Deck — Quick Actions */}
-          <motion.section
-            className="dash-panel"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.32, ease: DASHBOARD_EASE }}
-          >
-            <div className="dash-panel-header">
-              <div>
-                <h3 className="dash-panel-title">Commandes rapides</h3>
-                <p className="dash-panel-sub">Raccourcis d’édition et déploiement</p>
-              </div>
-            </div>
+                <Link to={selectedRow.to} className="dash-callout-btn">
+                  Ouvrir la fiche
+                  <ChevronRight size={14} />
+                </Link>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-            <div className="dash-deck-grid">
-              {quickActions.map((action) => {
-                const Icon = action.icon;
-                return (
-                  <Link key={action.label} to={action.to} className="dash-deck-tile">
-                    <div className="dash-deck-tile-top">
-                      <div
-                        className="dash-deck-icon"
-                        style={{ background: action.bg, color: action.color }}
-                      >
-                        <Icon size={18} />
-                      </div>
-                      <ArrowUpRight size={14} color="var(--text-muted)" />
-                    </div>
-                    <div>
-                      <p className="dash-deck-title">{action.label}</p>
-                      <p className="dash-deck-desc">{action.desc}</p>
-                    </div>
-                  </Link>
-                );
-              })}
+          <div className="dash-table-footer">
+            <span>
+              Affichage de {filteredRows.length} sur {rows.length} événements récents
+            </span>
+            <Link to="/recipes">Voir tout le catalogue ›</Link>
+          </div>
+        </section>
+
+        {/* Bottom Segmented Distribution Bar */}
+        <section className="dash-dist-card">
+          <div className="dash-dist-head">
+            <span>Répartition du catalogue</span>
+            <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+              {stats.recipes} recettes
+            </span>
+          </div>
+
+          <div className="dash-dist-track">
+            {categories.map((cat, idx) => (
+              <motion.div
+                key={cat.name}
+                className="dash-dist-seg"
+                style={{ width: `${cat.pct}%`, background: cat.color }}
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.7, delay: 0.1 + idx * 0.08, ease: DASHBOARD_EASE }}
+                title={`${cat.name}: ${cat.count}`}
+              />
+            ))}
+          </div>
+
+          <div className="dash-dist-legend">
+            <div className="dash-dist-items">
+              {categories.map((cat) => (
+                <span key={cat.name} className="dash-dist-item">
+                  <span className="dash-dot" style={{ background: cat.color }} />
+                  {cat.name} {cat.count}
+                </span>
+              ))}
             </div>
-          </motion.section>
-        </div>
+            <span>Données synchronisées Supabase</span>
+          </div>
+        </section>
       </div>
     </motion.div>
   );

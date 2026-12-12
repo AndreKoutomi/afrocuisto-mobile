@@ -98,47 +98,52 @@ export function SectionsManager() {
 
     return (
         <div style={{ width: '100%', boxSizing: 'border-box' }}>
-            <div className="flex-responsive" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', gap: '16px', flexWrap: 'wrap' }}>
+            <div className="flex-responsive" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '16px', flexWrap: 'wrap' }}>
                 <div>
-                    <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: '#111827' }}>
+                    <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: 'var(--text-main)' }}>
                         Sections de l’Accueil ({sections.length})
                     </h2>
-                    <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#6b7280' }}>
-                        Organisez les rubriques dynamiques affichées dans l’application mobile (<code style={{ fontSize: 12 }}>home_sections</code>).
+                    <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-muted)' }}>
+                        Organisez les rubriques dynamiques affichées sur l’écran d’accueil de l’application mobile.
                     </p>
                 </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     <button
                         onClick={fetchSections}
-                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', borderRadius: '12px', border: '1px solid #e5e7eb', background: '#fff', fontWeight: 700, fontSize: '13px', cursor: 'pointer', color: '#374151' }}
+                        className="dash-icon-circle"
+                        style={{ width: 36, height: 36 }}
+                        title="Actualiser"
+                        aria-label="Actualiser"
                     >
-                        <RefreshCw size={15} /> Actualiser
+                        <RefreshCw size={15} />
                     </button>
                     <Link
                         to="/sections/create"
-                        style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '12px', background: 'var(--primary)', color: '#fff', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}
+                        className="topbar-cta"
+                        style={{ textDecoration: 'none' }}
                     >
-                        <Plus size={16} /> Nouvelle Section
+                        <Plus size={15} /> Nouvelle Section
                     </Link>
                 </div>
             </div>
 
             {loading ? (
-                <div style={{ textAlign: 'center', padding: '60px 20px', color: '#9ca3af', fontWeight: 600 }}>
+                <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', fontWeight: 600 }}>
                     Chargement des sections...
                 </div>
             ) : sections.length === 0 ? (
                 <div className="card" style={{ textAlign: 'center', padding: '60px 24px', borderRadius: '20px' }}>
-                    <LayoutGrid size={40} color="#d1d5db" style={{ margin: '0 auto 12px' }} />
-                    <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 800, color: '#111827' }}>Aucune section configurée</h3>
-                    <p style={{ margin: '0 0 20px', fontSize: '13px', color: '#6b7280' }}>
+                    <LayoutGrid size={40} color="var(--text-muted)" style={{ margin: '0 auto 12px', opacity: 0.45 }} />
+                    <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>Aucune section configurée</h3>
+                    <p style={{ margin: '0 0 20px', fontSize: '13px', color: 'var(--text-muted)' }}>
                         Créez votre première section pour alimenter l’écran d’accueil de l’app AfroCuisto.
                     </p>
                     <Link
                         to="/sections/create"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '12px', background: 'var(--primary)', color: '#fff', fontWeight: 700, fontSize: '13px', textDecoration: 'none' }}
+                        className="topbar-cta"
+                        style={{ textDecoration: 'none', display: 'inline-flex' }}
                     >
-                        <Plus size={16} /> Créer une section
+                        <Plus size={15} /> Créer une section
                     </Link>
                 </div>
             ) : (
@@ -151,12 +156,9 @@ export function SectionsManager() {
                         return (
                             <div
                                 key={section.id}
-                                className="list-item-responsive"
+                                className="list-item-responsive card"
                                 style={{
-                                    background: '#fff',
                                     borderRadius: '18px',
-                                    border: '1px solid #f0f0f0',
-                                    boxShadow: '0 1px 4px rgba(0,0,0,0.03)',
                                     padding: '16px 20px',
                                     display: 'flex',
                                     alignItems: 'center',
@@ -164,7 +166,7 @@ export function SectionsManager() {
                                     opacity: deletingId === section.id ? 0.5 : section.is_active ? 1 : 0.65,
                                 }}
                             >
-                                <div style={{ width: '32px', height: '32px', flexShrink: 0, background: '#f9fafb', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 800, color: '#9ca3af' }}>
+                                <div style={{ width: '32px', height: '32px', flexShrink: 0, background: 'var(--surface-muted)', border: '1px solid var(--border)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 800, color: 'var(--text-secondary)' }}>
                                     {idx + 1}
                                 </div>
                                 <div style={{ width: '44px', height: '44px', flexShrink: 0, background: meta.bg, borderRadius: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -172,15 +174,15 @@ export function SectionsManager() {
                                 </div>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                        <span style={{ fontSize: '15px', fontWeight: 800, color: '#111827' }}>{section.title}</span>
+                                        <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}>{section.title}</span>
                                         <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: meta.bg, color: meta.color }}>
                                             {meta.label}
                                         </span>
-                                        <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: section.is_active ? '#dcfce7' : '#f3f4f6', color: section.is_active ? '#15803d' : '#6b7280' }}>
+                                        <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: section.is_active ? 'rgba(111, 124, 43, 0.14)' : 'var(--surface-muted)', color: section.is_active ? 'var(--success)' : 'var(--text-muted)' }}>
                                             {section.is_active ? 'Active' : 'Masquée'}
                                         </span>
                                     </div>
-                                    <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#9ca3af', fontWeight: 600 }}>
+                                    <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
                                         {(section.item_ids || []).length} recette{(section.item_ids || []).length > 1 ? 's' : ''} associée{(section.item_ids || []).length > 1 ? 's' : ''}
                                     </p>
                                 </div>
@@ -189,7 +191,7 @@ export function SectionsManager() {
                                         onClick={() => handleMove(idx, 'up')}
                                         disabled={isFirst}
                                         title="Monter"
-                                        style={{ padding: '7px', borderRadius: '8px', border: '1px solid #eee', background: '#fff', cursor: isFirst ? 'not-allowed' : 'pointer', opacity: isFirst ? 0.4 : 1 }}
+                                        style={{ padding: '7px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface-hover)', color: 'var(--text-secondary)', cursor: isFirst ? 'not-allowed' : 'pointer', opacity: isFirst ? 0.35 : 1 }}
                                     >
                                         <ArrowUp size={14} />
                                     </button>
@@ -197,7 +199,7 @@ export function SectionsManager() {
                                         onClick={() => handleMove(idx, 'down')}
                                         disabled={isLast}
                                         title="Descendre"
-                                        style={{ padding: '7px', borderRadius: '8px', border: '1px solid #eee', background: '#fff', cursor: isLast ? 'not-allowed' : 'pointer', opacity: isLast ? 0.4 : 1 }}
+                                        style={{ padding: '7px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface-hover)', color: 'var(--text-secondary)', cursor: isLast ? 'not-allowed' : 'pointer', opacity: isLast ? 0.35 : 1 }}
                                     >
                                         <ArrowDown size={14} />
                                     </button>
@@ -207,7 +209,7 @@ export function SectionsManager() {
                                         onClick={() => handleToggleActive(section)}
                                         disabled={togglingId === section.id}
                                         title={section.is_active ? 'Masquer' : 'Activer'}
-                                        style={{ padding: '8px 10px', borderRadius: '10px', border: '1px solid #e5e7eb', background: '#fff', color: '#374151', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700 }}
+                                        style={{ padding: '8px 10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--surface-hover)', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700 }}
                                     >
                                         {section.is_active ? <EyeOff size={14} /> : <Eye size={14} />}
                                     </button>
@@ -220,7 +222,7 @@ export function SectionsManager() {
                                     <button
                                         onClick={() => handleDelete(section.id)}
                                         disabled={deletingId === section.id}
-                                        style={{ padding: '8px', borderRadius: '10px', background: '#fff5f5', border: '1px solid #fee2e2', color: '#ef4444', cursor: 'pointer' }}
+                                        style={{ padding: '8px', borderRadius: '10px', background: 'rgba(217, 72, 59, 0.12)', border: '1px solid rgba(217, 72, 59, 0.25)', color: 'var(--danger)', cursor: 'pointer' }}
                                     >
                                         <Trash2 size={14} />
                                     </button>

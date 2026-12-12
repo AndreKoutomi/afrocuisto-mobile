@@ -258,82 +258,79 @@ export function Contributions() {
 
     return (
         <div style={{ width: '100%', boxSizing: 'border-box' }}>
-            <div className="flex-responsive" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 28 }}>
-                <button
-                    onClick={fetchSuggestions}
-                    style={{
-                        width: 44, height: 44, borderRadius: 14,
-                        border: '1.5px solid #e5e7eb', background: '#fff',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        cursor: 'pointer', color: '#6b7280', boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
-                    }}
-                >
-                    <RefreshCw size={18} />
-                </button>
-            </div>
-
-            {/* Toolbar avec Recherche et Filtres */}
-            <div className="flex-responsive" style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
-                <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <Search size={16} color="#9ca3af" style={{ position: 'absolute', left: '14px' }} />
+            {/* Toolbar avec Recherche, Filtres et Actualisation */}
+            <div className="flex-responsive" style={{ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: '220px', position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', left: '14px' }} />
                     <input
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                         placeholder="Rechercher par nom ou auteur..."
                         style={{
-                            width: '100%', height: '48px', borderRadius: '16px',
-                            border: '1.5px solid #e5e7eb', background: '#fff',
-                            paddingLeft: '42px', paddingRight: '16px',
-                            fontSize: '14px', fontWeight: 500, outline: 'none',
+                            width: '100%', height: '42px', borderRadius: '999px',
+                            border: '1px solid var(--border)', background: 'var(--surface)',
+                            color: 'var(--text-main)',
+                            paddingLeft: '40px', paddingRight: '16px',
+                            fontSize: '13px', fontWeight: 500, outline: 'none',
                         }}
                     />
                 </div>
-                <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px', flexWrap: 'wrap' }}>
-                    {(['all', 'pending', 'approved', 'rejected'] as const).map((status) => (
-                        <button
-                            key={status}
-                            onClick={() => setFilterStatus(status)}
-                            style={{
-                                padding: '0 16px', height: '48px', borderRadius: '16px',
-                                border: '1.5px solid #e5e7eb',
-                                background: filterStatus === status ? '#fb560710' : '#fff',
-                                color: filterStatus === status ? '#fb5607' : '#6b7280',
-                                fontWeight: 700, fontSize: '13px', cursor: 'pointer',
-                                transition: 'all 0.2s', textTransform: 'capitalize',
-                                whiteSpace: 'nowrap'
-                            }}
-                        >
-                            {status === 'all' ? 'Toutes' :
-                                status === 'pending' ? 'En attente' :
-                                    status === 'approved' ? 'Approuvées' : 'Rejetées'}
-                        </button>
-                    ))}
+                <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', alignItems: 'center', flexWrap: 'wrap' }}>
+                    {(['all', 'pending', 'approved', 'rejected'] as const).map((status) => {
+                        const isActive = filterStatus === status;
+                        return (
+                            <button
+                                key={status}
+                                onClick={() => setFilterStatus(status)}
+                                style={{
+                                    padding: '0 15px', height: '38px', borderRadius: '999px',
+                                    border: isActive ? '1px solid transparent' : '1px solid var(--border)',
+                                    background: isActive ? 'var(--text-main)' : 'var(--surface)',
+                                    color: isActive ? 'var(--surface)' : 'var(--text-secondary)',
+                                    fontWeight: 700, fontSize: '12.5px', cursor: 'pointer',
+                                    transition: 'all 0.2s', whiteSpace: 'nowrap'
+                                }}
+                            >
+                                {status === 'all' ? 'Toutes' :
+                                    status === 'pending' ? 'En attente' :
+                                        status === 'approved' ? 'Approuvées' : 'Rejetées'}
+                            </button>
+                        );
+                    })}
+                    <button
+                        onClick={fetchSuggestions}
+                        className="dash-icon-circle"
+                        style={{ width: 38, height: 38 }}
+                        title="Actualiser"
+                        aria-label="Actualiser"
+                    >
+                        <RefreshCw size={15} />
+                    </button>
                 </div>
             </div>
 
             {suggestions.length === 0 ? (
-                <div style={{ background: '#fff', borderRadius: 32, padding: 80, border: '1px dashed #e5e7eb', textAlign: 'center' }}>
-                    <div style={{ width: 64, height: 64, borderRadius: 20, background: '#f9fafb', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fb5607', margin: '0 auto 20px' }}>
-                        <Utensils size={32} />
+                <div className="card" style={{ borderRadius: 24, padding: '64px 24px', borderStyle: 'dashed', textAlign: 'center' }}>
+                    <div style={{ width: 58, height: 58, borderRadius: 18, background: 'var(--surface-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', margin: '0 auto 16px' }}>
+                        <Utensils size={28} />
                     </div>
-                    <h3 style={{ fontSize: 18, fontWeight: 800 }}>Aucune contribution</h3>
-                    <p style={{ color: '#9ca3af', maxWidth: 350, margin: '8px auto' }}>Les plats suggérés par vos utilisateurs apparaîtront ici pour validation.</p>
+                    <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>Aucune contribution</h3>
+                    <p style={{ color: 'var(--text-muted)', maxWidth: 360, margin: '8px auto 0', fontSize: 13 }}>
+                        Les plats suggérés par vos utilisateurs apparaîtront ici pour validation.
+                    </p>
                 </div>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {filtered.map((suggestion) => (
                         <div
                             key={suggestion.id}
-                            className="list-item-responsive"
+                            className="list-item-responsive card"
                             style={{
-                                background: '#fff', borderRadius: 24, border: '1px solid #f0f0f0',
-                                padding: '16px 24px', display: 'flex', alignItems: 'center', gap: 24,
+                                borderRadius: 20,
+                                padding: '16px 22px', display: 'flex', alignItems: 'center', gap: 20,
                                 transition: 'all 0.2s ease', cursor: 'pointer',
-                                boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
                             }}
                             onClick={() => setSelectedId(suggestion.id)}
-                            onMouseEnter={(e) => e.currentTarget.style.borderColor = '#fb560744'}
-                            onMouseLeave={(e) => e.currentTarget.style.borderColor = '#f0f0f0'}
                         >
                             <div style={{ width: 48, height: 48, borderRadius: 16, background: '#fb560710', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fb5607', flexShrink: 0, overflow: 'hidden' }}>
                                 {suggestion.image ? (

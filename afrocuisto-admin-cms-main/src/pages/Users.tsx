@@ -283,7 +283,7 @@ export function UsersPage() {
                         padding: '12px 24px', borderRadius: '14px',
                         background: 'var(--primary)', color: '#fff',
                         border: 'none', fontWeight: 700, cursor: 'pointer',
-                        boxShadow: '0 4px 12px rgba(251, 86, 7, 0.2)',
+                        boxShadow: '0 4px 12px rgba(24, 22, 21, 0.14)',
                     }}
                 >
                     <UserPlus size={18} /> Nouvel Utilisateur
