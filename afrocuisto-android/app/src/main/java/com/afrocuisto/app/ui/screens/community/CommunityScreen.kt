@@ -124,7 +124,9 @@ fun CommunityScreen(
 ) {
     val isDark = isAfroDarkTheme()
     val colors = MaterialTheme.colorScheme
-    val posts by repository.posts.collectAsState(initial = CommunityRepository.getMockPosts())
+    val posts by repository.posts.collectAsState(initial = emptyList())
+    val stories by repository.stories.collectAsState(initial = emptyList())
+    val storyBuckets = remember(stories) { groupStoriesByAuthor(stories) }
     val recipes by recipeRepository.recipes.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val haptics = rememberAfroHaptics()
@@ -132,6 +134,8 @@ fun CommunityScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf("all") }
     var showCreatePost by remember { mutableStateOf(false) }
+    var showCreateStory by remember { mutableStateOf(false) }
+    var viewerBucketIndex by remember { mutableStateOf<Int?>(null) }
     var commentsPostId by remember { mutableStateOf<String?>(null) }
     var fullscreenImagePost by remember { mutableStateOf<CommunityPost?>(null) }
     val currentUserName = userPreferences.displayName
@@ -243,6 +247,20 @@ fun CommunityScreen(
             flingBehavior = rememberSmoothFlingBehavior()
         ) {
             if (selectedFilter == "all" && searchQuery.isBlank()) {
+                item(key = "facebook_stories_strip") {
+                    FacebookStoriesStrip(
+                        buckets = storyBuckets,
+                        currentUserName = currentUserName,
+                        currentUserAvatar = userPreferences.avatarUrl,
+                        isDark = isDark,
+                        cardSurface = cardSurface,
+                        border = border,
+                        ink = ink,
+                        onCreateStory = { showCreateStory = true },
+                        onOpenBucket = { idx -> viewerBucketIndex = idx }
+                    )
+                }
+
                 item(key = "post_composer") {
                     PostComposerPrompt(
                         name = currentUserName,
@@ -343,6 +361,43 @@ fun CommunityScreen(
             }
         }
         }
+    }
+
+    if (showCreateStory) {
+        CreateStorySheet(
+            recipes = recipes,
+            isDark = isDark,
+            onDismiss = { showCreateStory = false },
+            onImportImage = { uri -> repository.importPostImage(uri) },
+            onPublishStory = { imageUrl, caption, recipeName, recipeId ->
+                repository.addStory(
+                    imageUrl = imageUrl,
+                    caption = caption,
+                    recipeName = recipeName,
+                    recipeId = recipeId,
+                    authorName = userPreferences.displayName,
+                    authorAvatar = userPreferences.avatarUrl
+                )
+                haptics.actionSuccess()
+                showCreateStory = false
+            }
+        )
+    }
+
+    viewerBucketIndex?.let { startIdx ->
+        FacebookStoryViewerDialog(
+            buckets = storyBuckets,
+            initialBucketIndex = startIdx,
+            currentUserName = currentUserName,
+            onDismiss = { viewerBucketIndex = null },
+            onMarkViewed = { storyId -> repository.markStoryViewed(storyId) },
+            onToggleLike = { storyId ->
+                haptics.selectionTick()
+                repository.toggleStoryLike(storyId)
+            },
+            onDeleteStory = { storyId -> repository.deleteStory(storyId) },
+            onNavigateToRecipe = onNavigateToRecipeDetail
+        )
     }
 
     if (showCreatePost) {

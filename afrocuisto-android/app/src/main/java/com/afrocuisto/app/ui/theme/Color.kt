@@ -69,40 +69,40 @@ val md_theme_light_surfaceContainer = Color(0xFFF5EFEF)
 val md_theme_light_surfaceContainerHigh = Color(0xFFEDE4E6)
 val md_theme_light_surfaceContainerHighest = Color(0xFFE3D7DA)
 
-// M3 Dark Theme Tokens (Deep Aubergine #1C0113 & Burgundy/Crimson)
+// M3 Dark Theme Tokens (Premium Obsidian Charcoal & Refined Burgundy/Crimson)
 val md_theme_dark_primary = AfroCrimson
 val md_theme_dark_onPrimary = OnAfroOrange
-val md_theme_dark_primaryContainer = AfroBurgundy
-val md_theme_dark_onPrimaryContainer = AfroCrimsonSoft
+val md_theme_dark_primaryContainer = Color(0xFF3A0609)
+val md_theme_dark_onPrimaryContainer = Color(0xFFFADBD9)
 
-val md_theme_dark_secondary = Color(0xFFF8F2F4)
-val md_theme_dark_onSecondary = AfroAubergine
-val md_theme_dark_secondaryContainer = Color(0xFF300821)
-val md_theme_dark_onSecondaryContainer = Color(0xFFF8F2F4)
+val md_theme_dark_secondary = Color(0xFFF6F4F5)
+val md_theme_dark_onSecondary = Color(0xFF0E0D0F)
+val md_theme_dark_secondaryContainer = Color(0xFF232025)
+val md_theme_dark_onSecondaryContainer = Color(0xFFF6F4F5)
 
 val md_theme_dark_tertiary = AfroBurgundy
 val md_theme_dark_onTertiary = Color(0xFFFFFFFF)
-val md_theme_dark_tertiaryContainer = AfroCrimson
+val md_theme_dark_tertiaryContainer = Color(0xFF2A0407)
 val md_theme_dark_onTertiaryContainer = AfroCrimsonSoft
 
 val md_theme_dark_error = Color(0xFFF87171)
 val md_theme_dark_onError = Color(0xFF7F1D1D)
 
-val md_theme_dark_background = AfroAubergine
-val md_theme_dark_onBackground = Color(0xFFF8F2F4)
+val md_theme_dark_background = Color(0xFF0E0D0F)
+val md_theme_dark_onBackground = Color(0xFFF6F4F5)
 
-val md_theme_dark_surface = Color(0xFF240319)
-val md_theme_dark_onSurface = Color(0xFFF8F2F4)
-val md_theme_dark_surfaceVariant = Color(0xFF310722)
-val md_theme_dark_onSurfaceVariant = Color(0xFFC2AEB7)
-val md_theme_dark_outline = Color(0xFF471234)
-val md_theme_dark_outlineVariant = Color(0xFF360B27)
+val md_theme_dark_surface = Color(0xFF141215)
+val md_theme_dark_onSurface = Color(0xFFF6F4F5)
+val md_theme_dark_surfaceVariant = Color(0xFF1F1C21)
+val md_theme_dark_onSurfaceVariant = Color(0xFF9E979D)
+val md_theme_dark_outline = Color(0xFF2C272E)
+val md_theme_dark_outlineVariant = Color(0xFF211D23)
 
-val md_theme_dark_surfaceContainerLowest = Color(0xFF14000D)
-val md_theme_dark_surfaceContainerLow = AfroAubergine
-val md_theme_dark_surfaceContainer = Color(0xFF26041A)
-val md_theme_dark_surfaceContainerHigh = Color(0xFF320823)
-val md_theme_dark_surfaceContainerHighest = Color(0xFF3E0D2C)
+val md_theme_dark_surfaceContainerLowest = Color(0xFF09080A)
+val md_theme_dark_surfaceContainerLow = Color(0xFF121013)
+val md_theme_dark_surfaceContainer = Color(0xFF18161A)
+val md_theme_dark_surfaceContainerHigh = Color(0xFF211E23)
+val md_theme_dark_surfaceContainerHighest = Color(0xFF2A262D)
 
 // Rating & Semantic Colors
 val StarGold = Color(0xFFF59E0B)

@@ -42,7 +42,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -1242,15 +1245,12 @@ private fun ShoppingItemCard(
     val colorScheme = MaterialTheme.colorScheme
     val isDark = isAfroDarkTheme()
     val interactionSource = remember { MutableInteractionSource() }
-    val baseCardBg = if (isDark) colorScheme.surface else Color.White
-    val borderColor = if (isDragging) AfroOrange else if (isDark) colorScheme.outline else Color(0xFFE2E8F0)
+    val baseCardBg = if (isDark) colorScheme.surfaceContainer else Color.White
+    val checkedCardBg = if (isDark) Color(0xFF131D18) else Color(0xFFF7FCFA)
+    val borderColor = if (isDragging) AfroOrange else if (isDark) colorScheme.outline else Color(0xFFEAE6E8)
 
     val cardBgColor by animateColorAsState(
-        targetValue = if (item.isChecked) {
-            baseCardBg.copy(alpha = if (isDark) 1f else 0.72f)
-        } else {
-            baseCardBg
-        },
+        targetValue = if (item.isChecked) checkedCardBg else baseCardBg,
         label = "itemBg"
     )
     val checkBg by animateColorAsState(
@@ -1274,7 +1274,7 @@ private fun ShoppingItemCard(
         colors = CardDefaults.cardColors(containerColor = cardBgColor),
         border = BorderStroke(
             width = 1.dp,
-            color = if (item.isChecked) AccentEmerald.copy(alpha = 0.35f) else borderColor
+            color = if (item.isChecked) AccentEmerald.copy(alpha = 0.34f) else borderColor
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -1283,26 +1283,28 @@ private fun ShoppingItemCard(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
+            // Top Row: Check + Title & Metadata + Compact Price Pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Top,
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
                         modifier = Modifier
-                            .size(25.dp)
+                            .padding(top = 1.dp)
+                            .size(24.dp)
                             .graphicsLayer {
                                 scaleX = checkPopScale
                                 scaleY = checkPopScale
                             },
-                        shape = MarketRadius28,
+                        shape = CircleShape,
                         color = checkBg,
                         border = if (item.isChecked) null else BorderStroke(
-                            1.6.dp,
+                            1.5.dp,
                             colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                         )
                     ) {
@@ -1316,7 +1318,7 @@ private fun ShoppingItemCard(
                                     painter = painterResource(id = R.drawable.ic_solar_check_linear),
                                     contentDescription = "Acheté",
                                     tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
                             }
                         }
@@ -1327,19 +1329,20 @@ private fun ShoppingItemCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = item.name,
-                            style = MaterialTheme.typography.titleSmall,
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
-                            textDecoration = TextDecoration.None,
+                            lineHeight = 19.sp,
                             color = colorScheme.onSurface,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
 
                         Spacer(modifier = Modifier.height(3.dp))
 
                         Text(
-                            text = "${item.quantity} • ${item.category}",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = "${item.quantity} · ${item.category}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             color = colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1347,43 +1350,47 @@ private fun ShoppingItemCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
-                // Interactive Montant Pill (28.dp)
+                // Compact Interactive Price Pill
                 val hasPrice = (item.price ?: 0.0) > 0.0
                 Surface(
-                    shape = MarketRadius28,
-                    color = if (hasPrice) {
-                        if (item.isChecked) AccentEmerald.copy(alpha = 0.14f)
-                        else AfroOrange.copy(alpha = 0.12f)
-                    } else {
-                        if (isDark) colorScheme.surfaceVariant else Color(0xFFF1F5F9)
+                    shape = RoundedCornerShape(20.dp),
+                    color = when {
+                        hasPrice && item.isChecked -> AccentEmerald.copy(alpha = 0.14f)
+                        hasPrice -> AfroOrange.copy(alpha = if (isDark) 0.22f else 0.10f)
+                        isDark -> colorScheme.surfaceContainerHigh
+                        else -> Color(0xFFF6F4F5)
                     },
-                    border = if (!hasPrice) BorderStroke(
-                        1.dp,
-                        colorScheme.onSurfaceVariant.copy(alpha = 0.22f)
-                    ) else null,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = when {
+                            hasPrice && item.isChecked -> AccentEmerald.copy(alpha = 0.28f)
+                            hasPrice -> AfroOrange.copy(alpha = 0.25f)
+                            else -> colorScheme.outline.copy(alpha = 0.55f)
+                        }
+                    ),
                     modifier = Modifier.afroSpringClickable(
-                        pressedScale = 0.90f,
+                        pressedScale = 0.92f,
                         haptic = AfroHapticKind.SELECTION,
                         onClick = onEditPrice
                     )
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = if (hasPrice) {
                                 formatMarketAmount(item.price!!, currency)
                             } else {
-                                "+ Ajouter prix"
+                                "+ Prix"
                             },
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = when {
                                 hasPrice && item.isChecked -> AccentEmerald
-                                hasPrice -> AfroOrange
+                                hasPrice -> if (isDark) colorScheme.onPrimaryContainer else AfroOrange
                                 else -> colorScheme.onSurfaceVariant
                             }
                         )
@@ -1392,120 +1399,113 @@ private fun ShoppingItemCard(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_pen_linear),
                                 contentDescription = "Modifier le montant",
-                                tint = if (item.isChecked) AccentEmerald else AfroOrange,
-                                modifier = Modifier.size(12.dp)
+                                tint = when {
+                                    item.isChecked -> AccentEmerald
+                                    isDark -> colorScheme.onPrimaryContainer
+                                    else -> AfroOrange
+                                },
+                                modifier = Modifier.size(11.dp)
                             )
                         }
                     }
                 }
             }
 
-            if (!item.recipeName.isNullOrBlank() || item.isChecked) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 37.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    if (!item.recipeName.isNullOrBlank()) {
-                        Surface(
-                            shape = MarketRadius28,
-                            color = AfroOrange.copy(alpha = if (isDark) 0.18f else 0.10f),
-                            modifier = Modifier.weight(1f, fill = false)
-                        ) {
-                            Text(
-                                text = item.recipeName,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AfroOrange,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                            )
-                        }
-                    } else {
-                        Spacer(modifier = Modifier.width(1.dp))
-                    }
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(
+                thickness = 0.8.dp,
+                color = colorScheme.outline.copy(alpha = if (isDark) 0.45f else 0.35f)
+            )
+            Spacer(modifier = Modifier.height(9.dp))
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // Unified Footer Row: Recipe Tag Left + Intuitive Actions Right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (!item.recipeName.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isDark) colorScheme.primaryContainer else AfroOrange.copy(alpha = 0.09f),
+                        modifier = Modifier.weight(1f, fill = false)
                     ) {
-                        androidx.compose.animation.AnimatedVisibility(visible = item.isChecked) {
-                            Surface(
-                                shape = MarketRadius28,
-                                color = AccentEmerald.copy(alpha = 0.14f),
-                                modifier = Modifier.afroSpringClickable(
-                                    pressedScale = 0.90f,
-                                    haptic = AfroHapticKind.SUCCESS,
-                                    onClick = onArchiveSingle
-                                )
+                        Text(
+                            text = item.recipeName,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) colorScheme.onPrimaryContainer else AfroOrange,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Ajout manuel",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    androidx.compose.animation.AnimatedVisibility(visible = item.isChecked) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = AccentEmerald.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.25f)),
+                            modifier = Modifier.afroSpringClickable(
+                                pressedScale = 0.92f,
+                                haptic = AfroHapticKind.SUCCESS,
+                                onClick = onArchiveSingle
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_solar_archive_linear),
-                                        contentDescription = "Archiver cet achat",
-                                        tint = AccentEmerald,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Archiver",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AccentEmerald
-                                    )
-                                }
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_solar_archive_linear),
+                                    contentDescription = "Archiver cet achat",
+                                    tint = AccentEmerald,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "Archiver",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AccentEmerald
+                                )
                             }
                         }
+                    }
 
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(MarketRadius28)
-                                .afroSpringClickable(
-                                    pressedScale = 0.80f,
-                                    haptic = AfroHapticKind.DESTRUCTIVE,
-                                    onClick = onDelete
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.error.copy(alpha = if (isDark) 0.16f else 0.08f),
+                        modifier = Modifier
+                            .size(30.dp)
+                            .afroSpringClickable(
+                                pressedScale = 0.85f,
+                                haptic = AfroHapticKind.DESTRUCTIVE,
+                                onClick = onDelete
+                            )
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_trash_linear),
                                 contentDescription = "Supprimer",
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                                modifier = Modifier.size(17.dp)
+                                tint = colorScheme.error,
+                                modifier = Modifier.size(15.dp)
                             )
                         }
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(MarketRadius28)
-                            .afroSpringClickable(
-                                pressedScale = 0.80f,
-                                haptic = AfroHapticKind.DESTRUCTIVE,
-                                onClick = onDelete
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_solar_trash_linear),
-                            contentDescription = "Supprimer",
-                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier.size(16.dp)
-                        )
                     }
                 }
             }
@@ -1880,11 +1880,18 @@ private fun MarketItemEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(bottom = 18.dp)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2062,7 +2069,11 @@ private fun MarketItemEditorSheet(
                 }
             }
 
+            }
+
+            Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.4f))
+            Spacer(Modifier.height(12.dp))
 
             Button(
                 onClick = {

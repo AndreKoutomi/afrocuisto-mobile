@@ -31,15 +31,24 @@ class CommunityRepository(context: Context) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val postsKey = stringPreferencesKey("posts_v1")
+    private val storiesKey = stringPreferencesKey("stories_v1")
     private val json = Json { ignoreUnknownKeys = true }
 
     val posts: Flow<List<CommunityPost>> = appContext.communityDataStore.data
         .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
         .map { preferences ->
-            preferences[postsKey]?.let(::decodePosts) ?: getMockPosts()
+            preferences[postsKey]?.let(::decodePosts)
+                ?.filterNot { it.id == "p1" || it.id == "p2" }
+                ?: emptyList()
         }
 
-    val stories: Flow<List<CommunityStory>> = kotlinx.coroutines.flow.flowOf(getMockStories())
+    val stories: Flow<List<CommunityStory>> = appContext.communityDataStore.data
+        .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
+        .map { preferences ->
+            preferences[storiesKey]?.let(::decodeStories)
+                ?.filterNot { it.id == "s1" || it.id == "s2" }
+                ?: emptyList()
+        }
     val groups: Flow<List<CommunityGroup>> = kotlinx.coroutines.flow.flowOf(getMockGroups())
 
     fun toggleLikePost(postId: String) = toggleReaction(postId, "heart")
@@ -165,11 +174,81 @@ class CommunityRepository(context: Context) {
         }.getOrNull()
     }
 
+    fun addStory(
+        imageUrl: String,
+        caption: String?,
+        recipeName: String?,
+        recipeId: String?,
+        authorName: String,
+        authorAvatar: String?
+    ) {
+        if (imageUrl.isBlank()) return
+        val story = CommunityStory(
+            id = "story_${UUID.randomUUID()}",
+            authorName = authorName.trim().ifBlank { "Gourmet Afro" },
+            authorAvatar = authorAvatar,
+            title = caption?.trim()?.takeIf(String::isNotBlank) ?: "Story culinaire",
+            caption = caption?.trim()?.takeIf(String::isNotBlank),
+            imageUrl = imageUrl,
+            recipeName = recipeName?.trim()?.takeIf(String::isNotBlank),
+            recipeId = recipeId,
+            isViewed = false,
+            duration = 5,
+            viewsCount = 0,
+            likesCount = 0,
+            isLiked = false
+        )
+        updateStories { listOf(story) + it }
+    }
+
+    fun markStoryViewed(storyId: String) {
+        updateStories { stories ->
+            stories.map { story ->
+                if (story.id == storyId && !story.isViewed) {
+                    story.copy(isViewed = true, viewsCount = story.viewsCount + 1)
+                } else {
+                    story
+                }
+            }
+        }
+    }
+
+    fun toggleStoryLike(storyId: String) {
+        updateStories { stories ->
+            stories.map { story ->
+                if (story.id != storyId) story else {
+                    val nextLiked = !story.isLiked
+                    story.copy(
+                        isLiked = nextLiked,
+                        likesCount = (story.likesCount + if (nextLiked) 1 else -1).coerceAtLeast(0)
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteStory(storyId: String) {
+        updateStories { stories -> stories.filterNot { it.id == storyId } }
+    }
+
     private fun updatePosts(transform: (List<CommunityPost>) -> List<CommunityPost>) {
         scope.launch {
             appContext.communityDataStore.edit { preferences ->
-                val current = preferences[postsKey]?.let(::decodePosts) ?: getMockPosts()
+                val current = preferences[postsKey]?.let(::decodePosts)
+                    ?.filterNot { it.id == "p1" || it.id == "p2" }
+                    ?: emptyList()
                 preferences[postsKey] = json.encodeToString(transform(current))
+            }
+        }
+    }
+
+    private fun updateStories(transform: (List<CommunityStory>) -> List<CommunityStory>) {
+        scope.launch {
+            appContext.communityDataStore.edit { preferences ->
+                val current = preferences[storiesKey]?.let(::decodeStories)
+                    ?.filterNot { it.id == "s1" || it.id == "s2" }
+                    ?: emptyList()
+                preferences[storiesKey] = json.encodeToString(transform(current))
             }
         }
     }
@@ -177,71 +256,13 @@ class CommunityRepository(context: Context) {
     private fun decodePosts(raw: String): List<CommunityPost>? =
         runCatching { json.decodeFromString<List<CommunityPost>>(raw) }.getOrNull()
 
-    companion object {
-        fun getMockPosts(): List<CommunityPost> = listOf(
-            CommunityPost(
-                id = "p1",
-                authorName = "Awa N'Diaye",
-                authorAvatar = "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=200&q=80",
-                authorRole = "Cheffe du terroir",
-                authorCountry = "🇸🇳 Sénégal",
-                content = "J'ai cuisiné un Amiwô au poulet braisé ce midi ! Un vrai régal avec la pimentade maison. Qui d'autre adore ce plat béninois ? 🌶️🍗",
-                recipeName = "Amiwô au Poulet Braisé",
-                recipeId = "P02",
-                recipeImage = "https://images.unsplash.com/photo-1604329760661-e71dc83f8f26?w=800&q=85",
-                region = "Bénin",
-                likesCount = 48,
-                reactionCounts = mapOf("heart" to 44, "fire" to 4),
-                commentsCount = 1,
-                isLiked = true,
-                myReaction = "heart",
-                createdAt = "Il y a 2 h",
-                comments = listOf(
-                    PostComment(
-                        id = "c1",
-                        postId = "p1",
-                        authorName = "Koffi A.",
-                        content = "La sauce pimentée fait toute la différence ! 👌",
-                        createdAt = "Il y a 1 h",
-                        likesCount = 4
-                    )
-                )
-            ),
-            CommunityPost(
-                id = "p2",
-                authorName = "Koffi Adjovi",
-                authorAvatar = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80",
-                authorRole = "Cuisinier du terroir",
-                authorCountry = "🇧🇯 Bénin",
-                content = "Atassi réussi du premier coup avec la friture de tomate et les œufs durs ! Merci pour les astuces de trempage des haricots.",
-                recipeName = "Atassi Complet Royal",
-                recipeId = "P04",
-                recipeImage = "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=800&q=85",
-                region = "Bénin",
-                likesCount = 35,
-                reactionCounts = mapOf("heart" to 31, "clap" to 4),
-                commentsCount = 0,
-                createdAt = "Il y a 5 h"
-            )
-        )
+    private fun decodeStories(raw: String): List<CommunityStory>? =
+        runCatching { json.decodeFromString<List<CommunityStory>>(raw) }.getOrNull()
 
-        fun getMockStories(): List<CommunityStory> = listOf(
-            CommunityStory(
-                id = "s1",
-                authorName = "Chef Mireille",
-                authorAvatar = "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&q=80",
-                title = "Secrets du Mafé",
-                imageUrl = "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=400&q=80",
-                isLive = true
-            ),
-            CommunityStory(
-                id = "s2",
-                authorName = "Togo Gourmet",
-                authorAvatar = "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&q=80",
-                title = "Atassi du dimanche",
-                imageUrl = "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=400&q=80"
-            )
-        )
+    companion object {
+        fun getMockPosts(): List<CommunityPost> = emptyList()
+
+        fun getMockStories(): List<CommunityStory> = emptyList()
 
         fun getMockGroups(): List<CommunityGroup> = listOf(
             CommunityGroup(

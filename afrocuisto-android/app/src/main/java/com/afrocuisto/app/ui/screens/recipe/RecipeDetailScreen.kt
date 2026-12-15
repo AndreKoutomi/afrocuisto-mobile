@@ -2415,7 +2415,7 @@ private fun IngredientSelectableRow(
 
                 if (scaledQuantity.isNotBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = if (isChecked) AfroOrange.copy(alpha = 0.16f) else palette.sheet,
                         border = BorderStroke(1.dp, if (isChecked) AfroOrange.copy(alpha = 0.35f) else palette.border)
                     ) {
