@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -38,6 +41,7 @@ import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
+@Serializable
 data class OtaReleaseInfo(
     val versionCode: Int,
     val versionName: String,
@@ -87,6 +91,8 @@ class OtaUpdateManager(private val context: Context) {
 
     private val appContext = context.applicationContext
     private val json = Json { ignoreUnknownKeys = true }
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -116,10 +122,96 @@ class OtaUpdateManager(private val context: Context) {
 
     private var activeJob: Job? = null
 
-    fun checkForUpdates(scope: CoroutineScope) {
+    init {
+        restorePersistedDownload()
+    }
+
+    private fun restorePersistedDownload() {
+        val rawRelease = prefs.getString(KEY_DOWNLOADED_RELEASE_JSON, null) ?: return
+        val apkPath = prefs.getString(KEY_DOWNLOADED_APK_PATH, null) ?: return
+        val release = runCatching { json.decodeFromString<OtaReleaseInfo>(rawRelease) }.getOrNull() ?: run {
+            clearPersistedDownload()
+            return
+        }
+        val apkFile = File(apkPath)
+        if (!isReleaseStillNewer(release)) {
+            // User already installed this update -> clean up persisted APK
+            clearPersistedDownload(deleteFiles = true)
+            return
+        }
+        if (!isValidApkForRelease(apkFile, release)) {
+            clearPersistedDownload(deleteFiles = true)
+            return
+        }
+        val fileSize = apkFile.length()
+        _state.update {
+            it.copy(
+                status = OtaStatus.READY_TO_INSTALL,
+                availableRelease = release,
+                downloadedApkPath = apkFile.absolutePath,
+                downloadedBytes = fileSize,
+                totalBytes = fileSize,
+                speedBytesPerSec = 0L,
+                message = "Mise à jour ${release.versionName} prête à être installée (${formatBytes(fileSize)})"
+            )
+        }
+    }
+
+    private fun isReleaseStillNewer(release: OtaReleaseInfo): Boolean {
+        return release.versionCode > BuildConfig.VERSION_CODE ||
+            compareSemVer(release.versionName, BuildConfig.VERSION_NAME) > 0
+    }
+
+    private fun isValidApkForRelease(apkFile: File, release: OtaReleaseInfo): Boolean {
+        if (!apkFile.exists() || apkFile.length() <= 0L) return false
+        if (release.sizeBytes > 0L && apkFile.length() != release.sizeBytes) return false
+        @Suppress("DEPRECATION")
+        val archiveInfo = appContext.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0) ?: return false
+        if (archiveInfo.packageName != appContext.packageName) return false
+        @Suppress("DEPRECATION")
+        val archiveVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archiveInfo.longVersionCode.toInt()
+        } else {
+            archiveInfo.versionCode
+        }
+        return archiveVersionCode == release.versionCode || archiveInfo.versionName == release.versionName
+    }
+
+    private fun persistDownloadedRelease(release: OtaReleaseInfo, apkFile: File) {
+        val encoded = runCatching { json.encodeToString(release) }.getOrNull() ?: return
+        prefs.edit()
+            .putString(KEY_DOWNLOADED_RELEASE_JSON, encoded)
+            .putString(KEY_DOWNLOADED_APK_PATH, apkFile.absolutePath)
+            .apply()
+    }
+
+    private fun clearPersistedDownload(deleteFiles: Boolean = false) {
+        if (deleteFiles) {
+            runCatching { File(appContext.filesDir, "ota_updates").deleteRecursively() }
+            runCatching { File(appContext.cacheDir, "ota_updates").deleteRecursively() }
+        }
+        prefs.edit()
+            .remove(KEY_DOWNLOADED_RELEASE_JSON)
+            .remove(KEY_DOWNLOADED_APK_PATH)
+            .apply()
+    }
+
+    private fun findAlreadyDownloadedApk(release: OtaReleaseInfo): File? {
+        val currentPath = _state.value.downloadedApkPath ?: prefs.getString(KEY_DOWNLOADED_APK_PATH, null)
+        if (!currentPath.isNullOrBlank()) {
+            val file = File(currentPath)
+            if (isValidApkForRelease(file, release)) return file
+        }
+        val expectedFile = File(File(appContext.filesDir, "ota_updates"), "AfroCuisto-${release.versionName}.apk")
+        if (isValidApkForRelease(expectedFile, release)) return expectedFile
+        return null
+    }
+
+    fun checkForUpdates(@Suppress("UNUSED_PARAMETER") scope: CoroutineScope) {
         if (!NetworkMonitor.isOnline.value) return
+        if (_state.value.status == OtaStatus.DOWNLOADING) return
         activeJob?.cancel()
-        activeJob = scope.launch {
+        activeJob = managerScope.launch {
             val firebaseEndpoint = BuildConfig.FIREBASE_OTA_URL.trim()
             _state.update {
                 it.copy(
@@ -141,25 +233,44 @@ class OtaUpdateManager(private val context: Context) {
                     return@launch
                 }
 
-                val isNewer = release.versionCode > BuildConfig.VERSION_CODE ||
-                    compareSemVer(release.versionName, BuildConfig.VERSION_NAME) > 0
+                val isNewer = isReleaseStillNewer(release)
                 val isMatchingChannel = isCompatibleRelease(release)
 
                 if (isNewer && isMatchingChannel && release.apkUrl.isNotBlank()) {
-                    _state.update {
-                        it.copy(
-                            status = OtaStatus.UPDATE_AVAILABLE,
-                            availableRelease = release,
-                            totalBytes = release.sizeBytes,
-                            downloadedBytes = 0L,
-                            message = "La version ${release.versionName} est prête à être installée."
-                        )
+                    val existingApk = withContext(Dispatchers.IO) { findAlreadyDownloadedApk(release) }
+                    if (existingApk != null) {
+                        val fileSize = existingApk.length()
+                        persistDownloadedRelease(release, existingApk)
+                        _state.update {
+                            it.copy(
+                                status = OtaStatus.READY_TO_INSTALL,
+                                availableRelease = release,
+                                downloadedApkPath = existingApk.absolutePath,
+                                downloadedBytes = fileSize,
+                                totalBytes = fileSize,
+                                speedBytesPerSec = 0L,
+                                message = "Mise à jour ${release.versionName} prête à être installée (${formatBytes(fileSize)})"
+                            )
+                        }
+                    } else {
+                        _state.update {
+                            it.copy(
+                                status = OtaStatus.UPDATE_AVAILABLE,
+                                availableRelease = release,
+                                downloadedApkPath = null,
+                                totalBytes = release.sizeBytes,
+                                downloadedBytes = 0L,
+                                message = "La version ${release.versionName} est prête à être téléchargée."
+                            )
+                        }
                     }
                 } else {
+                    clearPersistedDownload(deleteFiles = true)
                     _state.update {
                         it.copy(
                             status = OtaStatus.UP_TO_DATE,
                             availableRelease = null,
+                            downloadedApkPath = null,
                             message = "Vous profitez déjà de la dernière version d'AfroCuisto."
                         )
                     }
@@ -185,10 +296,28 @@ class OtaUpdateManager(private val context: Context) {
         }
     }
 
-    fun startHighSpeedDownload(scope: CoroutineScope) {
+    fun startHighSpeedDownload(@Suppress("UNUSED_PARAMETER") scope: CoroutineScope) {
         val release = _state.value.availableRelease ?: return
+        if (_state.value.status == OtaStatus.DOWNLOADING) return
         activeJob?.cancel()
-        activeJob = scope.launch {
+        activeJob = managerScope.launch {
+            val existingApk = withContext(Dispatchers.IO) { findAlreadyDownloadedApk(release) }
+            if (existingApk != null) {
+                val fileSize = existingApk.length()
+                persistDownloadedRelease(release, existingApk)
+                _state.update {
+                    it.copy(
+                        status = OtaStatus.READY_TO_INSTALL,
+                        downloadedApkPath = existingApk.absolutePath,
+                        downloadedBytes = fileSize,
+                        totalBytes = fileSize,
+                        speedBytesPerSec = 0L,
+                        message = "Mise à jour ${release.versionName} prête à être installée (${formatBytes(fileSize)})"
+                    )
+                }
+                return@launch
+            }
+
             _state.update {
                 it.copy(
                     status = OtaStatus.DOWNLOADING,
@@ -200,7 +329,7 @@ class OtaUpdateManager(private val context: Context) {
             }
 
             try {
-                val otaDir = File(appContext.cacheDir, "ota_updates").apply { mkdirs() }
+                val otaDir = File(appContext.filesDir, "ota_updates").apply { mkdirs() }
                 otaDir.listFiles()?.forEach { it.delete() }
                 val targetFile = File(otaDir, "AfroCuisto-${release.versionName}.apk")
 
@@ -208,6 +337,7 @@ class OtaUpdateManager(private val context: Context) {
                     downloadApkHighSpeed(release.apkUrl, targetFile)
                 }
 
+                persistDownloadedRelease(release, targetFile)
                 _state.update {
                     it.copy(
                         status = OtaStatus.READY_TO_INSTALL,
@@ -536,6 +666,19 @@ class OtaUpdateManager(private val context: Context) {
     }
 
     companion object {
+        private const val PREFS_NAME = "afrocuisto_ota_prefs"
+        private const val KEY_DOWNLOADED_RELEASE_JSON = "downloaded_release_json"
+        private const val KEY_DOWNLOADED_APK_PATH = "downloaded_apk_path"
+
+        @Volatile
+        private var instance: OtaUpdateManager? = null
+
+        fun getInstance(context: Context): OtaUpdateManager {
+            return instance ?: synchronized(this) {
+                instance ?: OtaUpdateManager(context.applicationContext).also { instance = it }
+            }
+        }
+
         fun formatBytes(bytes: Long): String {
             if (bytes <= 0L) return "0 Mo"
             val mb = bytes / (1024.0 * 1024.0)

@@ -2,6 +2,7 @@ package com.afrocuisto.app.ui.screens.recipe
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,6 +81,15 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.drawable.toBitmap
+import coil.imageLoader
+import coil.request.ImageRequest
+import coil.request.SuccessResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -87,8 +98,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.afrocuisto.app.ui.screens.home.HOME_CATEGORIES
+import com.afrocuisto.app.ui.screens.home.categoryMatchesRecipe
+import java.util.Locale
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
@@ -932,27 +947,52 @@ fun RecipeSuggestionsSection(
     currentRecipe: Recipe,
     allRecipes: List<Recipe>,
     isDark: Boolean,
+    horizontalPadding: Dp = 22.dp,
     onRecipeClick: (String) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val ink = if (isDark) colorScheme.onSurface else Color(0xFF1E1E2D)
     val muted = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF64748B)
-    val cardBg = if (isDark) colorScheme.surface else Color.White
-    val borderColor = if (isDark) colorScheme.outline else Color(0xFFE8EAEE)
 
     val suggestions = remember(allRecipes, currentRecipe.id, currentRecipe.category, currentRecipe.region) {
-        val sameCategory = allRecipes.filter {
-            it.id != currentRecipe.id && it.category.equals(currentRecipe.category, ignoreCase = true)
+        val others = allRecipes.filter { it.id != currentRecipe.id }
+        val curCat = currentRecipe.category.trim().lowercase(Locale.FRENCH)
+        val curTokens = curCat
+            .split(Regex("[\\s/&,-]+"))
+            .map { it.trim().removeSuffix("s").removeSuffix("x") }
+            .filter { it.length >= 3 }
+        val matchingHomeCats = HOME_CATEGORIES.filter { categoryMatchesRecipe(it.id, currentRecipe) }
+
+        val sameCategory = others.filter { candidate ->
+            val candCat = candidate.category.trim().lowercase(Locale.FRENCH)
+            val directMatch = curCat.isNotBlank() && candCat.isNotBlank() && (
+                candCat == curCat ||
+                    candCat.contains(curCat) ||
+                    curCat.contains(candCat)
+                )
+            val tokenMatch = curTokens.isNotEmpty() && curTokens.any { token -> candCat.contains(token) }
+            val catalogMatch = matchingHomeCats.any { cat -> categoryMatchesRecipe(cat.id, candidate) }
+            directMatch || tokenMatch || catalogMatch
         }
-        sameCategory.ifEmpty {
-            allRecipes.filter { it.id != currentRecipe.id && it.region.equals(currentRecipe.region, ignoreCase = true) }
+
+        val byRegion = sameCategory.ifEmpty {
+            val curReg = currentRecipe.region.substringBefore(" (").substringBefore(" /").trim().lowercase(Locale.FRENCH)
+            if (curReg.isBlank()) emptyList()
+            else others.filter {
+                val candReg = it.region.trim().lowercase(Locale.FRENCH)
+                candReg.contains(curReg) || curReg.contains(candReg.substringBefore(" (").trim())
+            }
+        }
+
+        byRegion.ifEmpty {
+            others.sortedByDescending { it.rating }.take(8)
         }
     }
 
     if (suggestions.isEmpty()) return
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Column {
+        Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
             Text(
                 text = tr("Suggestions pour vous", "Suggestions for you", "Sugerencias para ti"),
                 fontSize = 18.sp,
@@ -973,81 +1013,206 @@ fun RecipeSuggestionsSection(
         Spacer(Modifier.height(12.dp))
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 0.dp),
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             flingBehavior = rememberSmoothFlingBehavior()
         ) {
             items(suggestions, key = { it.id }) { item ->
+                SuggestionDishCard(
+                    item = item,
+                    onClick = { onRecipeClick(item.id) }
+                )
+            }
+        }
+    }
+}
+
+private val dominantDishColorCache = ConcurrentHashMap<String, Color>()
+
+@Composable
+private fun SuggestionDishCard(
+    item: Recipe,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val fallbackColor = remember(item.id) { Color(0xFF3A2A22) }
+    var extractedColor by remember(item.image) {
+        mutableStateOf(dominantDishColorCache[item.image] ?: fallbackColor)
+    }
+
+    LaunchedEffect(item.image) {
+        val url = item.image.trim()
+        if (url.isBlank()) return@LaunchedEffect
+        dominantDishColorCache[url]?.let { cached ->
+            extractedColor = cached
+            return@LaunchedEffect
+        }
+        val computed = withContext(Dispatchers.IO) {
+            runCatching {
+                val request = ImageRequest.Builder(context)
+                    .data(url)
+                    .allowHardware(false)
+                    .size(96, 96)
+                    .build()
+                val result = context.imageLoader.execute(request)
+                if (result is SuccessResult) {
+                    val bmp = result.drawable.toBitmap(width = 36, height = 36, config = Bitmap.Config.ARGB_8888)
+                    extractDominantDishColor(bmp)
+                } else {
+                    null
+                }
+            }.getOrNull()
+        }
+        if (computed != null) {
+            dominantDishColorCache[url] = computed
+            extractedColor = computed
+        }
+    }
+
+    val animatedBaseColor by animateColorAsState(
+        targetValue = extractedColor,
+        animationSpec = tween(durationMillis = 360),
+        label = "suggestionDominantColor"
+    )
+    val cleanRegion = remember(item.region) {
+        item.region.substringBefore(" (").substringBefore(" /").trim().ifBlank { item.region }
+    }
+    val shortPrepTime = remember(item.prepTime) {
+        item.prepTime
+            .substringBefore("(")
+            .substringBefore("+")
+            .substringBefore("·")
+            .substringBefore("/")
+            .trim()
+            .ifBlank { item.prepTime.trim() }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = animatedBaseColor,
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .width(190.dp)
+            .afroSpringClickable(
+                pressedScale = 0.96f,
+                haptic = AfroHapticKind.SELECTION
+            ) { onClick() }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(126.dp)
+            ) {
+                RecipeImageOrSkeleton(
+                    model = item.image,
+                    contentDescription = item.name,
+                    contentScale = ContentScale.Crop,
+                    iconSize = 28.dp,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Rating pill
                 Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = cardBg,
-                    border = BorderStroke(1.dp, borderColor),
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.75f),
                     modifier = Modifier
-                        .width(170.dp)
-                        .afroSpringClickable(
-                            pressedScale = 0.96f,
-                            haptic = AfroHapticKind.SELECTION
-                        ) { onRecipeClick(item.id) }
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
                 ) {
-                    Column {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(112.dp)
-                                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                                .background(if (isDark) colorScheme.surfaceVariant else Color(0xFFF3F4F6))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color(0xFFFBBF24),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "${item.rating}",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 13.dp, end = 13.dp, top = 11.dp, bottom = 13.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = item.name,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (cleanRegion.isNotBlank()) {
+                    Text(
+                        text = cleanRegion,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.84f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (shortPrepTime.isNotBlank()) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.18f)
                         ) {
-                            RecipeImageOrSkeleton(
-                                model = item.image,
-                                contentDescription = item.name,
-                                contentScale = ContentScale.Crop,
-                                iconSize = 26.dp,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.Black.copy(alpha = 0.65f),
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(8.dp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_solar_star_linear),
-                                        contentDescription = null,
-                                        tint = AfroOrange,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = "${item.rating}",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Default.Timer,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = shortPrepTime,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
                             }
                         }
+                    }
 
-                        Column(modifier = Modifier.padding(11.dp)) {
+                    if (item.difficulty.isNotBlank()) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.22f)
+                        ) {
                             Text(
-                                text = item.name,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = ink,
+                                text = item.difficulty,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White.copy(alpha = 0.92f),
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "${item.region} • ${item.prepTime}",
-                                fontSize = 11.sp,
-                                color = muted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -1055,4 +1220,69 @@ fun RecipeSuggestionsSection(
             }
         }
     }
+}
+
+private fun extractDominantDishColor(bitmap: Bitmap): Color {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= 0 || h <= 0) return Color(0xFF3A2A22)
+
+    val buckets = HashMap<Int, Float>()
+    val bucketRgbSum = HashMap<Int, LongArray>()
+    val hsl = FloatArray(3)
+
+    for (y in 0 until h) {
+        for (x in 0 until w) {
+            val pixel = bitmap.getPixel(x, y)
+            val alpha = (pixel ushr 24) and 0xFF
+            if (alpha < 128) continue
+
+            val r = (pixel ushr 16) and 0xFF
+            val g = (pixel ushr 8) and 0xFF
+            val b = pixel and 0xFF
+
+            ColorUtils.RGBToHSL(r, g, b, hsl)
+            val sat = hsl[1]
+            val lum = hsl[2]
+
+            // Skip studio white/off-white background and near-black shadows
+            if (lum > 0.84f && sat < 0.25f) continue
+            if (lum < 0.08f) continue
+
+            // Center-weighted & saturation-boosted scoring so the actual dish drives the color
+            val dx = (x - w / 2f) / (w / 2f)
+            val dy = (y - h / 2f) / (h / 2f)
+            val centerWeight = (1.35f - (dx * dx + dy * dy) * 0.4f).coerceAtLeast(0.6f)
+            val score = centerWeight * (1f + sat * 2.8f)
+
+            val key = ((r shr 4) shl 8) or ((g shr 4) shl 4) or (b shr 4)
+            buckets[key] = (buckets[key] ?: 0f) + score
+            val acc = bucketRgbSum.getOrPut(key) { longArrayOf(0L, 0L, 0L, 0L) }
+            acc[0] += r
+            acc[1] += g
+            acc[2] += b
+            acc[3] += 1L
+        }
+    }
+
+    val bestKey = buckets.maxByOrNull { it.value }?.key ?: return Color(0xFF3A2A22)
+    val sum = bucketRgbSum[bestKey] ?: return Color(0xFF3A2A22)
+    val count = sum[3].coerceAtLeast(1L)
+    val avgR = (sum[0] / count).toInt().coerceIn(0, 255)
+    val avgG = (sum[1] / count).toInt().coerceIn(0, 255)
+    val avgB = (sum[2] / count).toInt().coerceIn(0, 255)
+
+    val outHsl = FloatArray(3)
+    ColorUtils.RGBToHSL(avgR, avgG, avgB, outHsl)
+    // Tune saturation & lightness for a rich, appetizing card surface with crisp white text contrast
+    outHsl[1] = if (outHsl[1] < 0.12f) outHsl[1] else outHsl[1].coerceIn(0.32f, 0.72f)
+    outHsl[2] = outHsl[2].coerceIn(0.24f, 0.40f)
+    return Color(ColorUtils.HSLToColor(outHsl))
+}
+
+private fun darkenColor(color: Color, factor: Float): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(color.toArgb(), hsl)
+    hsl[2] = (hsl[2] * (1f - factor)).coerceIn(0.08f, 0.9f)
+    return Color(ColorUtils.HSLToColor(hsl))
 }

@@ -25,7 +25,7 @@ const WEIGHT_OPTIONS: { value: TitleFontWeight; label: string }[] = [
 ];
 
 const FAMILY_OPTIONS: { value: TitleFontFamily; label: string }[] = [
-    { value: 'default', label: 'Système (Nexa / Défaut)' },
+    { value: 'default', label: 'Police de l’app (Nexa)' },
     { value: 'sans', label: 'Sans-Serif' },
     { value: 'serif', label: 'Serif (Éditorial)' },
     { value: 'mono', label: 'Monospace' },
@@ -42,6 +42,8 @@ const COLOR_PRESETS = ['', '#111827', '#FFFFFF', '#FB5607', '#10B981', '#6366F1'
 const BG_PRESETS = ['', '#FFFFFF', '#F8FAFC', '#FFF7ED', '#111827', '#1E293B', '#EEF2FF', '#ECFDF5'];
 
 export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value, onChange }) => {
+    const [previewDark, setPreviewDark] = React.useState(false);
+
     const update = <K extends keyof TitleStyleConfig>(key: K, val: TitleStyleConfig[K]) => {
         onChange({ ...value, [key]: val });
     };
@@ -98,9 +100,34 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
             </div>
 
             {/* Aperçu en direct */}
-            <div style={{ marginBottom: '20px', padding: '16px', borderRadius: '16px', background: '#f8fafc', border: '1.5px dashed #cbd5e1' }}>
-                <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '10px' }}>
-                    Aperçu en direct (App Home)
+            <div style={{
+                marginBottom: '20px',
+                padding: '16px',
+                borderRadius: '16px',
+                background: previewDark ? '#0B0F19' : '#f8fafc',
+                border: previewDark ? '1.5px dashed #334155' : '1.5px dashed #cbd5e1',
+                transition: 'background 0.2s ease',
+            }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 800, color: previewDark ? '#94a3b8' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Aperçu en direct (App Home — {previewDark ? 'Mode Sombre' : 'Mode Clair'})
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                            type="button"
+                            onClick={() => setPreviewDark(false)}
+                            style={{ padding: '4px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: !previewDark ? '#ffffff' : 'transparent', color: !previewDark ? '#111827' : '#94a3b8', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                            Clair
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPreviewDark(true)}
+                            style={{ padding: '4px 10px', borderRadius: '8px', border: '1px solid #334155', background: previewDark ? '#1e293b' : 'transparent', color: previewDark ? '#f8fafc' : '#64748b', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                            Sombre
+                        </button>
+                    </div>
                 </div>
                 <div
                     style={{
@@ -108,8 +135,10 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                         paddingBottom: `${value.paddingBottom}px`,
                         paddingLeft: `${value.paddingHorizontal}px`,
                         paddingRight: `${value.paddingHorizontal}px`,
-                        background: value.backgroundColor || 'transparent',
-                        borderRadius: value.backgroundColor ? `${value.borderRadius}px` : undefined,
+                        background: previewDark
+                            ? (value.darkBackgroundColor || (value.backgroundColor === '#FFFFFF' || value.backgroundColor === '#F8FAFC' || value.backgroundColor === '#FFF7ED' ? '#1E293B' : value.backgroundColor) || 'transparent')
+                            : (value.backgroundColor || 'transparent'),
+                        borderRadius: (previewDark ? (value.darkBackgroundColor || value.backgroundColor) : value.backgroundColor) ? `${value.borderRadius}px` : undefined,
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems:
@@ -148,7 +177,9 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                                 letterSpacing: `${value.letterSpacing}px`,
                                 lineHeight: value.lineHeightMultiplier,
                                 textAlign: value.textAlign,
-                                color: value.textColor || '#111827',
+                                color: previewDark
+                                    ? (value.darkTextColor || (!value.textColor || value.textColor === '#111827' ? '#F8FAFC' : value.textColor))
+                                    : (value.textColor || '#111827'),
                                 ...(value.accentStyle === 'badge'
                                     ? {
                                           background: `${value.accentColor || '#FB5607'}1F`,
@@ -188,7 +219,9 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                                 textTransform: value.subtitleTextTransform,
                                 letterSpacing: `${value.subtitleLetterSpacing}px`,
                                 lineHeight: value.subtitleLineHeightMultiplier,
-                                color: value.subtitleTextColor || '#6b7280',
+                                color: previewDark
+                                    ? (value.darkSubtitleTextColor || (!value.subtitleTextColor || value.subtitleTextColor === '#6B7280' ? '#94A3B8' : value.subtitleTextColor))
+                                    : (value.subtitleTextColor || '#6b7280'),
                                 textAlign: value.textAlign,
                                 width: '100%',
                             }}
@@ -542,6 +575,45 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                         />
                     </div>
                 )}
+            </div>
+
+            {/* Couleurs Mode Sombre (optionnel — Thème auto si vide) */}
+            <div style={{ marginBottom: '18px', padding: '14px', borderRadius: '14px', background: '#0f172a', border: '1px solid #1e293b' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#f8fafc', marginBottom: '4px' }}>
+                    Adaptation Mode Sombre (optionnel)
+                </div>
+                <p style={{ margin: '0 0 12px', fontSize: '11.5px', color: '#94a3b8' }}>
+                    Laissez sur auto pour adapter automatiquement les couleurs sombres/claires dans l’app, ou forcez des couleurs dédiées au thème sombre.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '6px' }}>
+                            Titre sombre {value.darkTextColor ? `(${value.darkTextColor})` : '(Auto)'}
+                        </label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <button type="button" onClick={() => update('darkTextColor', '')} style={{ padding: '4px 8px', borderRadius: '8px', border: !value.darkTextColor ? '1.5px solid var(--primary)' : '1px solid #334155', background: '#1e293b', color: '#f8fafc', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Auto</button>
+                            <input type="color" value={value.darkTextColor || '#F8FAFC'} onChange={(e) => update('darkTextColor', e.target.value.toUpperCase())} style={{ width: '32px', height: '28px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }} />
+                        </div>
+                    </div>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '6px' }}>
+                            Sous-titre sombre {value.darkSubtitleTextColor ? `(${value.darkSubtitleTextColor})` : '(Auto)'}
+                        </label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <button type="button" onClick={() => update('darkSubtitleTextColor', '')} style={{ padding: '4px 8px', borderRadius: '8px', border: !value.darkSubtitleTextColor ? '1.5px solid var(--primary)' : '1px solid #334155', background: '#1e293b', color: '#f8fafc', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Auto</button>
+                            <input type="color" value={value.darkSubtitleTextColor || '#94A3B8'} onChange={(e) => update('darkSubtitleTextColor', e.target.value.toUpperCase())} style={{ width: '32px', height: '28px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }} />
+                        </div>
+                    </div>
+                    <div>
+                        <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#cbd5e1', marginBottom: '6px' }}>
+                            Fond sombre {value.darkBackgroundColor ? `(${value.darkBackgroundColor})` : '(Auto)'}
+                        </label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <button type="button" onClick={() => update('darkBackgroundColor', '')} style={{ padding: '4px 8px', borderRadius: '8px', border: !value.darkBackgroundColor ? '1.5px solid var(--primary)' : '1px solid #334155', background: '#1e293b', color: '#f8fafc', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}>Auto</button>
+                            <input type="color" value={value.darkBackgroundColor || '#1E293B'} onChange={(e) => update('darkBackgroundColor', e.target.value.toUpperCase())} style={{ width: '32px', height: '28px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }} />
+                        </div>
+                    </div>
+                </div>
             </div>
 
             {/* Marges & Arrondi */}

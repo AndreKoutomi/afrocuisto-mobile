@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,7 +90,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -123,6 +132,7 @@ import com.afrocuisto.app.ui.i18n.translateDifficulty
 import com.afrocuisto.app.data.model.Recipe
 import com.afrocuisto.app.data.repository.AppNotificationCenter
 import com.afrocuisto.app.data.repository.HomeSection
+import com.afrocuisto.app.data.repository.RecipeProgressRepository
 import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.AfroPullToRefreshBox
@@ -168,7 +178,10 @@ fun HomeScreen(
     val homeSections by repository.homeSections.collectAsState(initial = emptyList())
     val favoriteIds by repository.favoriteIds.collectAsState(initial = emptySet())
     val notifications by AppNotificationCenter.notifications.collectAsState()
-    val unreadNotificationCount = remember(notifications) { notifications.count { !it.isRead } }
+    val activeRecipeProgress by RecipeProgressRepository.activeProgress.collectAsState()
+    val unreadNotificationCount = remember(notifications, activeRecipeProgress) {
+        notifications.count { !it.isRead } + if (activeRecipeProgress != null) 1 else 0
+    }
 
     var searchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -973,9 +986,9 @@ private fun AppleAutoScrollDishCarousel(
             contentPadding = if (isTablet) {
                 PaddingValues(horizontal = 24.dp, vertical = 18.dp)
             } else {
-                PaddingValues(horizontal = 36.dp, vertical = 18.dp)
+                PaddingValues(horizontal = 24.dp, vertical = 18.dp)
             },
-            pageSpacing = if (isTablet) 16.dp else 12.dp,
+            pageSpacing = if (isTablet) 8.dp else 6.dp,
             beyondViewportPageCount = if (isTablet) 3 else 2,
             flingBehavior = flingBehavior,
             key = { page ->
@@ -1128,49 +1141,72 @@ private fun PortraitDishCarouselCard(
     val descriptionText = recipe.description?.takeIf { it.isNotBlank() }
         ?: "Spécialité authentique de ${recipe.region.ifBlank { "terroir africain" }}, préparée avec des épices et ingrédients frais."
 
-    val frameBorderColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White
-    val ratingText = remember(recipe.rating) { String.format(Locale.FRANCE, "%.1f", recipe.rating) }
-    val subtitleTag = remember(recipe.alias, recipe.category) {
-        (recipe.alias?.takeIf { it.isNotBlank() } ?: recipe.category).uppercase(Locale.FRENCH)
+    val frameBorderColor = Color.White
+
+    val photoParallax: GraphicsLayerScope.() -> Unit = {
+        val offset = pageOffsetProvider().coerceIn(-1f, 1f)
+        val centeredProgress = 1f - offset.absoluteValue
+        val imageScale = 1f + 0.09f * centeredProgress
+        scaleX = imageScale
+        scaleY = imageScale
+        translationX = offset * 28.dp.toPx() * centeredProgress
     }
+    val imageModel: Any? = if (recipe.image.isNotBlank()) imageRequest else null
 
     Card(
         onClick = onClick,
         interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .height(212.dp)
+            .aspectRatio(0.75f)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             },
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(2.5.dp, frameBorderColor),
+        shape = RoundedCornerShape(32.dp),
+        border = BorderStroke(3.dp, frameBorderColor),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1B1B)),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isDark) 6.dp else 7.dp,
+            defaultElevation = 8.dp,
             pressedElevation = 10.dp
         )
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // 1. Full-bleed dish photo with GPU counter-parallax on horizontal drag
+            // 1. Sharp full-bleed photo
             RecipeImageOrSkeleton(
-                model = if (recipe.image.isNotBlank()) imageRequest else null,
+                model = imageModel,
                 contentDescription = recipe.name,
                 contentScale = ContentScale.Crop,
                 iconSize = 36.dp,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        val offset = pageOffsetProvider().coerceIn(-1f, 1f)
-                        val centeredProgress = 1f - offset.absoluteValue
-                        val imageScale = 1f + 0.09f * centeredProgress
-                        scaleX = imageScale
-                        scaleY = imageScale
-                        translationX = offset * 28.dp.toPx() * centeredProgress
-                    }
+                    .graphicsLayer(block = photoParallax)
             )
 
-            // 2. Multi-stop cinematic vignette & warm editorial bottom scrim
+            // 2. Liquid-glass progressive blur: light blur ramps in first, heavy blur takes over toward the bottom
+            LiquidGlassBlurLayer(
+                model = imageModel,
+                blurRadius = 6.dp,
+                fadeStart = 0.54f,
+                fadeFull = 0.64f,
+                photoParallax = photoParallax
+            )
+            LiquidGlassBlurLayer(
+                model = imageModel,
+                blurRadius = 16.dp,
+                fadeStart = 0.60f,
+                fadeFull = 0.72f,
+                photoParallax = photoParallax
+            )
+            LiquidGlassBlurLayer(
+                model = imageModel,
+                blurRadius = 32.dp,
+                fadeStart = 0.68f,
+                fadeFull = 0.84f,
+                photoParallax = photoParallax
+            )
+
+            // 3. Glass depth: smooth dark tint confined to the lower text zone (no white wash, no lines)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1178,127 +1214,124 @@ private fun PortraitDishCarouselCard(
                         Brush.verticalGradient(
                             colorStops = arrayOf(
                                 0.0f to Color.Transparent,
-                                0.38f to Color.Transparent,
-                                0.56f to Color.Black.copy(alpha = 0.16f),
-                                0.76f to Color.Black.copy(alpha = 0.72f),
-                                1.0f to Color.Black.copy(alpha = 0.92f)
+                                0.56f to Color.Transparent,
+                                0.72f to Color.Black.copy(alpha = 0.14f),
+                                0.88f to Color.Black.copy(alpha = 0.30f),
+                                1.0f to Color.Black.copy(alpha = 0.42f)
                             )
                         )
                     )
             )
 
-            // 3. Top Metadata Bar: Glassmorphic Rating + Region + PrepTime Pill & Like Button
-            Row(
+            // 4. Top-right heart
+            ProductLikeButton(
+                isLiked = isFavorite,
+                onClick = onToggleFavorite,
+                buttonSize = 40.dp,
+                iconSize = 22.dp,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color.Black.copy(alpha = 0.48f),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = StarGold,
-                            modifier = Modifier.size(13.5.dp)
-                        )
-                        Text(
-                            text = ratingText,
-                            color = Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        if (recipe.region.isNotBlank()) {
-                            Text(
-                                text = "· ${recipe.region.substringBefore(" &")}",
-                                color = Color.White.copy(alpha = 0.88f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
-                        if (recipe.prepTime.isNotBlank()) {
-                            Text(
-                                text = "· ${recipe.prepTime}",
-                                color = Color(0xFFFDBA74),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 8.dp)
+            )
 
-                ProductLikeButton(
-                    isLiked = isFavorite,
-                    onClick = onToggleFavorite,
-                    buttonSize = 36.dp,
-                    iconSize = 19.dp
-                )
-            }
-
-            // 4. Bottom Editorial Content with subtle foreground depth motion
+            // 5. Bottom content: title, description, white pill button
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(start = 22.dp, end = 22.dp, bottom = 18.dp)
                     .graphicsLayer {
                         val offset = pageOffsetProvider().coerceIn(-1f, 1f)
                         translationX = -offset * 8.dp.toPx()
                         alpha = lerp(start = 0.68f, stop = 1f, fraction = 1f - offset.absoluteValue)
                     }
             ) {
-                if (subtitleTag.isNotBlank()) {
-                    Text(
-                        text = subtitleTag,
-                        color = Color(0xFFFDBA74),
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                }
-
                 Text(
                     text = recipe.name,
                     modifier = Modifier.nexaTitleEmphasis(),
                     color = Color.White,
-                    fontSize = 17.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 20.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Text(
-                    text = descriptionText,
-                    color = Color.White.copy(alpha = 0.86f),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Normal,
-                    lineHeight = 15.sp,
+                    lineHeight = 24.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = descriptionText,
+                    color = Color.White.copy(alpha = 0.95f),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 13.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Surface(
+                    onClick = onClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color.White
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Text(
+                            text = tr("Voir la recette", "View recipe", "Ver receta"),
+                            color = Color(0xFF111111),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+@Composable
+private fun LiquidGlassBlurLayer(
+    model: Any?,
+    blurRadius: androidx.compose.ui.unit.Dp,
+    fadeStart: Float,
+    fadeFull: Float,
+    photoParallax: GraphicsLayerScope.() -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Transparent,
+                            fadeStart to Color.Transparent,
+                            (fadeStart + fadeFull) / 2f to Color.Black.copy(alpha = 0.6f),
+                            fadeFull to Color.Black
+                        )
+                    ),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+            .blur(blurRadius)
+    ) {
+        RecipeImageOrSkeleton(
+            model = model,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            iconSize = 36.dp,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(block = photoParallax)
+        )
+    }
+}
 @Composable
 private fun Home1FridgeBanner(
     onClick: () -> Unit,

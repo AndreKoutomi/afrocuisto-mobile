@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.data.repository.HomeSection
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
+import com.afrocuisto.app.ui.theme.NexaFontFamily
+import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import com.afrocuisto.app.ui.theme.nexaTitleEmphasis
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -70,7 +74,10 @@ data class TitleStyleConfig(
     val subtitleLetterSpacing: Float = 0f,
     val subtitleLineHeightMultiplier: Float = 1.3f,
     val subtitleTextColor: String = "",
-    val subtitleSpacingTop: Float = 4f
+    val subtitleSpacingTop: Float = 4f,
+    val darkTextColor: String = "",
+    val darkSubtitleTextColor: String = "",
+    val darkBackgroundColor: String = ""
 )
 
 private fun parseTitleStyleConfig(itemIds: List<String>): TitleStyleConfig {
@@ -109,9 +116,27 @@ fun HomeCmsTitleSection(
 ) {
     if (section.title.isBlank()) return
 
+    val isDark = isAfroDarkTheme()
     val config = remember(section.itemIds) { parseTitleStyleConfig(section.itemIds) }
-    val resolvedTextColor = parseHexColorOrNull(config.textColor) ?: defaultTitleColor
-    val resolvedBgColor = parseHexColorOrNull(config.backgroundColor)
+    val lightBgColor = parseHexColorOrNull(config.backgroundColor)
+    val explicitDarkBgColor = parseHexColorOrNull(config.darkBackgroundColor)
+    val resolvedBgColor = if (isDark) {
+        explicitDarkBgColor ?: lightBgColor?.let { bg ->
+            if (bg.luminance() > 0.65f) MaterialTheme.colorScheme.surface else bg
+        }
+    } else {
+        lightBgColor
+    }
+
+    val lightTextColor = parseHexColorOrNull(config.textColor)
+    val explicitDarkTextColor = parseHexColorOrNull(config.darkTextColor)
+    val resolvedTextColor = if (isDark) {
+        explicitDarkTextColor ?: lightTextColor?.takeUnless {
+            it.luminance() < 0.25f && (resolvedBgColor == null || resolvedBgColor.luminance() < 0.45f)
+        } ?: defaultTitleColor
+    } else {
+        lightTextColor ?: defaultTitleColor
+    }
     val resolvedAccentColor = parseHexColorOrNull(config.accentColor) ?: AfroOrange
 
     val fontSizeSp = config.fontSize.coerceIn(12f, 36f)
@@ -127,7 +152,7 @@ fun HomeCmsTitleSection(
         "serif" -> FontFamily.Serif
         "sans" -> FontFamily.SansSerif
         "mono" -> FontFamily.Monospace
-        else -> FontFamily.Default
+        else -> NexaFontFamily
     }
     val fontStyle = if (config.italic) FontStyle.Italic else FontStyle.Normal
     val decorations = buildList {
@@ -249,14 +274,22 @@ fun HomeCmsTitleSection(
                 "serif" -> FontFamily.Serif
                 "sans" -> FontFamily.SansSerif
                 "mono" -> FontFamily.Monospace
-                else -> FontFamily.Default
+                else -> NexaFontFamily
             }
             val subDecorations = buildList {
                 if (config.subtitleUnderline) add(TextDecoration.Underline)
                 if (config.subtitleStrikethrough) add(TextDecoration.LineThrough)
             }
             val subTextDecoration = if (subDecorations.isEmpty()) TextDecoration.None else TextDecoration.combine(subDecorations)
-            val resolvedSubtitleColor = parseHexColorOrNull(config.subtitleTextColor) ?: defaultSubtitleColor
+            val lightSubtitleColor = parseHexColorOrNull(config.subtitleTextColor)
+            val explicitDarkSubtitleColor = parseHexColorOrNull(config.darkSubtitleTextColor)
+            val resolvedSubtitleColor = if (isDark) {
+                explicitDarkSubtitleColor ?: lightSubtitleColor?.takeUnless {
+                    it.luminance() < 0.35f && (resolvedBgColor == null || resolvedBgColor.luminance() < 0.45f)
+                } ?: defaultSubtitleColor
+            } else {
+                lightSubtitleColor ?: defaultSubtitleColor
+            }
 
             Spacer(modifier = Modifier.height(config.subtitleSpacingTop.coerceIn(0f, 20f).dp))
             Text(

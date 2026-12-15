@@ -550,11 +550,6 @@ fun NavGraph(
                                 onNavigateToRecipeDetail = { recipeId ->
                                     openRecipeDetail(recipeId)
                                 },
-                                onNavigateToCategory = { categoryId ->
-                                    dismissKeyboard()
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.CategoryRecipes.createRoute(categoryId))
-                                },
                                 repository = recipeRepository
                             )
                         }

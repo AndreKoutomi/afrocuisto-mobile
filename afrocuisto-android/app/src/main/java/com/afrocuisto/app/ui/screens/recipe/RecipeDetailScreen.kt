@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -88,6 +89,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,8 +112,16 @@ import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -128,6 +138,8 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
 import com.afrocuisto.app.data.model.Ingredient
+import com.afrocuisto.app.data.repository.RecipePreparationProgress
+import com.afrocuisto.app.data.repository.RecipeProgressRepository
 import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.data.repository.ShoppingRepository
 import com.afrocuisto.app.data.repository.UserPreferencesRepository
@@ -287,22 +299,94 @@ fun RecipeDetailScreen(
     }
 
     val scrollState = rememberScrollState()
-    var servings by remember(recipe.id) { mutableIntStateOf(userPrefs.defaultServings) }
-    var hasAppliedInitialPrefServings by remember(recipe.id) { mutableStateOf(false) }
+    LaunchedEffect(recipe.id) {
+        scrollState.scrollTo(0)
+    }
+    val savedProgressMap by RecipeProgressRepository.progressMap.collectAsState()
+    val savedProgress = savedProgressMap[recipe.id]
+
+    var servings by remember(recipe.id) { mutableIntStateOf(savedProgress?.servings ?: userPrefs.defaultServings) }
+    var hasAppliedInitialPrefServings by remember(recipe.id) { mutableStateOf(savedProgress != null) }
     LaunchedEffect(userPrefs.defaultServings) {
         if (!hasAppliedInitialPrefServings && userPrefs.defaultServings != 4) {
             servings = userPrefs.defaultServings
             hasAppliedInitialPrefServings = true
         }
     }
-    var checkedIngredients by remember(recipe.id) { mutableStateOf(emptySet<Int>()) }
+    var checkedIngredients by remember(recipe.id) {
+        mutableStateOf(savedProgress?.checkedIngredientIndices ?: emptySet())
+    }
     var recentlyAddedNames by remember(recipe.id) { mutableStateOf(emptySet<String>()) }
     var addedToastCount by remember(recipe.id) { mutableIntStateOf(0) }
     var addedToastVersion by remember(recipe.id) { mutableIntStateOf(0) }
 
-    var activeStep by remember(recipe.id) { mutableIntStateOf(0) }
-    var expandedStep by remember(recipe.id) { mutableStateOf<Int?>(null) }
-    var completedSteps by remember(recipe.id) { mutableStateOf(emptySet<Int>()) }
+    val maxStepIndex = (recipe.steps.size - 1).coerceAtLeast(0)
+    val initialActiveStep = (savedProgress?.activeStep ?: 0).coerceIn(0, maxStepIndex)
+    val initialCompletedSteps = (savedProgress?.completedStepIndices ?: emptySet()).let { set ->
+        if (recipe.steps.isNotEmpty() && set.size >= recipe.steps.size) set else set - initialActiveStep
+    }
+    var activeStep by remember(recipe.id) {
+        mutableIntStateOf(initialActiveStep)
+    }
+    var expandedStep by remember(recipe.id) {
+        mutableStateOf(
+            if (savedProgress != null && !savedProgress.isFinished && recipe.steps.isNotEmpty()) {
+                initialActiveStep
+            } else {
+                null
+            }
+        )
+    }
+    var completedSteps by remember(recipe.id) {
+        mutableStateOf(initialCompletedSteps)
+    }
+
+    // Sync state if updated externally from the native notification or in-app notification card
+    LaunchedEffect(savedProgress?.updatedAtMillis) {
+        val ext = savedProgress ?: return@LaunchedEffect
+        val clampedStep = ext.activeStep.coerceIn(0, maxStepIndex)
+        val sanitizedCompleted = if (recipe.steps.isNotEmpty() && ext.completedStepIndices.size >= recipe.steps.size) {
+            ext.completedStepIndices
+        } else {
+            ext.completedStepIndices - clampedStep
+        }
+        if (activeStep != clampedStep) activeStep = clampedStep
+        if (completedSteps != sanitizedCompleted) completedSteps = sanitizedCompleted
+        if (checkedIngredients != ext.checkedIngredientIndices) checkedIngredients = ext.checkedIngredientIndices
+        if (servings != ext.servings) servings = ext.servings
+    }
+
+    // Persist preparation progress whenever user checks ingredients or advances steps
+    LaunchedEffect(recipe.id, servings, checkedIngredients, activeStep, completedSteps) {
+        val hasProgress = checkedIngredients.isNotEmpty() || completedSteps.isNotEmpty() || activeStep > 0
+        val currentSaved = RecipeProgressRepository.getProgress(recipe.id)
+        if (!hasProgress) {
+            if (currentSaved != null) {
+                RecipeProgressRepository.clearProgress(recipe.id)
+            }
+            return@LaunchedEffect
+        }
+        val matchesSaved = currentSaved != null &&
+            currentSaved.servings == servings &&
+            currentSaved.checkedIngredientIndices == checkedIngredients &&
+            currentSaved.activeStep == activeStep &&
+            currentSaved.completedStepIndices == completedSteps
+        if (!matchesSaved) {
+            RecipeProgressRepository.saveProgress(
+                RecipePreparationProgress(
+                    recipeId = recipe.id,
+                    recipeName = recipe.name,
+                    recipeImage = recipe.image,
+                    servings = servings,
+                    checkedIngredientIndices = checkedIngredients,
+                    totalIngredients = recipe.ingredients.size,
+                    activeStep = activeStep,
+                    completedStepIndices = completedSteps,
+                    totalSteps = recipe.steps.size
+                )
+            )
+        }
+    }
     var isDescriptionExpanded by remember(recipe.id) { mutableStateOf(false) }
     var isChefSecretExpanded by remember(recipe.id) { mutableStateOf(true) }
     var isNoteInputFocused by remember(recipe.id) { mutableStateOf(false) }
@@ -531,6 +615,108 @@ fun RecipeDetailScreen(
         !recipe.suggestedSides.isNullOrEmpty()
 
     val isTablet = rememberIsTablet()
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val baseHeroHeight = 380.dp
+    val expandedHeroHeight = (configuration.screenHeightDp.dp * 0.74f).coerceAtLeast(520.dp)
+    val maxHeroExpandPx = with(density) { (expandedHeroHeight - baseHeroHeight).coerceAtLeast(160.dp).toPx() }
+    var isPhotoExpanded by remember(recipe.id) { mutableStateOf(false) }
+    var isDraggingPhoto by remember(recipe.id) { mutableStateOf(false) }
+    var dragOffsetPx by remember(recipe.id) { mutableFloatStateOf(0f) }
+    var crossedExpandThreshold by remember(recipe.id) { mutableStateOf(false) }
+
+    val displayedExpandPx by animateFloatAsState(
+        targetValue = if (isDraggingPhoto) dragOffsetPx else if (isPhotoExpanded) maxHeroExpandPx else 0f,
+        animationSpec = if (isDraggingPhoto) snap() else spring(
+            dampingRatio = 0.82f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "recipeHeroExpandPx"
+    )
+    val photoExpandProgress = (displayedExpandPx / maxHeroExpandPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+    val snapPhotoTo: (Boolean) -> Unit = { expand ->
+        isDraggingPhoto = false
+        isPhotoExpanded = expand
+        crossedExpandThreshold = expand
+        dragOffsetPx = if (expand) maxHeroExpandPx else 0f
+    }
+
+    BackHandler(enabled = !isTablet && isPhotoExpanded) {
+        snapPhotoTo(false)
+    }
+
+    val photoPullNestedScroll = remember(recipe.id, maxHeroExpandPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (isTablet || source != NestedScrollSource.UserInput) return Offset.Zero
+                if ((isPhotoExpanded || dragOffsetPx > 0f) && available.y < 0f) {
+                    isDraggingPhoto = true
+                    val next = (dragOffsetPx + available.y).coerceIn(0f, maxHeroExpandPx)
+                    val consumedY = next - dragOffsetPx
+                    dragOffsetPx = next
+                    if (next <= 0f) {
+                        isPhotoExpanded = false
+                        isDraggingPhoto = false
+                        crossedExpandThreshold = false
+                    }
+                    return Offset(0f, consumedY)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (isTablet || source != NestedScrollSource.UserInput) return Offset.Zero
+                if (scrollState.value == 0 && available.y > 0f) {
+                    isDraggingPhoto = true
+                    val next = (dragOffsetPx + available.y * 0.9f).coerceIn(0f, maxHeroExpandPx)
+                    val threshold = maxHeroExpandPx * 0.35f
+                    if (!crossedExpandThreshold && next >= threshold) {
+                        crossedExpandThreshold = true
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    } else if (crossedExpandThreshold && next < threshold) {
+                        crossedExpandThreshold = false
+                    }
+                    dragOffsetPx = next
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (isTablet) return Velocity.Zero
+                if (isPhotoExpanded || dragOffsetPx > 0f) {
+                    if (available.y < 0f) {
+                        val shouldStayExpanded = isPhotoExpanded &&
+                            dragOffsetPx >= maxHeroExpandPx * 0.85f &&
+                            available.y > -450f
+                        snapPhotoTo(shouldStayExpanded)
+                        return available
+                    }
+                }
+                return Velocity.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (isTablet) return Velocity.Zero
+                if (isDraggingPhoto || (dragOffsetPx > 0f && dragOffsetPx < maxHeroExpandPx)) {
+                    val shouldExpand = if (isPhotoExpanded) {
+                        dragOffsetPx >= maxHeroExpandPx * 0.78f && available.y > -450f
+                    } else {
+                        dragOffsetPx >= maxHeroExpandPx * 0.35f ||
+                            (dragOffsetPx >= maxHeroExpandPx * 0.15f && available.y > 700f)
+                    }
+                    snapPhotoTo(shouldExpand)
+                    return available
+                }
+                return Velocity.Zero
+            }
+        }
+    }
 
     val heroMediaSection: @Composable (Modifier, Boolean) -> Unit = { heroModifier, parallax ->
         Box(modifier = heroModifier) {
@@ -567,6 +753,9 @@ fun RecipeDetailScreen(
                     .fillMaxWidth()
                     .height(145.dp)
                     .align(Alignment.BottomCenter)
+                    .graphicsLayer {
+                        alpha = if (parallax) (1f - photoExpandProgress * 1.4f).coerceIn(0f, 1f) else 1f
+                    }
                     .background(
                         Brush.verticalGradient(
                             listOf(Color.Transparent, Color.Black.copy(alpha = 0.58f))
@@ -579,6 +768,9 @@ fun RecipeDetailScreen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = if (parallax) (1f - photoExpandProgress * 1.6f).coerceIn(0f, 1f) else 1f
+                    }
                     .padding(
                         start = 20.dp,
                         end = 20.dp,
@@ -1576,6 +1768,7 @@ fun RecipeDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.sheet)
+            .then(if (!isTablet) Modifier.nestedScroll(photoPullNestedScroll) else Modifier)
     ) {
         Column(
             modifier = Modifier
@@ -1642,11 +1835,12 @@ fun RecipeDetailScreen(
 
                 Spacer(Modifier.height(24.dp))
             } else {
-                // PHONE: Original Parallax Hero + Overlapping Editorial Sheet (100% unchanged)
+                // PHONE: Parallax Hero + Overlapping Editorial Sheet (expands on long pull-down)
+                val currentHeroHeight = baseHeroHeight + with(density) { displayedExpandPx.toDp() }
                 heroMediaSection(
                     Modifier
                         .fillMaxWidth()
-                        .height(380.dp),
+                        .height(currentHeroHeight),
                     true
                 )
 
@@ -1662,10 +1856,15 @@ fun RecipeDetailScreen(
                     Box(
                         Modifier
                             .align(Alignment.CenterHorizontally)
-                            .width(40.dp)
+                            .width(if (isPhotoExpanded) 52.dp else 40.dp)
                             .height(4.dp)
                             .clip(CircleShape)
-                            .background(palette.border)
+                            .background(if (isPhotoExpanded) AfroOrange.copy(alpha = 0.7f) else palette.border)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                enabled = isPhotoExpanded
+                            ) { snapPhotoTo(false) }
                     )
                     Spacer(Modifier.height(18.dp))
 
@@ -1704,10 +1903,18 @@ fun RecipeDetailScreen(
 
                     Spacer(Modifier.height(24.dp))
                 }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.sheet)
+            ) {
                 RecipeSuggestionsSection(
                     currentRecipe = recipe,
                     allRecipes = allRecipes,
                     isDark = isDark,
+                    horizontalPadding = if (isTablet) 28.dp else 22.dp,
                     onRecipeClick = onNavigateToRecipeDetail
                 )
 
@@ -2323,7 +2530,7 @@ private fun PreparationStepCard(
                         },
                         fontSize = 14.sp,
                         lineHeight = 22.sp,
-                        fontWeight = if (isCardActive) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (isCardActive) FontWeight.Bold else FontWeight.Normal,
                         textDecoration = TextDecoration.None,
                         maxLines = if (isExpanded) Int.MAX_VALUE else 3,
                         overflow = TextOverflow.Ellipsis

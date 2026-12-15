@@ -35,6 +35,9 @@ export interface TitleStyleConfig {
     subtitleLineHeightMultiplier: number;
     subtitleTextColor: string;
     subtitleSpacingTop: number;
+    darkTextColor?: string;
+    darkSubtitleTextColor?: string;
+    darkBackgroundColor?: string;
 }
 
 export const TITLE_STYLE_PREFIX = '__title_style__:';
@@ -70,6 +73,9 @@ export const DEFAULT_TITLE_STYLE: TitleStyleConfig = {
     subtitleLineHeightMultiplier: 1.3,
     subtitleTextColor: '',
     subtitleSpacingTop: 4,
+    darkTextColor: '',
+    darkSubtitleTextColor: '',
+    darkBackgroundColor: '',
 };
 
 export function encodeTitleStyleItem(config: TitleStyleConfig): string[] {

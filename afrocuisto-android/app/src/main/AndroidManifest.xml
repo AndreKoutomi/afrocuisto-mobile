@@ -68,6 +68,10 @@
                 android:value="Active cooking countdown timer with Android status bar live chronometer and alarm" />
         </service>
 
+        <receiver
+            android:name=".service.RecipeProgressActionReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

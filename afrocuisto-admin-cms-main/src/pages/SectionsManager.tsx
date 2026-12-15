@@ -35,7 +35,7 @@ export function SectionsManager() {
                 .select('*')
                 .order('order_index', { ascending: true });
             if (error) throw error;
-            setSections(data || []);
+            setSections((data || []).filter((s: any) => s.section_type !== 'ai_config'));
         } catch (err) {
             console.error('Erreur chargement sections:', err);
         } finally {

@@ -23,11 +23,9 @@ val geminiApiKey: String = localProps.getProperty("GEMINI_API_KEY", "").trim()
     .ifEmpty { cmsEnvProps.getProperty("VITE_GEMINI_API_KEY", "").trim() }
     .ifEmpty { System.getenv("GEMINI_API_KEY")?.trim().orEmpty() }
 val supabaseUrl: String = localProps.getProperty("SUPABASE_URL", "").trim()
-    .ifEmpty { cmsEnvProps.getProperty("VITE_SUPABASE_URL", "").trim() }
     .ifEmpty { System.getenv("SUPABASE_URL")?.trim().orEmpty() }
     .ifEmpty { "https://ewoiqbhqtcdatpzhdaef.supabase.co" }
 val supabaseAnonKey: String = localProps.getProperty("SUPABASE_ANON_KEY", "").trim()
-    .ifEmpty { cmsEnvProps.getProperty("VITE_SUPABASE_ANON_KEY", "").trim() }
     .ifEmpty { System.getenv("SUPABASE_ANON_KEY")?.trim().orEmpty() }
     .ifEmpty { "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV3b2lxYmhxdGNkYXRwemhkYWVmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIyMTc5OTEsImV4cCI6MjA4Nzc5Mzk5MX0.VN3pnUz2pO5nQ4DUZ8_Ml1OAwg_jIUh3mwn-pvrtyh8" }
 val googleWebClientId: String = localProps.getProperty("GOOGLE_WEB_CLIENT_ID", "").trim()

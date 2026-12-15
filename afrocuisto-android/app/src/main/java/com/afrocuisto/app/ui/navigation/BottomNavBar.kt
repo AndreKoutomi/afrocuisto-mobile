@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.i18n.tr
 import com.afrocuisto.app.ui.theme.AfroOrange
-import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 
 /**
  * Docked bottom navigation bar with spring physics, active icon lift/bounce,
@@ -65,13 +63,12 @@ fun CustomBottomNavBar(
     onOpenAiChef: () -> Unit,
     marketBadgeCount: Int = 0
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
     val haptics = rememberAfroHaptics()
 
-    val surfaceColor = if (isDark) colorScheme.surface else Color.White
-    val dividerColor = if (isDark) colorScheme.outline else Color(0xFFEAECEF)
-    val inactiveColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF475569)
+    val surfaceColor = AfroOrange
+    val dividerColor = Color.White.copy(alpha = 0.18f)
+    val activeColor = Color.White
+    val inactiveColor = Color.White.copy(alpha = 0.72f)
 
     val selectedIndex = remember(currentRoute) {
         bottomNavItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
@@ -87,37 +84,10 @@ fun CustomBottomNavBar(
                 .fillMaxWidth()
                 .navigationBarsPadding()
         ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val tabWidth = maxWidth / bottomNavItems.size
-                val indicatorWidth = 42.dp
-                val targetOffset = tabWidth * selectedIndex + (tabWidth - indicatorWidth) / 2
-
-                val animatedOffset by animateDpAsState(
-                    targetValue = targetOffset,
-                    animationSpec = spring(
-                        dampingRatio = 0.76f,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "navTopIndicatorOffset"
-                )
-
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = dividerColor
-                )
-
-                // Sliding active top indicator bar with subtle spring bounce
-                Box(
-                    modifier = Modifier
-                        .offset(x = animatedOffset)
-                        .width(indicatorWidth)
-                        .height(2.5.dp)
-                        .background(
-                            color = AfroOrange,
-                            shape = RoundedCornerShape(bottomStart = 2.dp, bottomEnd = 2.dp)
-                        )
-                )
-            }
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = dividerColor
+            )
 
             Row(
                 modifier = Modifier
@@ -133,7 +103,7 @@ fun CustomBottomNavBar(
                     val isPressed by interactionSource.collectIsPressedAsState()
 
                     val itemColor by animateColorAsState(
-                        targetValue = if (selected) AfroOrange else inactiveColor,
+                        targetValue = if (selected) activeColor else inactiveColor,
                         label = "navItemColor"
                     )
 
@@ -229,13 +199,13 @@ fun CustomBottomNavBar(
                                 ) { count ->
                                     Box(
                                         modifier = Modifier
-                                            .background(AfroOrange, CircleShape)
+                                            .background(Color.White, CircleShape)
                                             .padding(horizontal = 4.5.dp, vertical = 1.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = if (count > 99) "99+" else "$count",
-                                            color = Color.White,
+                                            color = AfroOrange,
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             lineHeight = 10.sp
@@ -255,14 +225,33 @@ fun CustomBottomNavBar(
                             Screen.Community.route -> tr("Communauté", "Community", "Comunidad")
                             else -> item.title
                         }
-                        Text(
-                            text = localizedTitle,
-                            color = itemColor,
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        val labelPillColor by animateColorAsState(
+                            targetValue = if (selected) activeColor else Color.Transparent,
+                            label = "navLabelPillBg"
                         )
+                        val labelTextColor by animateColorAsState(
+                            targetValue = if (selected) surfaceColor else inactiveColor,
+                            label = "navLabelTextColor"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = labelPillColor,
+                                    shape = CircleShape
+                                )
+                                .padding(horizontal = 8.dp, vertical = 2.5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = localizedTitle,
+                                color = labelTextColor,
+                                fontSize = 10.5.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

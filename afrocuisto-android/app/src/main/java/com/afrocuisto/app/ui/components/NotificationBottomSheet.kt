@@ -32,17 +32,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +74,8 @@ import com.afrocuisto.app.R
 import com.afrocuisto.app.data.model.Recipe
 import com.afrocuisto.app.data.repository.AppNotification
 import com.afrocuisto.app.data.repository.AppNotificationType
+import com.afrocuisto.app.data.repository.RecipePreparationProgress
+import com.afrocuisto.app.data.repository.RecipeProgressRepository
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import com.afrocuisto.app.ui.theme.nexaTitleEmphasis
@@ -102,6 +109,7 @@ fun AppNotificationBottomSheet(
     val titleColor = colorScheme.onSurface
     val subtitleColor = colorScheme.onSurfaceVariant
     val unreadCount = notifications.count { !it.isRead }
+    val activeProgress by RecipeProgressRepository.activeProgress.collectAsState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -190,7 +198,21 @@ fun AppNotificationBottomSheet(
                 }
             }
 
-            if (notifications.isEmpty()) {
+            activeProgress?.let { progress ->
+                ActiveRecipeProgressNotifCard(
+                    progress = progress,
+                    isDark = isDark,
+                    onPreviousStep = { RecipeProgressRepository.previousStep(progress.recipeId) },
+                    onNextStep = { RecipeProgressRepository.advanceStep(progress.recipeId) },
+                    onResume = {
+                        onDismiss()
+                        onOpenRecipe(progress.recipeId)
+                    },
+                    onClear = { RecipeProgressRepository.clearProgress(progress.recipeId) }
+                )
+            }
+
+            if (notifications.isEmpty() && activeProgress == null) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = subtleBg,
@@ -215,7 +237,7 @@ fun AppNotificationBottomSheet(
                         )
                     }
                 }
-            } else {
+            } else if (notifications.isNotEmpty()) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -738,6 +760,202 @@ private fun StandardNotificationCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveRecipeProgressNotifCard(
+    progress: RecipePreparationProgress,
+    isDark: Boolean,
+    onPreviousStep: () -> Unit,
+    onNextStep: () -> Unit,
+    onResume: () -> Unit,
+    onClear: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val cardBg = if (isDark) colorScheme.surfaceVariant else Color(0xFFFFF7ED)
+    val borderColor = AfroOrange.copy(alpha = if (isDark) 0.40f else 0.30f)
+    val titleColor = colorScheme.onSurface
+    val subtitleColor = colorScheme.onSurfaceVariant
+
+    val stepLabel = if (progress.totalSteps > 0) {
+        if (progress.isFinished) {
+            "Terminée • ${progress.totalSteps}/${progress.totalSteps} étapes"
+        } else {
+            "Étape ${progress.activeStep + 1}/${progress.totalSteps}"
+        }
+    } else {
+        "Préparation en cours"
+    }
+
+    val ingredientLabel = if (progress.totalIngredients > 0) {
+        "${progress.checkedIngredientIndices.size}/${progress.totalIngredients} ingr."
+    } else {
+        null
+    }
+
+    val metaText = listOfNotNull(
+        stepLabel,
+        ingredientLabel,
+        "${progress.progressPercent}%"
+    ).joinToString(" • ")
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = cardBg,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onResume() }
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (progress.recipeImage.isNotBlank()) {
+                    AsyncImage(
+                        model = progress.recipeImage,
+                        contentDescription = progress.recipeName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(AfroOrange.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_solar_recipes_linear),
+                            contentDescription = null,
+                            tint = AfroOrange,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = if (progress.isFinished) "PRÉPARATION TERMINÉE" else "PRÉPARATION EN COURS",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (progress.isFinished) NotifEmerald else AfroOrange,
+                        letterSpacing = 0.6.sp
+                    )
+                    Text(
+                        text = progress.recipeName,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = metaText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = subtitleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surface.copy(alpha = 0.7f))
+                        .clickable { onClear() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Effacer la progression",
+                        tint = subtitleColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { progress.progressFraction },
+                color = if (progress.isFinished) NotifEmerald else AfroOrange,
+                trackColor = colorScheme.surface.copy(alpha = 0.75f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!progress.isFinished && progress.activeStep > 0) {
+                    OutlinedButton(
+                        onClick = onPreviousStep,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, borderColor),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text(
+                            text = "Préc.",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = titleColor
+                        )
+                    }
+                }
+
+                if (!progress.isFinished && progress.totalSteps > 0) {
+                    OutlinedButton(
+                        onClick = onNextStep,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, AfroOrange),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text(
+                            text = if (progress.activeStep >= progress.totalSteps - 1) "Terminer" else "Étape suivante",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AfroOrange
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Button(
+                    onClick = onResume,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = AfroOrange),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Text(
+                        text = if (progress.isFinished) "Voir" else "Reprendre",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
             }
         }
     }

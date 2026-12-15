@@ -5,7 +5,7 @@ import {
     Save, RotateCcw, ShieldCheck, Loader2
 } from '../components/SolarIcons';
 import { AI_STORAGE_KEYS, getStoredAiModel, getStoredGeminiKey } from '../lib/ai';
-import { supabase } from '../lib/supabase';
+import { supabase, supabaseAdmin } from '../lib/supabase';
 
 interface GeminiModelOption {
     value: string;
@@ -35,11 +35,39 @@ export function SettingsPage() {
     });
     const [keyValidated, setKeyValidated] = useState(false);
     const [validating, setValidating] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [aiConfigRowId, setAiConfigRowId] = useState<string | null>(null);
     const [status, setStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
     useEffect(() => {
         let cancelled = false;
         (async () => {
+            try {
+                const { data: configRow } = await supabaseAdmin
+                    .from('home_sections')
+                    .select('id, item_ids')
+                    .eq('section_type', 'ai_config')
+                    .limit(1)
+                    .maybeSingle();
+
+                if (!cancelled && configRow) {
+                    setAiConfigRowId(configRow.id);
+                    const items: string[] = Array.isArray(configRow.item_ids) ? configRow.item_ids : [];
+                    const remoteKey = items.find(i => typeof i === 'string' && i.startsWith('key:'))?.slice(4).trim() || '';
+                    const remoteModel = items.find(i => typeof i === 'string' && i.startsWith('model:'))?.slice(6).trim() || '';
+                    if (remoteKey) {
+                        setApiKey(remoteKey);
+                        localStorage.setItem(AI_STORAGE_KEYS.GEMINI_API_KEY, remoteKey);
+                    }
+                    if (remoteModel) {
+                        setModel(remoteModel);
+                        localStorage.setItem(AI_STORAGE_KEYS.AI_MODEL, remoteModel);
+                    }
+                }
+            } catch {
+                // ignore if not yet created
+            }
+
             try {
                 const { data: { session } } = await supabase.auth.getSession();
                 if (!session?.access_token) return;
@@ -138,33 +166,91 @@ export function SettingsPage() {
         }
     };
 
-    const handleSave = (e: React.FormEvent) => {
+    const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (apiKey.trim()) {
-            localStorage.setItem(AI_STORAGE_KEYS.GEMINI_API_KEY, apiKey.trim());
+        const cleanKey = apiKey.trim();
+        const cleanModel = model.trim();
+
+        if (cleanKey) {
+            localStorage.setItem(AI_STORAGE_KEYS.GEMINI_API_KEY, cleanKey);
         } else {
             localStorage.removeItem(AI_STORAGE_KEYS.GEMINI_API_KEY);
         }
 
-        if (model.trim()) {
-            localStorage.setItem(AI_STORAGE_KEYS.AI_MODEL, model.trim());
+        if (cleanModel) {
+            localStorage.setItem(AI_STORAGE_KEYS.AI_MODEL, cleanModel);
         } else {
             localStorage.removeItem(AI_STORAGE_KEYS.AI_MODEL);
         }
 
-        setStatus({
-            type: 'success',
-            message: `Configuration enregistrée (modèle actif : ${model}).`,
-        });
+        setSaving(true);
+        setStatus(null);
+        try {
+            const payloadItems = [
+                ...(cleanKey ? [`key:${cleanKey}`] : []),
+                ...(cleanModel ? [`model:${cleanModel}`] : []),
+            ];
+
+            if (aiConfigRowId) {
+                const { error } = await supabaseAdmin
+                    .from('home_sections')
+                    .update({
+                        item_ids: payloadItems,
+                        is_active: true,
+                    })
+                    .eq('id', aiConfigRowId);
+                if (error) throw error;
+            } else {
+                const { data, error } = await supabaseAdmin
+                    .from('home_sections')
+                    .insert([{
+                        title: 'Configuration IA (Gemini)',
+                        section_type: 'ai_config',
+                        item_ids: payloadItems,
+                        is_active: true,
+                        order_index: 9999,
+                    }])
+                    .select('id')
+                    .single();
+                if (error) throw error;
+                if (data?.id) setAiConfigRowId(data.id);
+            }
+
+            setStatus({
+                type: 'success',
+                message: cleanKey
+                    ? `Clé API Gemini et modèle (${cleanModel}) enregistrés et activés pour tous les utilisateurs de l’app.`
+                    : `Configuration enregistrée (modèle actif : ${cleanModel}).`,
+            });
+        } catch (err: any) {
+            setStatus({
+                type: 'error',
+                message: `Sauvegardé en local, mais échec de synchronisation Supabase : ${err?.message || 'Erreur inconnue'}`,
+            });
+        } finally {
+            setSaving(false);
+        }
     };
 
-    const handleReset = () => {
+    const handleReset = async () => {
         localStorage.removeItem(AI_STORAGE_KEYS.GEMINI_API_KEY);
         localStorage.removeItem(AI_STORAGE_KEYS.AI_MODEL);
         setApiKey('');
         setModel(serverDefaultModel);
         setModels(FALLBACK_MODELS);
         setKeyValidated(false);
+
+        if (aiConfigRowId) {
+            try {
+                await supabaseAdmin
+                    .from('home_sections')
+                    .update({ item_ids: [] })
+                    .eq('id', aiConfigRowId);
+            } catch {
+                // ignore
+            }
+        }
+
         setStatus({
             type: 'success',
             message: 'Paramètres réinitialisés sur la configuration sécurisée du serveur.',
@@ -251,7 +337,7 @@ export function SettingsPage() {
                             </button>
                         </div>
                         <p style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                            Laissez vide pour utiliser la clé privée <code style={{ fontSize: '11px' }}>GEMINI_API_KEY</code> configurée côté serveur Vercel.
+                            Cette clé est enregistrée dans Supabase et utilisée automatiquement par <strong>tous les utilisateurs de l’application mobile</strong> (Chef IA & Frigo Magique). Laissez vide pour utiliser la clé par défaut.
                         </p>
                     </div>
 
@@ -283,9 +369,9 @@ export function SettingsPage() {
                         Réinitialiser
                     </button>
 
-                    <button type="submit" className="btn btn-primary">
-                        <Save size={15} />
-                        Enregistrer
+                    <button type="submit" disabled={saving} className="btn btn-primary">
+                        {saving ? <Loader2 className="spinning" size={15} /> : <Save size={15} />}
+                        {saving ? 'Enregistrement...' : 'Enregistrer'}
                     </button>
                 </div>
             </form>
