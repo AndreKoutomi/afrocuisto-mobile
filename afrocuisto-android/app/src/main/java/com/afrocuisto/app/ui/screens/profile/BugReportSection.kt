@@ -84,7 +84,7 @@ import java.util.Locale
 
 private fun severityDotColor(severity: BugSeverity): Color = when (severity) {
     BugSeverity.BLOQUANT -> Color(0xFFEF4444)
-    BugSeverity.MAJEUR -> Color(0xFFF97316)
+    BugSeverity.MAJEUR -> Color(0xFFA30006)
     BugSeverity.MINEUR -> Color(0xFFF59E0B)
     BugSeverity.COSMETIQUE -> Color(0xFF38BDF8)
 }

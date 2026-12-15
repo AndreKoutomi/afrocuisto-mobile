@@ -142,6 +142,7 @@ import com.afrocuisto.app.ui.components.ProductLikeButton
 import com.afrocuisto.app.ui.components.afroCardPressMotion
 import com.afrocuisto.app.ui.components.afroSpringClickable
 import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
+import com.afrocuisto.app.ui.theme.AfroBurgundy
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.NexaFontFamily
 import com.afrocuisto.app.ui.theme.StarGold
@@ -401,7 +402,7 @@ fun HomeScreen(
                                 .padding(top = 5.dp, end = 5.dp)
                                 .size(9.dp)
                                 .clip(CircleShape)
-                                .background(AfroOrange)
+                                .background(AfroBurgundy)
                                 .border(1.5.dp, if (isDark) colorScheme.background else Color.White, CircleShape)
                         )
                     }
@@ -1063,7 +1064,7 @@ private fun AppleAutoScrollDishCarousel(
                     )
                     val pillColor by animateColorAsState(
                         targetValue = if (isSelected) {
-                            AfroOrange
+                            AfroBurgundy
                         } else if (isDark) {
                             Color.White.copy(alpha = 0.22f)
                         } else {

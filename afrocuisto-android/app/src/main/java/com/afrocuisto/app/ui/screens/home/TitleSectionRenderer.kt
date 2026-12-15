@@ -63,7 +63,7 @@ data class TitleStyleConfig(
     val paddingBottom: Float = 12f,
     val paddingHorizontal: Float = 20f,
     val accentStyle: String = "none",
-    val accentColor: String = "#FB5607",
+    val accentColor: String = "#6B0103",
     val subtitleFontSize: Float = 13f,
     val subtitleFontWeight: String = "500",
     val subtitleFontFamily: String = "default",

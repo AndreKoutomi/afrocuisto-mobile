@@ -775,7 +775,7 @@ private fun ActiveRecipeProgressNotifCard(
     onClear: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val cardBg = if (isDark) colorScheme.surfaceVariant else Color(0xFFFFF7ED)
+    val cardBg = if (isDark) colorScheme.surfaceVariant else Color(0xFFF3F6F4)
     val borderColor = AfroOrange.copy(alpha = if (isDark) 0.40f else 0.30f)
     val titleColor = colorScheme.onSurface
     val subtitleColor = colorScheme.onSurfaceVariant

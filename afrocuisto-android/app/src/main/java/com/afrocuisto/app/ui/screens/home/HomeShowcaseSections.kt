@@ -704,7 +704,7 @@ private val AFRICAN_TERROIRS = listOf(
         tagline = "Amiwô, Atassi & sauces royales",
         matchKeyword = "Bénin",
         imageUrl = "https://images.unsplash.com/photo-1604329760661-e71dc83f8f26?w=600&q=80",
-        accent = Color(0xFFFB5607)
+        accent = Color(0xFF6B0103)
     ),
     TerroirSpec(
         id = "togo",

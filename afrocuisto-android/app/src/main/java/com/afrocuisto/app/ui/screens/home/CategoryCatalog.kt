@@ -22,8 +22,8 @@ val HOME_CATEGORIES = listOf(
         label = "Sauces",
         subtitle = "Sauces onctueuses, mijotées et potages traditionnels",
         iconRes = R.drawable.ic_solar_cat_ladle_outline,
-        gradientStart = Color(0xFFFF7A3D),
-        gradientEnd = Color(0xFFFB5607)
+        gradientStart = Color(0xFFA30006),
+        gradientEnd = Color(0xFF6B0103)
     ),
     DishCategorySpec(
         id = "pates",
@@ -68,7 +68,7 @@ val HOME_CATEGORIES = listOf(
 )
 
 private val DYNAMIC_CATEGORY_GRADIENTS = listOf(
-    Color(0xFFFB5607) to Color(0xFFEA580C),
+    Color(0xFFA30006) to Color(0xFF6B0103),
     Color(0xFF10B981) to Color(0xFF059669),
     Color(0xFF8B5CF6) to Color(0xFF6D28D9),
     Color(0xFFEC4899) to Color(0xFFBE185D),

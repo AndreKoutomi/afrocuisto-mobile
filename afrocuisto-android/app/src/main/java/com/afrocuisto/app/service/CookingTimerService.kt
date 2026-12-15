@@ -731,7 +731,7 @@ class CookingTimerService : Service() {
 
     companion object {
         private const val TAG = "CookingTimerService"
-        private const val AFRO_ORANGE_ARGB = 0xFFFB5607.toInt()
+        private const val AFRO_ORANGE_ARGB = 0xFF6B0103.toInt()
         private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
 
         const val CHANNEL_LIVE_ID = "afrocuisto_live_timer_v2"

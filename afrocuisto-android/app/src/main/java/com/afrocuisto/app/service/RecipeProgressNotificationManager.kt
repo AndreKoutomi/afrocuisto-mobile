@@ -18,7 +18,7 @@ object RecipeProgressNotificationManager {
 
     private const val CHANNEL_ID = "afrocuisto_recipe_progress"
     private const val NOTIFICATION_ID = 4102
-    private const val ACCENT_ORANGE = 0xFFFB5607.toInt()
+    private const val ACCENT_ORANGE = 0xFF6B0103.toInt()
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

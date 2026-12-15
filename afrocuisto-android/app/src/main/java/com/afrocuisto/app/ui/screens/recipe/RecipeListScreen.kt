@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed as lazyRowItemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -69,6 +70,7 @@ import com.afrocuisto.app.ui.screens.home.DishCategorySpec
 import com.afrocuisto.app.ui.screens.home.SunRecipeCard
 import com.afrocuisto.app.ui.screens.home.buildAllCategories
 import com.afrocuisto.app.ui.screens.home.categoryMatchesRecipe
+import com.afrocuisto.app.ui.theme.AfroBurgundy
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 
@@ -77,6 +79,7 @@ private const val ALL_CATEGORIES_ID = "__all__"
 @Composable
 fun RecipeListScreen(
     onNavigateToRecipeDetail: (String) -> Unit,
+    onOpenMealPlanner: () -> Unit = {},
     repository: RecipeRepository = remember { RecipeRepository() }
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -121,7 +124,30 @@ fun RecipeListScreen(
             .fillMaxSize()
             .background(canvasBg)
     ) {
-        EditorialPageHeader(title = tr("Toutes les recettes", "All Recipes", "Todas las recetas")) {
+        EditorialPageHeader(
+            title = tr("Toutes les recettes", "All Recipes", "Todas las recetas"),
+            trailingAction = {
+                Surface(
+                    onClick = {
+                        haptics.navigationTap()
+                        onOpenMealPlanner()
+                    },
+                    shape = CircleShape,
+                    color = AfroBurgundy,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_solar_calendar_linear),
+                            contentDescription = tr("Planning des repas", "Meal Planner", "Planificador"),
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        ) {
             EditorialSearchBar(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },

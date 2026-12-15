@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.i18n.tr
-import com.afrocuisto.app.ui.theme.AfroOrange
+import com.afrocuisto.app.ui.theme.AfroBurgundy
 
 /**
  * Docked bottom navigation bar with spring physics, active icon lift/bounce,
@@ -65,10 +65,10 @@ fun CustomBottomNavBar(
 ) {
     val haptics = rememberAfroHaptics()
 
-    val surfaceColor = AfroOrange
-    val dividerColor = Color.White.copy(alpha = 0.18f)
+    val surfaceColor = AfroBurgundy
+    val dividerColor = Color.White.copy(alpha = 0.16f)
     val activeColor = Color.White
-    val inactiveColor = Color.White.copy(alpha = 0.72f)
+    val inactiveColor = Color.White.copy(alpha = 0.68f)
 
     val selectedIndex = remember(currentRoute) {
         bottomNavItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
@@ -205,7 +205,7 @@ fun CustomBottomNavBar(
                                     ) {
                                         Text(
                                             text = if (count > 99) "99+" else "$count",
-                                            color = AfroOrange,
+                                            color = AfroBurgundy,
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             lineHeight = 10.sp
@@ -226,11 +226,11 @@ fun CustomBottomNavBar(
                             else -> item.title
                         }
                         val labelPillColor by animateColorAsState(
-                            targetValue = if (selected) activeColor else Color.Transparent,
+                            targetValue = if (selected) Color.White else Color.Transparent,
                             label = "navLabelPillBg"
                         )
                         val labelTextColor by animateColorAsState(
-                            targetValue = if (selected) surfaceColor else inactiveColor,
+                            targetValue = if (selected) AfroBurgundy else inactiveColor,
                             label = "navLabelTextColor"
                         )
                         Box(

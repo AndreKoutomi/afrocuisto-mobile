@@ -23,6 +23,8 @@ sealed class Screen(val route: String) {
     object CategoryRecipes : Screen("category_recipes/{category}") {
         fun createRoute(category: String) = "category_recipes/$category"
     }
+
+    object MealPlanner : Screen("meal_planner")
 }
 
 data class BottomNavItem(

@@ -1075,8 +1075,6 @@ private fun MarketBudgetDashboardCard(
     remainingTotal: Double,
     currency: MarketCurrency
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
     val progress = if (totalCount > 0) checkedCount.toFloat() / totalCount.toFloat() else 0f
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
@@ -1086,9 +1084,9 @@ private fun MarketBudgetDashboardCard(
 
     Surface(
         shape = MarketRadius28,
-        color = if (isDark) colorScheme.surface else Color.White,
-        border = BorderStroke(1.dp, if (isDark) colorScheme.outline else Color(0xFFE2E8F0)),
-        shadowElevation = if (isDark) 0.dp else 2.dp,
+        color = Color.Black,
+        border = BorderStroke(1.dp, Color(0xFF333333)),
+        shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -1102,14 +1100,14 @@ private fun MarketBudgetDashboardCard(
                         text = "Budget marché estimé",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = colorScheme.onSurfaceVariant
+                        color = Color(0xFFBDBDBD)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = formatMarketAmount(totalEstimated, currency),
                         fontSize = 23.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = colorScheme.onSurface
+                        color = Color.White
                     )
                 }
 
@@ -1134,7 +1132,7 @@ private fun MarketBudgetDashboardCard(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(MarketRadius28)
-                    .background(if (isDark) colorScheme.surfaceVariant else Color(0xFFEDF2F7))
+                    .background(Color(0xFF292929))
             ) {
                 Box(
                     modifier = Modifier
@@ -1159,7 +1157,7 @@ private fun MarketBudgetDashboardCard(
                     Text(
                         text = "Dans le panier",
                         fontSize = 11.sp,
-                        color = colorScheme.onSurfaceVariant
+                        color = Color(0xFFBDBDBD)
                     )
                     Text(
                         text = formatMarketAmount(checkedTotal, currency),
@@ -1173,13 +1171,13 @@ private fun MarketBudgetDashboardCard(
                     Text(
                         text = "Produits chiffrés",
                         fontSize = 11.sp,
-                        color = colorScheme.onSurfaceVariant
+                        color = Color(0xFFBDBDBD)
                     )
                     Text(
                         text = "$pricedCount / $totalCount",
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface
+                        color = Color.White
                     )
                 }
 
@@ -1187,7 +1185,7 @@ private fun MarketBudgetDashboardCard(
                     Text(
                         text = "Reste à payer",
                         fontSize = 11.sp,
-                        color = colorScheme.onSurfaceVariant
+                        color = Color(0xFFBDBDBD)
                     )
                     Text(
                         text = formatMarketAmount(remainingTotal, currency),
@@ -1248,7 +1246,11 @@ private fun ShoppingItemCard(
     val borderColor = if (isDragging) AfroOrange else if (isDark) colorScheme.outline else Color(0xFFE2E8F0)
 
     val cardBgColor by animateColorAsState(
-        targetValue = if (item.isChecked) baseCardBg.copy(alpha = 0.72f) else baseCardBg,
+        targetValue = if (item.isChecked) {
+            baseCardBg.copy(alpha = if (isDark) 1f else 0.72f)
+        } else {
+            baseCardBg
+        },
         label = "itemBg"
     )
     val checkBg by animateColorAsState(
@@ -1268,7 +1270,7 @@ private fun ShoppingItemCard(
             .fillMaxWidth()
             .animateContentSize()
             .afroCardPressMotion(interactionSource = interactionSource, pressedScale = 0.975f),
-        shape = MarketRadius28,
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = cardBgColor),
         border = BorderStroke(
             width = 1.dp,
@@ -1279,7 +1281,7 @@ private fun ShoppingItemCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 13.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1327,8 +1329,8 @@ private fun ShoppingItemCard(
                             text = item.name,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None,
-                            color = if (item.isChecked) colorScheme.onSurfaceVariant else colorScheme.onSurface,
+                            textDecoration = TextDecoration.None,
+                            color = colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1375,9 +1377,9 @@ private fun ShoppingItemCard(
                             text = if (hasPrice) {
                                 formatMarketAmount(item.price!!, currency)
                             } else {
-                                "+ Montant"
+                                "+ Ajouter prix"
                             },
-                            fontSize = 11.5.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = when {
                                 hasPrice && item.isChecked -> AccentEmerald

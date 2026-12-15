@@ -1031,27 +1031,26 @@ fun RecipeSuggestionsSection(
 private val dominantDishColorCache = ConcurrentHashMap<String, Color>()
 
 @Composable
-private fun SuggestionDishCard(
-    item: Recipe,
-    onClick: () -> Unit
-) {
+fun rememberDominantDishColor(
+    imageUrl: String,
+    fallbackColor: Color = Color(0xFF3A2A22)
+): Color {
     val context = LocalContext.current
-    val fallbackColor = remember(item.id) { Color(0xFF3A2A22) }
-    var extractedColor by remember(item.image) {
-        mutableStateOf(dominantDishColorCache[item.image] ?: fallbackColor)
+    val trimmedUrl = imageUrl.trim()
+    var extractedColor by remember(trimmedUrl) {
+        mutableStateOf(dominantDishColorCache[trimmedUrl] ?: fallbackColor)
     }
 
-    LaunchedEffect(item.image) {
-        val url = item.image.trim()
-        if (url.isBlank()) return@LaunchedEffect
-        dominantDishColorCache[url]?.let { cached ->
+    LaunchedEffect(trimmedUrl) {
+        if (trimmedUrl.isBlank()) return@LaunchedEffect
+        dominantDishColorCache[trimmedUrl]?.let { cached ->
             extractedColor = cached
             return@LaunchedEffect
         }
         val computed = withContext(Dispatchers.IO) {
             runCatching {
                 val request = ImageRequest.Builder(context)
-                    .data(url)
+                    .data(trimmedUrl)
                     .allowHardware(false)
                     .size(96, 96)
                     .build()
@@ -1065,15 +1064,27 @@ private fun SuggestionDishCard(
             }.getOrNull()
         }
         if (computed != null) {
-            dominantDishColorCache[url] = computed
+            dominantDishColorCache[trimmedUrl] = computed
             extractedColor = computed
         }
     }
 
-    val animatedBaseColor by animateColorAsState(
+    val animatedColor by animateColorAsState(
         targetValue = extractedColor,
-        animationSpec = tween(durationMillis = 360),
-        label = "suggestionDominantColor"
+        animationSpec = tween(durationMillis = 380),
+        label = "dominantDishColor"
+    )
+    return animatedColor
+}
+
+@Composable
+private fun SuggestionDishCard(
+    item: Recipe,
+    onClick: () -> Unit
+) {
+    val animatedBaseColor = rememberDominantDishColor(
+        imageUrl = item.image,
+        fallbackColor = Color(0xFF3A2A22)
     )
     val cleanRegion = remember(item.region) {
         item.region.substringBefore(" (").substringBefore(" /").trim().ifBlank { item.region }

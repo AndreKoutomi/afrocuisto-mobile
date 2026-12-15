@@ -103,6 +103,7 @@ import com.afrocuisto.app.ui.screens.market.MarketScreen
 import com.afrocuisto.app.ui.screens.profile.ProfileScreen
 import com.afrocuisto.app.ui.screens.recipe.CategoryRecipesScreen
 import com.afrocuisto.app.ui.screens.recipe.RecipeDetailScreen
+import com.afrocuisto.app.ui.screens.recipe.MealPlannerScreen
 import com.afrocuisto.app.ui.screens.recipe.RecipeListScreen
 import com.afrocuisto.app.ui.screens.splash.SplashScreen
 import com.afrocuisto.app.ui.theme.AfroOrange
@@ -550,6 +551,11 @@ fun NavGraph(
                                 onNavigateToRecipeDetail = { recipeId ->
                                     openRecipeDetail(recipeId)
                                 },
+                                onOpenMealPlanner = {
+                                    dismissKeyboard()
+                                    haptics.navigationTap()
+                                    navController.navigate(Screen.MealPlanner.route)
+                                },
                                 repository = recipeRepository
                             )
                         }
@@ -626,6 +632,18 @@ fun NavGraph(
                         Box(standardPushModifier) {
                             CategoryRecipesScreen(
                                 categoryId = categoryId,
+                                onBack = ::popWithHaptic,
+                                onNavigateToRecipeDetail = { recipeId ->
+                                    openRecipeDetail(recipeId)
+                                },
+                                repository = recipeRepository
+                            )
+                        }
+                    }
+
+                    composable(Screen.MealPlanner.route) {
+                        Box(standardPushModifier) {
+                            MealPlannerScreen(
                                 onBack = ::popWithHaptic,
                                 onNavigateToRecipeDetail = { recipeId ->
                                     openRecipeDetail(recipeId)

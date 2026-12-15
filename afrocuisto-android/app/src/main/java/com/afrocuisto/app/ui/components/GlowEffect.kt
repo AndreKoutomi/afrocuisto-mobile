@@ -112,7 +112,7 @@ private val AppleAiRingColors = intArrayOf(
     Color(0xFF4F46E5).toArgb(), // Electric Indigo
     Color(0xFFA855F7).toArgb(), // Vivid Purple
     Color(0xFFFF2E93).toArgb(), // Apple AI Magenta
-    Color(0xFFFB5607).toArgb(), // AfroCuisto Coral Orange
+    Color(0xFF6B0103).toArgb(), // AfroCuisto Burgundy
     Color(0xFFFF9F0A).toArgb(), // Warm Amber
     Color(0xFF38BDF8).toArgb(), // Luminous Cyan
     Color(0xFF4F46E5).toArgb()  // Loop closure
@@ -144,7 +144,7 @@ private val AppleAiPlumes = listOf(
         alphaMultiplier = 1.05f
     ),
     AuroraPlumeSpec(
-        color = Color(0xFFFB5607),
+        color = Color(0xFFA30006),
         baseX = 0.84f,
         baseY = 0.92f,
         ampX = 0.11f,
