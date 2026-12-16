@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -139,6 +140,10 @@ fun CommunityScreen(
     var commentsPostId by remember { mutableStateOf<String?>(null) }
     var fullscreenImagePost by remember { mutableStateOf<CommunityPost?>(null) }
     val currentUserName = userPreferences.displayName
+
+    LaunchedEffect(Unit) {
+        repository.refreshFromSupabase()
+    }
 
     val filteredPosts = remember(posts, searchQuery, selectedFilter, currentUserName) {
         val query = searchQuery.trim()
@@ -235,7 +240,10 @@ fun CommunityScreen(
         }
 
         AfroPullToRefreshBox(
-            onRefresh = { recipeRepository.refreshFromSupabase() },
+            onRefresh = {
+                recipeRepository.refreshFromSupabase()
+                repository.refreshFromSupabase()
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)

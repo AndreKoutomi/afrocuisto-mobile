@@ -153,6 +153,9 @@ fun NavGraph(
     var wasOfflineForSync by remember { mutableStateOf(!isOnline) }
 
     var hydratedUserId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(authSession) {
+        communityRepository.updateSession(authSession)
+    }
     var lastSyncedFavorites by remember { mutableStateOf<Set<String>?>(null) }
     var lastSyncedCooked by remember { mutableStateOf<Set<String>?>(null) }
     var lastSyncedPrefsKey by remember { mutableStateOf<Pair<UserPreferencesState, String>?>(null) }

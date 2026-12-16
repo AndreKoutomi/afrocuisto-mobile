@@ -4,9 +4,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.afrocuisto.app.BuildConfig
 import com.afrocuisto.app.data.model.CommunityGroup
 import com.afrocuisto.app.data.model.CommunityPost
 import com.afrocuisto.app.data.model.CommunityStory
@@ -15,15 +17,33 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.FileOutputStream
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 private val Context.communityDataStore by preferencesDataStore(name = "afrocuisto_community")
 
@@ -33,6 +53,15 @@ class CommunityRepository(context: Context) {
     private val postsKey = stringPreferencesKey("posts_v1")
     private val storiesKey = stringPreferencesKey("stories_v1")
     private val json = Json { ignoreUnknownKeys = true }
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    private val currentSession = MutableStateFlow(AuthSessionState())
 
     val posts: Flow<List<CommunityPost>> = appContext.communityDataStore.data
         .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
@@ -49,17 +78,157 @@ class CommunityRepository(context: Context) {
                 ?.filterNot { it.id == "s1" || it.id == "s2" }
                 ?: emptyList()
         }
+
     val groups: Flow<List<CommunityGroup>> = kotlinx.coroutines.flow.flowOf(getMockGroups())
+
+    fun updateSession(session: AuthSessionState) {
+        val prevUserId = currentSession.value.userId
+        currentSession.value = session
+        if (session.userId != prevUserId || session.isAuthenticated) {
+            scope.launch { refreshFromSupabase() }
+        }
+    }
+
+    suspend fun refreshFromSupabase() = withContext(Dispatchers.IO) {
+        val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+        val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+        if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@withContext
+
+        val session = currentSession.value
+        val bearer = if (session.isAuthenticated) session.accessToken else anonKey
+
+        val postsArr = getJsonArray("$baseUrl/rest/v1/community_posts?select=*&order=created_at.desc&limit=100", anonKey, bearer)
+        if (postsArr != null) {
+            val commentsArr = getJsonArray("$baseUrl/rest/v1/post_comments?select=*&order=created_at.asc&limit=500", anonKey, bearer)
+            val reactionsArr = getJsonArray("$baseUrl/rest/v1/post_reactions?select=post_id,user_id,reaction&limit=1000", anonKey, bearer)
+            val bookmarksArr = if (session.isAuthenticated) {
+                getJsonArray("$baseUrl/rest/v1/post_bookmarks?user_id=eq.${Uri.encode(session.userId)}&select=post_id", anonKey, bearer)
+            } else null
+
+            val commentsByPost = mutableMapOf<String, MutableList<PostComment>>()
+            commentsArr?.forEach { elem ->
+                val obj = elem as? JsonObject ?: return@forEach
+                val postId = obj.str("post_id") ?: return@forEach
+                val comment = PostComment(
+                    id = obj.str("id").orEmpty(),
+                    postId = postId,
+                    authorName = obj.str("author_name") ?: "Gourmet Afro",
+                    authorAvatar = obj.str("author_avatar"),
+                    authorRole = obj.str("author_role"),
+                    content = obj.str("content").orEmpty(),
+                    createdAt = formatRelativeTime(obj.str("created_at")),
+                    likesCount = obj.intVal("likes_count")
+                )
+                commentsByPost.getOrPut(postId) { mutableListOf() }.add(comment)
+            }
+
+            val reactionsByPost = mutableMapOf<String, MutableMap<String, Int>>()
+            val myReactionByPost = mutableMapOf<String, String>()
+            reactionsArr?.forEach { elem ->
+                val obj = elem as? JsonObject ?: return@forEach
+                val postId = obj.str("post_id") ?: return@forEach
+                val userId = obj.str("user_id")
+                val reaction = obj.str("reaction") ?: "heart"
+                val counts = reactionsByPost.getOrPut(postId) { mutableMapOf() }
+                counts[reaction] = (counts[reaction] ?: 0) + 1
+                if (session.isAuthenticated && userId == session.userId) {
+                    myReactionByPost[postId] = reaction
+                }
+            }
+
+            val bookmarkedIds = bookmarksArr
+                ?.mapNotNull { (it as? JsonObject)?.str("post_id") }
+                ?.toSet()
+                ?: emptySet()
+
+            val mappedPosts = postsArr.mapNotNull { elem ->
+                val obj = elem as? JsonObject ?: return@mapNotNull null
+                val id = obj.str("id") ?: return@mapNotNull null
+                val comments = commentsByPost[id].orEmpty()
+                val liveReactions = reactionsByPost[id]
+                val reactionCounts = if (liveReactions != null && liveReactions.isNotEmpty()) {
+                    liveReactions
+                } else {
+                    parseReactionCounts(obj["reaction_counts"])
+                }
+                val totalLikes = if (reactionCounts.isNotEmpty()) reactionCounts.values.sum() else obj.intVal("likes_count")
+                val myReaction = myReactionByPost[id]
+
+                CommunityPost(
+                    id = id,
+                    authorName = obj.str("author_name") ?: "Gourmet Afro",
+                    authorAvatar = obj.str("author_avatar"),
+                    authorRole = obj.str("author_role") ?: "Gourmet Passionné",
+                    authorCountry = obj.str("author_country") ?: "Bénin",
+                    content = obj.str("content").orEmpty(),
+                    imageUrl = obj.str("image_url"),
+                    recipeId = obj.str("recipe_id"),
+                    recipeName = obj.str("recipe_name"),
+                    recipeImage = obj.str("recipe_image"),
+                    region = obj.str("region"),
+                    type = obj.str("type") ?: "general",
+                    likesCount = totalLikes,
+                    commentsCount = comments.size.coerceAtLeast(obj.intVal("comments_count")),
+                    sharesCount = obj.intVal("shares_count"),
+                    isLiked = myReaction != null,
+                    myReaction = myReaction,
+                    reactionCounts = reactionCounts,
+                    isBookmarked = id in bookmarkedIds,
+                    createdAt = formatRelativeTime(obj.str("created_at")),
+                    comments = comments
+                )
+            }
+
+            appContext.communityDataStore.edit { preferences ->
+                preferences[postsKey] = json.encodeToString(mappedPosts)
+            }
+        }
+
+        // Sync stories if community_stories table exists
+        val storiesArr = getJsonArray(
+            "$baseUrl/rest/v1/community_stories?select=*&expires_at=gt.${Uri.encode(nowIsoUtc())}&order=created_at.desc&limit=80",
+            anonKey,
+            bearer
+        )
+        if (storiesArr != null) {
+            val existingLocal = readLocalStories().associateBy { it.id }
+            val mappedStories = storiesArr.mapNotNull { elem ->
+                val obj = elem as? JsonObject ?: return@mapNotNull null
+                val id = obj.str("id") ?: return@mapNotNull null
+                val local = existingLocal[id]
+                CommunityStory(
+                    id = id,
+                    authorName = obj.str("author_name") ?: "Gourmet Afro",
+                    authorAvatar = obj.str("author_avatar"),
+                    title = obj.str("title").orEmpty(),
+                    caption = obj.str("caption"),
+                    imageUrl = obj.str("image_url").orEmpty(),
+                    recipeName = obj.str("recipe_name"),
+                    recipeId = obj.str("recipe_id"),
+                    isViewed = local?.isViewed ?: false,
+                    duration = obj.intVal("duration").takeIf { it > 0 } ?: 5,
+                    viewsCount = obj.intVal("views_count"),
+                    likesCount = obj.intVal("likes_count"),
+                    isLiked = local?.isLiked ?: false
+                )
+            }
+            appContext.communityDataStore.edit { preferences ->
+                preferences[storiesKey] = json.encodeToString(mappedStories)
+            }
+        }
+    }
 
     fun toggleLikePost(postId: String) = toggleReaction(postId, "heart")
 
     /** One reaction per person and post: selecting a second reaction replaces the first. */
     fun toggleReaction(postId: String, reaction: String) {
+        var isRemoving = false
         updatePosts { posts ->
             posts.map { post ->
                 if (post.id != postId) return@map post
                 val oldReaction = post.myReaction ?: if (post.isLiked) "heart" else null
                 val nextReaction = if (oldReaction == reaction) null else reaction
+                isRemoving = nextReaction == null
                 val counts = post.reactionCounts.toMutableMap()
                 oldReaction?.let { old ->
                     val nextCount = (counts[old] ?: if (old == "heart") post.likesCount else 0) - 1
@@ -74,12 +243,73 @@ class CommunityRepository(context: Context) {
                 )
             }
         }
+
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            if (isRemoving) {
+                deleteRequest(
+                    "$baseUrl/rest/v1/post_reactions?post_id=eq.${Uri.encode(postId)}&user_id=eq.${Uri.encode(session.userId)}",
+                    anonKey,
+                    session.accessToken
+                )
+            } else {
+                val payload = buildJsonObject {
+                    put("post_id", postId)
+                    put("user_id", session.userId)
+                    put("reaction", reaction)
+                }.toString()
+                postRequest(
+                    "$baseUrl/rest/v1/post_reactions",
+                    anonKey,
+                    session.accessToken,
+                    payload,
+                    prefer = "resolution=merge-duplicates,return=minimal"
+                )
+            }
+        }
     }
 
     fun toggleBookmark(postId: String) {
-        updatePosts { posts -> posts.map { post ->
-            if (post.id == postId) post.copy(isBookmarked = !post.isBookmarked) else post
-        } }
+        var nextBookmarked = false
+        updatePosts { posts ->
+            posts.map { post ->
+                if (post.id == postId) {
+                    nextBookmarked = !post.isBookmarked
+                    post.copy(isBookmarked = nextBookmarked)
+                } else post
+            }
+        }
+
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            if (nextBookmarked) {
+                val payload = buildJsonObject {
+                    put("post_id", postId)
+                    put("user_id", session.userId)
+                }.toString()
+                postRequest(
+                    "$baseUrl/rest/v1/post_bookmarks",
+                    anonKey,
+                    session.accessToken,
+                    payload,
+                    prefer = "resolution=merge-duplicates,return=minimal"
+                )
+            } else {
+                deleteRequest(
+                    "$baseUrl/rest/v1/post_bookmarks?post_id=eq.${Uri.encode(postId)}&user_id=eq.${Uri.encode(session.userId)}",
+                    anonKey,
+                    session.accessToken
+                )
+            }
+        }
     }
 
     fun addPost(
@@ -94,63 +324,135 @@ class CommunityRepository(context: Context) {
     ) {
         val text = content.trim()
         if (text.isBlank()) return
+        val newId = UUID.randomUUID().toString()
+        val cleanName = authorName.trim().ifBlank { "Gourmet Afro" }
+        val cleanRecipeName = recipeName?.trim()?.takeIf(String::isNotBlank)
+        val cleanRecipeId = recipeId?.trim()?.takeIf(String::isNotBlank)
+        val type = if (cleanRecipeName == null) "general" else "recipe"
+
         val post = CommunityPost(
-            id = "post_${UUID.randomUUID()}",
-            authorName = authorName.trim().ifBlank { "Gourmet Afro" },
+            id = newId,
+            authorName = cleanName,
             authorAvatar = authorAvatar,
             authorRole = authorRole,
             authorCountry = authorCountry,
             content = text,
             imageUrl = imageUrl,
-            recipeId = recipeId,
-            recipeName = recipeName?.trim()?.takeIf(String::isNotBlank),
+            recipeId = cleanRecipeId,
+            recipeName = cleanRecipeName,
             recipeImage = null,
             region = authorCountry,
-            type = if (recipeName.isNullOrBlank()) "general" else "recipe",
+            type = type,
             createdAt = "À l’instant"
         )
         updatePosts { listOf(post) + it }
+
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            val payload = buildJsonObject {
+                put("id", newId)
+                put("author_id", session.userId)
+                put("author_name", cleanName)
+                authorAvatar?.takeIf { it.isNotBlank() }?.let { put("author_avatar", it) }
+                put("author_role", authorRole)
+                put("author_country", authorCountry)
+                put("content", text)
+                imageUrl?.takeIf { it.isNotBlank() }?.let { put("image_url", it) }
+                cleanRecipeId?.let { put("recipe_id", it) }
+                cleanRecipeName?.let { put("recipe_name", it) }
+                put("region", authorCountry)
+                put("type", type)
+            }.toString()
+            val code = postRequest("$baseUrl/rest/v1/community_posts", anonKey, session.accessToken, payload)
+            if (code in 200..299) {
+                refreshFromSupabase()
+            }
+        }
     }
 
     fun addComment(postId: String, content: String, authorName: String, authorAvatar: String?) {
         val text = content.trim()
         if (text.isBlank()) return
+        val newId = UUID.randomUUID().toString()
+        val cleanName = authorName.trim().ifBlank { "Gourmet Afro" }
         val comment = PostComment(
-            id = "comment_${UUID.randomUUID()}",
+            id = newId,
             postId = postId,
-            authorName = authorName.trim().ifBlank { "Gourmet Afro" },
+            authorName = cleanName,
             authorAvatar = authorAvatar,
             content = text,
             createdAt = "À l’instant"
         )
-        updatePosts { posts -> posts.map { post ->
-            if (post.id == postId) post.copy(
-                comments = post.comments + comment,
-                commentsCount = post.commentsCount + 1
-            ) else post
-        } }
+        updatePosts { posts ->
+            posts.map { post ->
+                if (post.id == postId) post.copy(
+                    comments = post.comments + comment,
+                    commentsCount = post.commentsCount + 1
+                ) else post
+            }
+        }
+
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            val payload = buildJsonObject {
+                put("id", newId)
+                put("post_id", postId)
+                put("author_id", session.userId)
+                put("author_name", cleanName)
+                authorAvatar?.takeIf { it.isNotBlank() }?.let { put("author_avatar", it) }
+                put("content", text)
+            }.toString()
+            postRequest("$baseUrl/rest/v1/post_comments", anonKey, session.accessToken, payload)
+        }
     }
 
     fun toggleCommentLike(postId: String, commentId: String) {
-        updatePosts { posts -> posts.map { post ->
-            if (post.id != postId) return@map post
-            post.copy(comments = post.comments.map { comment ->
-                if (comment.id != commentId) comment else {
-                    val liked = !comment.isLiked
-                    comment.copy(isLiked = liked, likesCount = (comment.likesCount + if (liked) 1 else -1).coerceAtLeast(0))
-                }
-            })
-        } }
+        updatePosts { posts ->
+            posts.map { post ->
+                if (post.id != postId) return@map post
+                post.copy(comments = post.comments.map { comment ->
+                    if (comment.id != commentId) comment else {
+                        val liked = !comment.isLiked
+                        comment.copy(
+                            isLiked = liked,
+                            likesCount = (comment.likesCount + if (liked) 1 else -1).coerceAtLeast(0)
+                        )
+                    }
+                })
+            }
+        }
     }
 
     fun recordShare(postId: String) {
-        updatePosts { posts -> posts.map { post ->
-            if (post.id == postId) post.copy(sharesCount = post.sharesCount + 1) else post
-        } }
+        updatePosts { posts ->
+            posts.map { post ->
+                if (post.id == postId) post.copy(sharesCount = post.sharesCount + 1) else post
+            }
+        }
     }
 
     fun deletePost(postId: String) {
         updatePosts { posts -> posts.filterNot { it.id == postId } }
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            deleteRequest(
+                "$baseUrl/rest/v1/community_posts?id=eq.${Uri.encode(postId)}&author_id=eq.${Uri.encode(session.userId)}",
+                anonKey,
+                session.accessToken
+            )
+        }
     }
 
     suspend fun importPostImage(uri: Uri): String? = withContext(Dispatchers.IO) {
@@ -160,17 +462,22 @@ class CommunityRepository(context: Context) {
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
             var sampleSize = 1
-            while (bounds.outWidth / sampleSize > 1600 || bounds.outHeight / sampleSize > 1600) sampleSize *= 2
+            while (bounds.outWidth / sampleSize > 960 || bounds.outHeight / sampleSize > 960) sampleSize *= 2
             val bitmap = resolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
             } ?: return@withContext null
-            val directory = File(appContext.filesDir, "community").apply { mkdirs() }
-            val image = File(directory, "post_${UUID.randomUUID()}.jpg")
-            FileOutputStream(image).use { output ->
-                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output))
+
+            var quality = 80
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            while (out.size() > 220 * 1024 && quality > 42) {
+                out.reset()
+                quality -= 12
+                bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
             }
             bitmap.recycle()
-            image.toURI().toString()
+            val encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            "data:image/jpeg;base64,$encoded"
         }.getOrNull()
     }
 
@@ -183,15 +490,22 @@ class CommunityRepository(context: Context) {
         authorAvatar: String?
     ) {
         if (imageUrl.isBlank()) return
+        val newId = UUID.randomUUID().toString()
+        val cleanName = authorName.trim().ifBlank { "Gourmet Afro" }
+        val cleanCaption = caption?.trim()?.takeIf(String::isNotBlank)
+        val cleanRecipeName = recipeName?.trim()?.takeIf(String::isNotBlank)
+        val cleanRecipeId = recipeId?.trim()?.takeIf(String::isNotBlank)
+        val title = cleanCaption ?: "Story culinaire"
+
         val story = CommunityStory(
-            id = "story_${UUID.randomUUID()}",
-            authorName = authorName.trim().ifBlank { "Gourmet Afro" },
+            id = newId,
+            authorName = cleanName,
             authorAvatar = authorAvatar,
-            title = caption?.trim()?.takeIf(String::isNotBlank) ?: "Story culinaire",
-            caption = caption?.trim()?.takeIf(String::isNotBlank),
+            title = title,
+            caption = cleanCaption,
             imageUrl = imageUrl,
-            recipeName = recipeName?.trim()?.takeIf(String::isNotBlank),
-            recipeId = recipeId,
+            recipeName = cleanRecipeName,
+            recipeId = cleanRecipeId,
             isViewed = false,
             duration = 5,
             viewsCount = 0,
@@ -199,6 +513,27 @@ class CommunityRepository(context: Context) {
             isLiked = false
         )
         updateStories { listOf(story) + it }
+
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            val payload = buildJsonObject {
+                put("id", newId)
+                put("author_id", session.userId)
+                put("author_name", cleanName)
+                authorAvatar?.takeIf { it.isNotBlank() }?.let { put("author_avatar", it) }
+                put("title", title)
+                cleanCaption?.let { put("caption", it) }
+                put("image_url", imageUrl)
+                cleanRecipeName?.let { put("recipe_name", it) }
+                cleanRecipeId?.let { put("recipe_id", it) }
+                put("duration", 5)
+            }.toString()
+            postRequest("$baseUrl/rest/v1/community_stories", anonKey, session.accessToken, payload)
+        }
     }
 
     fun markStoryViewed(storyId: String) {
@@ -229,6 +564,18 @@ class CommunityRepository(context: Context) {
 
     fun deleteStory(storyId: String) {
         updateStories { stories -> stories.filterNot { it.id == storyId } }
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            deleteRequest(
+                "$baseUrl/rest/v1/community_stories?id=eq.${Uri.encode(storyId)}&author_id=eq.${Uri.encode(session.userId)}",
+                anonKey,
+                session.accessToken
+            )
+        }
     }
 
     private fun updatePosts(transform: (List<CommunityPost>) -> List<CommunityPost>) {
@@ -253,11 +600,99 @@ class CommunityRepository(context: Context) {
         }
     }
 
+    private suspend fun readLocalStories(): List<CommunityStory> {
+        var result = emptyList<CommunityStory>()
+        appContext.communityDataStore.edit { preferences ->
+            result = preferences[storiesKey]?.let(::decodeStories) ?: emptyList()
+        }
+        return result
+    }
+
     private fun decodePosts(raw: String): List<CommunityPost>? =
         runCatching { json.decodeFromString<List<CommunityPost>>(raw) }.getOrNull()
 
     private fun decodeStories(raw: String): List<CommunityStory>? =
         runCatching { json.decodeFromString<List<CommunityStory>>(raw) }.getOrNull()
+
+    private fun getJsonArray(url: String, anonKey: String, bearer: String): JsonArray? = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .addHeader("apikey", anonKey)
+            .addHeader("Authorization", "Bearer $bearer")
+            .get()
+            .build()
+        httpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching null
+            val body = resp.body?.string().orEmpty()
+            if (body.isBlank()) null else json.parseToJsonElement(body).jsonArray
+        }
+    }.getOrNull()
+
+    private fun postRequest(
+        url: String,
+        anonKey: String,
+        bearer: String,
+        payload: String,
+        prefer: String = "return=minimal"
+    ): Int = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .addHeader("apikey", anonKey)
+            .addHeader("Authorization", "Bearer $bearer")
+            .addHeader("Content-Type", "application/json")
+            .addHeader("Prefer", prefer)
+            .post(payload.toRequestBody(jsonMediaType))
+            .build()
+        httpClient.newCall(req).execute().use { it.code }
+    }.getOrDefault(-1)
+
+    private fun deleteRequest(url: String, anonKey: String, bearer: String): Int = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .addHeader("apikey", anonKey)
+            .addHeader("Authorization", "Bearer $bearer")
+            .delete()
+            .build()
+        httpClient.newCall(req).execute().use { it.code }
+    }.getOrDefault(-1)
+
+    private fun JsonObject.str(key: String): String? =
+        this[key]?.let { el -> if (el == kotlinx.serialization.json.JsonNull) null else el.jsonPrimitive.contentOrNull }
+
+    private fun JsonObject.intVal(key: String): Int =
+        this[key]?.let { el -> if (el == kotlinx.serialization.json.JsonNull) 0 else el.jsonPrimitive.intOrNull ?: 0 } ?: 0
+
+    private fun parseReactionCounts(elem: JsonElement?): Map<String, Int> {
+        val obj = elem as? JsonObject ?: return emptyMap()
+        return obj.mapNotNull { (k, v) ->
+            val count = v.jsonPrimitive.intOrNull ?: return@mapNotNull null
+            if (count > 0) k to count else null
+        }.toMap()
+    }
+
+    private fun nowIsoUtc(): String {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        fmt.timeZone = TimeZone.getTimeZone("UTC")
+        return fmt.format(System.currentTimeMillis())
+    }
+
+    private fun formatRelativeTime(iso: String?): String {
+        if (iso.isNullOrBlank()) return "À l’instant"
+        return runCatching {
+            val clean = iso.replace(Regex("\\.\\d+"), "").replace("+00:00", "Z")
+            val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val ms = fmt.parse(clean)?.time ?: return "À l’instant"
+            val diffSec = ((System.currentTimeMillis() - ms) / 1000L).coerceAtLeast(0L)
+            when {
+                diffSec < 60 -> "À l’instant"
+                diffSec < 3600 -> "Il y a ${diffSec / 60} min"
+                diffSec < 86400 -> "Il y a ${diffSec / 3600} h"
+                else -> "Il y a ${diffSec / 86400} j"
+            }
+        }.getOrDefault("À l’instant")
+    }
 
     companion object {
         fun getMockPosts(): List<CommunityPost> = emptyList()
