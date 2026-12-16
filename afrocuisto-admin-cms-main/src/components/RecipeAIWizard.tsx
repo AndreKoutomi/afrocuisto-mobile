@@ -52,7 +52,9 @@ interface GeneratedRecipe {
     technique_description?: string;
     benefits?: string;
     ingredients: Ingredient[];
-    steps: Step[];
+    prep_steps?: Step[];
+    cook_steps?: Step[];
+    steps: (Step | string)[];
     rating?: number;
     servings?: number;
 }
@@ -132,11 +134,28 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                 technique_description: generated.technique_description || '',
                 benefits: generated.benefits || '',
                 ingredients: generated.ingredients || [],
-                steps: (generated.steps || []).map((s: any) =>
-                    typeof s === 'string'
-                        ? s
-                        : [s?.title, s?.description].filter(Boolean).join(' : ')
-                ),
+                steps: (() => {
+                    const prep = (generated.prep_steps || []).map((s: any) => {
+                        const body = typeof s === 'string'
+                            ? s.replace(/^\[Préparation\]\s*/i, '').trim()
+                            : [s?.title, s?.description].filter(Boolean).join(' : ');
+                        return body ? `[Préparation] ${body}` : '';
+                    }).filter(Boolean);
+                    const cook = (generated.cook_steps || []).map((s: any) => {
+                        const body = typeof s === 'string'
+                            ? s.replace(/^\[Cuisson\]\s*/i, '').trim()
+                            : [s?.title, s?.description].filter(Boolean).join(' : ');
+                        return body ? `[Cuisson] ${body}` : '';
+                    }).filter(Boolean);
+                    if (prep.length > 0 || cook.length > 0) {
+                        return [...prep, ...cook];
+                    }
+                    return (generated.steps || []).map((s: any) =>
+                        typeof s === 'string'
+                            ? s
+                            : [s?.title, s?.description].filter(Boolean).join(' : ')
+                    );
+                })(),
                 rating: generated.rating ?? 4.5,
             };
 
@@ -174,7 +193,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
         padding: '22px 28px 18px',
         borderBottom: '1px solid #f0f0f0',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        background: 'linear-gradient(135deg, #fff5f0 0%, #fff 60%)',
+        background: 'linear-gradient(135deg, #fdf2f2 0%, #fff 60%)',
         flexShrink: 0,
     };
     const btn = (variant: 'primary' | 'secondary' | 'ghost'): React.CSSProperties => ({
@@ -183,7 +202,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
         fontWeight: 700, fontSize: '14px', padding: '12px 22px',
         transition: 'all 0.15s',
         ...(variant === 'primary' ? {
-            background: 'linear-gradient(135deg, #ff7a2a, #fb5607)',
+            background: 'linear-gradient(135deg, #a30006, #6b0103)',
             color: '#fff', boxShadow: '0 4px 14px rgba(24,22,21,0.16)',
         } : variant === 'secondary' ? {
             background: '#f3f4f6', color: '#374151',
@@ -208,7 +227,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                         <div style={{
                             width: '44px', height: '44px', borderRadius: '14px',
-                            background: 'linear-gradient(135deg, #ff7a2a, #fb5607)',
+                            background: 'linear-gradient(135deg, #a30006, #6b0103)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             boxShadow: '0 4px 12px rgba(24,22,21,0.14)',
                         }}>
@@ -237,7 +256,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                     {step === 'input' && (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                             <div style={{
-                                background: 'linear-gradient(135deg, #fff5f0, #fff)',
+                                background: 'linear-gradient(135deg, #fdf2f2, #fff)',
                                 border: '1.5px solid #fed7aa', borderRadius: '20px', padding: '20px 22px',
                             }}>
                                 <p style={{ margin: '0 0 6px', fontSize: '12px', fontWeight: 800, color: '#9a3412', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -267,7 +286,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                         outline: 'none', boxSizing: 'border-box',
                                         transition: 'border-color 0.2s',
                                     }}
-                                    onFocus={e => { e.currentTarget.style.borderColor = '#fb5607'; }}
+                                    onFocus={e => { e.currentTarget.style.borderColor = '#6b0103'; }}
                                     onBlur={e => { e.currentTarget.style.borderColor = '#e5e7eb'; }}
                                 />
                             </div>
@@ -288,7 +307,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                         outline: 'none', boxSizing: 'border-box', resize: 'vertical',
                                         lineHeight: 1.6, transition: 'border-color 0.2s',
                                     }}
-                                    onFocus={e => { e.currentTarget.style.borderColor = '#fb5607'; }}
+                                    onFocus={e => { e.currentTarget.style.borderColor = '#6b0103'; }}
                                     onBlur={e => { e.currentTarget.style.borderColor = '#e5e7eb'; }}
                                 />
                             </div>
@@ -309,8 +328,8 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                             onClick={() => setDishName(name)}
                                             style={{
                                                 padding: '6px 14px', borderRadius: '20px', border: '1.5px solid #e5e7eb',
-                                                background: dishName === name ? '#fff5f0' : '#f9fafb',
-                                                color: dishName === name ? '#fb5607' : '#6b7280',
+                                                background: dishName === name ? '#fdf2f2' : '#f9fafb',
+                                                color: dishName === name ? '#6b0103' : '#6b7280',
                                                 borderColor: dishName === name ? '#fed7aa' : '#e5e7eb',
                                                 fontSize: '12px', fontWeight: 600, cursor: 'pointer',
                                             }}
@@ -326,18 +345,18 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                         <div style={{ textAlign: 'center', padding: '60px 20px' }}>
                             <div style={{
                                 width: '72px', height: '72px', borderRadius: '20px',
-                                background: 'linear-gradient(135deg, #fff5f0, #ffe4d4)',
+                                background: 'linear-gradient(135deg, #fdf2f2, #ffe4d4)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 margin: '0 auto 20px',
                                 boxShadow: '0 8px 24px rgba(24,22,21,0.08)',
                             }}>
-                                <Sparkles size={32} color="#fb5607" />
+                                <Sparkles size={32} color="#6b0103" />
                             </div>
                             <p style={{ margin: '0 0 8px', fontSize: '20px', fontWeight: 800, color: '#111827' }}>
                                 Génération en cours…
                             </p>
                             <p style={{ margin: '0 0 28px', fontSize: '14px', color: '#9ca3af' }}>
-                                L'IA analyse et génère la fiche complète pour <strong style={{ color: '#fb5607' }}>{dishName}</strong>
+                                L'IA analyse et génère la fiche complète pour <strong style={{ color: '#6b0103' }}>{dishName}</strong>
                             </p>
                             <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
                                 {['Recherche culturelle', 'Ingrédients authentiques', 'Étapes détaillées', 'Métadonnées'].map((label, i) => (
@@ -348,7 +367,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                         fontSize: '12px', fontWeight: 600, color: '#6b7280',
                                         animation: `pulse-item 1.5s ease-in-out ${i * 0.3}s infinite`,
                                     }}>
-                                        <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} color="#fb5607" />
+                                        <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} color="#6b0103" />
                                         {label}
                                     </div>
                                 ))}
@@ -372,7 +391,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                 gap: '10px', marginBottom: '20px',
                             }}>
                                 {[
-                                    { icon: <ChefHat size={14} />, label: generated.category?.split('(')[0].trim() || '—', color: '#fb5607', bg: '#fff5f0' },
+                                    { icon: <ChefHat size={14} />, label: generated.category?.split('(')[0].trim() || '—', color: '#6b0103', bg: '#fdf2f2' },
                                     { icon: <MapPin size={14} />, label: generated.region || '—', color: '#0891b2', bg: '#e0f2fe' },
                                     { icon: <Clock size={14} />, label: `${generated.prep_time || '?'} + ${generated.cook_time || '?'}`, color: '#059669', bg: '#d1fae5' },
                                     { icon: <Flame size={14} />, label: generated.difficulty || '—', ...(DIFFICULTY_COLORS[generated.difficulty || ''] || { color: '#6b7280', bg: '#f3f4f6' }) },
@@ -392,7 +411,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                             {/* Alias + origin */}
                             {(generated.alias || generated.origine_humaine) && (
                                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
-                                    {generated.alias && <span style={pill('#9a3412', '#fff5f0')}>🏷 {generated.alias}</span>}
+                                    {generated.alias && <span style={pill('#9a3412', '#fdf2f2')}>🏷 {generated.alias}</span>}
                                     {generated.origine_humaine && <span style={pill('#5b21b6', '#ede9fe')}>👥 {generated.origine_humaine}</span>}
                                     {generated.style && <span style={pill('#0c4a6e', '#e0f2fe')}>🔥 {generated.style}</span>}
                                     {generated.type && <span style={pill('#065f46', '#d1fae5')}>🍽 {generated.type}</span>}
@@ -405,7 +424,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                 {([
                                     { id: 'overview', icon: <BookOpen size={14} />, label: 'Vue d\'ensemble' },
                                     { id: 'ingredients', icon: <Leaf size={14} />, label: `Ingrédients (${generated.ingredients?.length || 0})` },
-                                    { id: 'steps', icon: <ListOrdered size={14} />, label: `Étapes (${generated.steps?.length || 0})` },
+                                    { id: 'steps', icon: <ListOrdered size={14} />, label: `Prép. (${generated.prep_steps?.length || 0}) · Cuisson (${generated.cook_steps?.length || 0})` },
                                 ] as const).map(tab => (
                                     <button key={tab.id}
                                         onClick={() => setActiveTab(tab.id)}
@@ -414,7 +433,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                             gap: '6px', padding: '9px 12px', borderRadius: '9px', border: 'none',
                                             fontSize: '12px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
                                             background: activeTab === tab.id ? '#fff' : 'transparent',
-                                            color: activeTab === tab.id ? '#fb5607' : '#6b7280',
+                                            color: activeTab === tab.id ? '#6b0103' : '#6b7280',
                                             boxShadow: activeTab === tab.id ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
                                         }}
                                     >{tab.icon}{tab.label}</button>
@@ -431,7 +450,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                         </div>
                                     )}
                                     {generated.technique_title && (
-                                        <div style={{ background: '#fff5f0', borderRadius: '14px', padding: '16px 18px', border: '1px solid #fed7aa' }}>
+                                        <div style={{ background: '#fdf2f2', borderRadius: '14px', padding: '16px 18px', border: '1px solid #fed7aa' }}>
                                             <p style={{ margin: '0 0 4px', fontSize: '10px', fontWeight: 800, color: '#9a3412', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Technique clé</p>
                                             <p style={{ margin: '0 0 6px', fontSize: '14px', fontWeight: 800, color: '#c2410c' }}>{generated.technique_title}</p>
                                             <p style={{ margin: 0, fontSize: '13px', color: '#374151', lineHeight: 1.6 }}>{generated.technique_description}</p>
@@ -488,23 +507,64 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                                 </div>
                             )}
 
-                            {/* Tab: steps */}
+                            {/* Tab: steps (Préparation & Cuisson séparées) */}
                             {activeTab === 'steps' && (
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                    {(generated.steps || []).map((s, i) => (
-                                        <div key={i} style={{ display: 'flex', gap: '14px', padding: '16px', background: '#f9fafb', borderRadius: '14px', alignItems: 'flex-start' }}>
-                                            <div style={{
-                                                width: '32px', height: '32px', borderRadius: '10px', flexShrink: 0,
-                                                background: 'linear-gradient(135deg, #ff7a2a, #fb5607)',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                color: '#fff', fontSize: '13px', fontWeight: 900,
-                                            }}>{s.order || i + 1}</div>
-                                            <div style={{ flex: 1 }}>
-                                                {s.title && <p style={{ margin: '0 0 5px', fontSize: '14px', fontWeight: 800, color: '#111827' }}>{s.title}</p>}
-                                                <p style={{ margin: 0, fontSize: '13px', color: '#374151', lineHeight: 1.65 }}>{s.description}</p>
-                                            </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                                    <div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                                            <span style={{ padding: '4px 10px', borderRadius: '999px', background: '#fcece8', color: '#6b0103', fontSize: '11.5px', fontWeight: 800 }}>
+                                                Préparation ({generated.prep_steps?.length || 0})
+                                            </span>
                                         </div>
-                                    ))}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                            {(generated.prep_steps || []).length === 0 ? (
+                                                <p style={{ margin: 0, fontSize: '12.5px', color: '#9ca3af', fontStyle: 'italic' }}>Aucune étape de préparation distincte.</p>
+                                            ) : (
+                                                (generated.prep_steps || []).map((s, i) => (
+                                                    <div key={`prep-${i}`} style={{ display: 'flex', gap: '14px', padding: '14px', background: '#f9fafb', borderRadius: '14px', alignItems: 'flex-start' }}>
+                                                        <div style={{
+                                                            width: '30px', height: '30px', borderRadius: '10px', flexShrink: 0,
+                                                            background: '#6b0103',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            color: '#fff', fontSize: '13px', fontWeight: 900,
+                                                        }}>{s.order || i + 1}</div>
+                                                        <div style={{ flex: 1 }}>
+                                                            {s.title && <p style={{ margin: '0 0 4px', fontSize: '14px', fontWeight: 800, color: '#111827' }}>{s.title}</p>}
+                                                            <p style={{ margin: 0, fontSize: '13px', color: '#374151', lineHeight: 1.65 }}>{s.description}</p>
+                                                        </div>
+                                                    </div>
+                                                ))
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                                            <span style={{ padding: '4px 10px', borderRadius: '999px', background: '#fff7ed', color: '#c2410c', fontSize: '11.5px', fontWeight: 800 }}>
+                                                Cuisson ({generated.cook_steps?.length || 0})
+                                            </span>
+                                        </div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                            {(generated.cook_steps || []).length === 0 ? (
+                                                <p style={{ margin: 0, fontSize: '12.5px', color: '#9ca3af', fontStyle: 'italic' }}>Recette sans cuisson.</p>
+                                            ) : (
+                                                (generated.cook_steps || []).map((s, i) => (
+                                                    <div key={`cook-${i}`} style={{ display: 'flex', gap: '14px', padding: '14px', background: '#fffaf5', border: '1px solid #fed7aa', borderRadius: '14px', alignItems: 'flex-start' }}>
+                                                        <div style={{
+                                                            width: '30px', height: '30px', borderRadius: '10px', flexShrink: 0,
+                                                            background: '#a30006',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            color: '#fff', fontSize: '13px', fontWeight: 900,
+                                                        }}>{s.order || i + 1}</div>
+                                                        <div style={{ flex: 1 }}>
+                                                            {s.title && <p style={{ margin: '0 0 4px', fontSize: '14px', fontWeight: 800, color: '#111827' }}>{s.title}</p>}
+                                                            <p style={{ margin: 0, fontSize: '13px', color: '#374151', lineHeight: 1.65 }}>{s.description}</p>
+                                                        </div>
+                                                    </div>
+                                                ))
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
                             )}
 
@@ -555,7 +615,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                         </>
                     )}
                     {step === 'generating' && (
-                        <div style={{ margin: '0 auto', display: 'flex', alignItems: 'center', gap: '8px', color: '#fb5607', fontWeight: 600, fontSize: '14px' }}>
+                        <div style={{ margin: '0 auto', display: 'flex', alignItems: 'center', gap: '8px', color: '#6b0103', fontWeight: 600, fontSize: '14px' }}>
                             <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> Analyse et génération…
                         </div>
                     )}
@@ -580,7 +640,7 @@ export function RecipeAIWizard({ onClose, onSaved }: Props) {
                         </>
                     )}
                     {step === 'saving' && (
-                        <div style={{ margin: '0 auto', display: 'flex', alignItems: 'center', gap: '8px', color: '#fb5607', fontWeight: 600, fontSize: '14px' }}>
+                        <div style={{ margin: '0 auto', display: 'flex', alignItems: 'center', gap: '8px', color: '#6b0103', fontWeight: 600, fontSize: '14px' }}>
                             <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> Enregistrement…
                         </div>
                     )}

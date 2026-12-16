@@ -61,7 +61,7 @@ export const DEFAULT_TITLE_STYLE: TitleStyleConfig = {
     paddingBottom: 12,
     paddingHorizontal: 20,
     accentStyle: 'none',
-    accentColor: '#FB5607',
+    accentColor: '#6b0103',
     subtitleFontSize: 13,
     subtitleFontWeight: '500',
     subtitleFontFamily: 'default',

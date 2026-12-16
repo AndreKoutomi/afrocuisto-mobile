@@ -21,8 +21,8 @@ export const APP_SECTION_TYPES: AppSectionTypeSpec[] = [
         label: 'Carrousel Principal (Hero)',
         description: 'Grand carrousel portrait auto-défilant en haut de l’accueil (AppleAutoScrollDishCarousel)',
         icon: GalleryHorizontal,
-        color: '#fb5607',
-        bg: 'rgba(251, 86, 7, 0.12)',
+        color: '#6b0103',
+        bg: 'rgba(107, 1, 3, 0.12)',
     },
     {
         value: 'popular_grid',
@@ -77,8 +77,8 @@ export const APP_SECTION_TYPES: AppSectionTypeSpec[] = [
         label: 'Catégories (Page Recettes)',
         description: 'Ajoute des catégories personnalisées affichées sur la page Recettes de l’app',
         icon: LayoutGrid,
-        color: '#fb5607',
-        bg: 'rgba(251, 86, 7, 0.12)',
+        color: '#6b0103',
+        bg: 'rgba(107, 1, 3, 0.12)',
     },
     {
         value: 'title',

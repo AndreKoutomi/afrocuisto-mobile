@@ -249,8 +249,8 @@ export function UsersPage() {
 
     const getAvatarColor = (id: string) => {
         const colors = [
-            ['#fb5607', '#ff8c42'],
-            ['#F94D00', '#ff8c42'],
+            ['#6b0103', '#a30006'],
+            ['#F94D00', '#a30006'],
             ['#059669', '#34d399'],
             ['#d97706', '#fbbf24'],
             ['#7c3aed', '#a78bfa'],
@@ -293,9 +293,9 @@ export function UsersPage() {
             {/* ── Stats ── */}
             <div className="grid-responsive-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '32px' }}>
                 {[
-                    { label: 'Utilisateurs inscrits', value: stats.total, suffix: 'comptes', icon: <Users size={20} />, color: '#fb5607', bg: '#fff5f0' },
+                    { label: 'Utilisateurs inscrits', value: stats.total, suffix: 'comptes', icon: <Users size={20} />, color: '#6b0103', bg: '#fdf2f2' },
                     { label: 'Mode Sombre activé', value: stats.darkMode, suffix: 'utilisateurs', icon: <Activity size={20} />, color: '#7c3aed', bg: '#F5F3FF' },
-                    { label: 'Favoris moyens', value: stats.avgFavorites, suffix: 'par compte', icon: <Heart size={20} />, color: '#fb5607', bg: '#FFF7ED' },
+                    { label: 'Favoris moyens', value: stats.avgFavorites, suffix: 'par compte', icon: <Heart size={20} />, color: '#6b0103', bg: '#FFF7ED' },
                 ].map(s => (
                     <div key={s.label} style={{ background: '#fff', borderRadius: '28px', padding: '24px', boxShadow: '0 1px 8px rgba(0,0,0,0.04)', border: '1px solid #f0f0f0' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
@@ -359,7 +359,7 @@ export function UsersPage() {
             {/* ── Content ── */}
             {loading ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '16px', color: '#9ca3af' }}>
-                    <div style={{ width: 40, height: 40, borderRadius: '50%', border: '3px solid #e5e7eb', borderTopColor: '#fb5607', animation: 'spin 0.8s linear infinite' }} />
+                    <div style={{ width: 40, height: 40, borderRadius: '50%', border: '3px solid #e5e7eb', borderTopColor: '#6b0103', animation: 'spin 0.8s linear infinite' }} />
                     <p style={{ fontWeight: 600, margin: 0 }}>Chargement des utilisateurs...</p>
                 </div>
             ) : error ? (
@@ -449,7 +449,7 @@ export function UsersPage() {
                                 </div>
 
                                 <div className="table-cell-label" data-label="Favoris" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <Heart size={11} color="#fb5607" fill="#fb5607" />
+                                    <Heart size={11} color="#6b0103" fill="#6b0103" />
                                     <span style={{ fontSize: '12px', fontWeight: 800, color: '#ea580c', background: '#fff7ed', padding: '2px 8px', borderRadius: '10px' }}>
                                         {user.favorites?.length || 0}
                                     </span>

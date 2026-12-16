@@ -232,7 +232,7 @@ const DishSuggestionForm: React.FC<DishSuggestionFormProps> = ({ onSubmit }) => 
                     height: 48,
                     borderRadius: 999,
                     border: 'none',
-                    background: !isValid || isSubmitting ? '#d6d3d1' : '#fb5607',
+                    background: !isValid || isSubmitting ? '#d6d3d1' : '#6b0103',
                     color: '#fff',
                     fontSize: 14,
                     fontWeight: 900,

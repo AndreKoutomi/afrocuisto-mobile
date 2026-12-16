@@ -14,6 +14,7 @@ import { BetaTesters } from './pages/BetaTesters';
 import { Notifications } from './pages/Notifications';
 import { Releases } from './pages/Releases';
 import { SettingsPage } from './pages/Settings';
+import { BackupsPage } from './pages/Backups';
 import { Community } from './pages/Community';
 import { Bugs } from './pages/Bugs';
 import { Login } from './pages/Login';
@@ -58,6 +59,7 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     if (location.pathname === '/beta-testers') return 'Waitlist Bêta';
     if (location.pathname === '/notifications') return 'Notifications App';
     if (location.pathname === '/releases') return 'Mises à jour OTA';
+    if (location.pathname === '/backups') return 'Sauvegardes & Protection';
     if (location.pathname === '/settings') return 'Paramètres IA';
     if (location.pathname === '/community') return 'Communauté';
     return 'AfroCuisto Studio';
@@ -74,6 +76,7 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     if (location.pathname.startsWith('/bugs')) return 'Support / Bugs';
     if (location.pathname.startsWith('/notifications')) return 'Déploiement / Notifications';
     if (location.pathname.startsWith('/releases')) return 'Déploiement / OTA';
+    if (location.pathname.startsWith('/backups')) return 'Système / Sauvegardes';
     if (location.pathname.startsWith('/settings')) return 'Configuration / Gemini IA';
     return 'Studio / Vue d’ensemble';
   };
@@ -261,7 +264,7 @@ function App() {
   if (loadingAuth) {
     return (
       <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-color)' }}>
-        <Loader2 className="spinning" size={40} color="#fb5607" />
+        <Loader2 className="spinning" size={40} color="#6b0103" />
       </div>
     );
   }
@@ -294,6 +297,7 @@ function App() {
                 <Route path="/contributions" element={<Contributions />} />
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/releases" element={<Releases />} />
+                <Route path="/backups" element={<BackupsPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/community" element={<Community />} />
                 <Route path="/bugs" element={<Bugs />} />

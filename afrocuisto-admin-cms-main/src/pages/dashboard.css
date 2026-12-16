@@ -216,7 +216,7 @@
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #fb5607 0%, #ff7a1a 100%);
+  background: linear-gradient(135deg, #6b0103 0%, #a30006 100%);
   box-shadow: 0 2px 6px rgba(24, 22, 21, 0.14);
   z-index: -1;
 }
@@ -628,7 +628,7 @@
   gap: 6px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #fb5607 0%, #ff7a1a 100%);
+  background: linear-gradient(135deg, #6b0103 0%, #a30006 100%);
   color: #ffffff;
   font-size: 10px;
   font-weight: 700;
@@ -666,11 +666,11 @@
   bottom: 0;
   width: 58%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #fb5607 0%, #ff8c38 100%);
+  background: linear-gradient(90deg, #6b0103 0%, #a30006 100%);
 }
 
 .dash-ladder-node.is-done {
-  background: #fb5607;
+  background: #6b0103;
 }
 
 .dash-ladder-labels {

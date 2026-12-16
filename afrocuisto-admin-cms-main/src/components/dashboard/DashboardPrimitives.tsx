@@ -138,7 +138,7 @@ export function AnimatedCounter({
  */
 export function AnimatedAreaChart({
   points = [2, 4, 3.5, 6, 5.2, 7.4, 8.5],
-  color = '#fb5607',
+  color = '#6b0103',
   id = 'recipes-area',
 }: {
   points?: number[];
@@ -313,13 +313,13 @@ export function AnimatedHistogramGraphic({ color = '#f59e0b' }: { color?: string
 /**
  * 4. Animated Dual Harmonic Spline Wave (Suggestions Card)
  */
-export function AnimatedDualWaveGraphic({ color = '#fb5607' }: { color?: string }) {
+export function AnimatedDualWaveGraphic({ color = '#6b0103' }: { color?: string }) {
   return (
     <svg viewBox="0 0 160 44" style={{ width: '100%', height: 44, display: 'block', overflow: 'visible' }} aria-hidden="true">
       <motion.path
         d="M 2 30 C 32 10, 56 38, 84 22 C 112 6, 134 28, 158 14"
         fill="none"
-        stroke="rgba(251, 86, 7, 0.28)"
+        stroke="rgba(107, 1, 3, 0.28)"
         strokeWidth="2"
         strokeDasharray="4 4"
         initial={{ pathLength: 0 }}

@@ -38,7 +38,7 @@ const ACCENT_OPTIONS: { value: TitleAccentStyle; label: string }[] = [
     { value: 'badge', label: 'Badge pilule' },
 ];
 
-const COLOR_PRESETS = ['', '#111827', '#FFFFFF', '#FB5607', '#10B981', '#6366F1', '#F59E0B', '#EF4444'];
+const COLOR_PRESETS = ['', '#111827', '#FFFFFF', '#6b0103', '#10B981', '#6366F1', '#F59E0B', '#EF4444'];
 const BG_PRESETS = ['', '#FFFFFF', '#F8FAFC', '#FFF7ED', '#111827', '#1E293B', '#EEF2FF', '#ECFDF5'];
 
 export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value, onChange }) => {
@@ -72,7 +72,7 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
         padding: '7px 12px',
         borderRadius: '10px',
         border: active ? '1.5px solid var(--primary)' : '1.5px solid #e5e7eb',
-        background: active ? 'rgba(251, 86, 7, 0.12)' : '#ffffff',
+        background: active ? 'rgba(107, 1, 3, 0.12)' : '#ffffff',
         color: active ? 'var(--primary)' : '#374151',
         fontWeight: 800,
         fontSize: '13px',
@@ -164,7 +164,7 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                         }}
                     >
                         {value.accentStyle === 'left' && (
-                            <span style={{ width: '4px', height: `${Math.max(18, value.fontSize)}px`, borderRadius: '99px', background: value.accentColor || '#FB5607', flexShrink: 0 }} />
+                            <span style={{ width: '4px', height: `${Math.max(18, value.fontSize)}px`, borderRadius: '99px', background: value.accentColor || '#6b0103', flexShrink: 0 }} />
                         )}
                         <div
                             style={{
@@ -182,10 +182,10 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                                     : (value.textColor || '#111827'),
                                 ...(value.accentStyle === 'badge'
                                     ? {
-                                          background: `${value.accentColor || '#FB5607'}1F`,
+                                          background: `${value.accentColor || '#6b0103'}1F`,
                                           padding: '5px 14px',
                                           borderRadius: '999px',
-                                          border: `1px solid ${value.accentColor || '#FB5607'}55`,
+                                          border: `1px solid ${value.accentColor || '#6b0103'}55`,
                                       }
                                     : {}),
                             }}
@@ -194,7 +194,7 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                         </div>
                     </div>
                     {value.accentStyle === 'bottom' && (
-                        <div style={{ width: '48px', height: '3.5px', borderRadius: '99px', background: value.accentColor || '#FB5607', marginTop: '6px' }} />
+                        <div style={{ width: '48px', height: '3.5px', borderRadius: '99px', background: value.accentColor || '#6b0103', marginTop: '6px' }} />
                     )}
                     {value.subtitle.trim() && (
                         <div
@@ -381,7 +381,7 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                         Couleur du sous-titre {value.subtitleTextColor ? `(${value.subtitleTextColor})` : '(Thème auto)'}
                     </label>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        {['', '#6B7280', '#111827', '#FFFFFF', '#FB5607', '#10B981', '#6366F1'].map((hex) => (
+                        {['', '#6B7280', '#111827', '#FFFFFF', '#6b0103', '#10B981', '#6366F1'].map((hex) => (
                             <button
                                 key={hex || 'auto-sub-text'}
                                 type="button"
@@ -569,7 +569,7 @@ export const TitleStyleEditor: React.FC<TitleStyleEditorProps> = ({ title, value
                         </label>
                         <input
                             type="color"
-                            value={value.accentColor || '#FB5607'}
+                            value={value.accentColor || '#6b0103'}
                             onChange={(e) => update('accentColor', e.target.value.toUpperCase())}
                             style={{ width: '44px', height: '32px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
                         />

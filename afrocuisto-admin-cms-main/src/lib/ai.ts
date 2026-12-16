@@ -133,19 +133,80 @@ Tu DOIS répondre UNIQUEMENT avec un objet JSON valide respectant cette structur
   "ingredients": [
     { "name": "Nom ingrédient", "quantity": "quantité", "unit": "unité", "category": "Catégorie (ex: Légumes, Viandes, Épices)", "notes": "optionnel" }
   ],
-  "steps": [
-    { "order": 1, "title": "Titre étape", "description": "Description détaillée de l'étape" }
+  "prep_steps": [
+    { "order": 1, "title": "Titre étape préparation", "description": "Description détaillée uniquement de la préparation (nettoyage, découpe, mélange, marinade, trempage, dressage — aucune cuisson)" }
+  ],
+  "cook_steps": [
+    { "order": 1, "title": "Titre étape cuisson", "description": "Description détaillée uniquement de la cuisson (cuisson, ébullition, friture, mijotage, vapeur, braisage, four — peut être vide [] si recette sans cuisson)" }
   ],
   "rating": 4.5,
   "servings": 4
 }
-Assure-toi que les ingrédients et les étapes sont complets pour assurer la réussite du plat.`;
+RÈGLE IMPÉRATIVE : Sépare strictement les étapes de préparation ("prep_steps") des étapes de cuisson ("cook_steps"). Ne mets aucune étape de cuisson dans "prep_steps" et aucune mise en place froide dans "cook_steps". Assure-toi que les ingrédients et les deux listes d'étapes sont complets pour assurer la réussite du plat.`;
         try {
             const text = await this.callModel(`Génère la fiche complète pour le plat : ${dishName}`, systemPrompt);
-            return { data: this.extractJson(text) };
+            const raw = this.extractJson(text);
+            return { data: this.normalizeGeneratedRecipeSteps(raw) };
         } catch (err: any) {
             return { error: err.message };
         }
+    }
+
+    private normalizeGeneratedRecipeSteps(raw: any): any {
+        if (!raw || typeof raw !== 'object') return raw;
+        const formatStepObj = (s: any, idx: number) => {
+            if (typeof s === 'string') {
+                const clean = s.replace(/^\[(Préparation|Cuisson)\]\s*/i, '').trim();
+                const sepIdx = clean.indexOf(':');
+                if (sepIdx > 0) {
+                    return {
+                        order: idx + 1,
+                        title: clean.slice(0, sepIdx).trim(),
+                        description: clean.slice(sepIdx + 1).trim(),
+                    };
+                }
+                return { order: idx + 1, title: '', description: clean };
+            }
+            return {
+                order: Number(s?.order) || idx + 1,
+                title: String(s?.title || '').trim(),
+                description: String(s?.description || '').trim(),
+            };
+        };
+
+        let prepSteps = Array.isArray(raw.prep_steps) ? raw.prep_steps.map(formatStepObj) : [];
+        let cookSteps = Array.isArray(raw.cook_steps) ? raw.cook_steps.map(formatStepObj) : [];
+
+        // Fallback if model returned legacy `steps` array
+        if (prepSteps.length === 0 && cookSteps.length === 0 && Array.isArray(raw.steps)) {
+            const cookingKeywords = ['cuisson', 'cuire', 'ébullition', 'bouillir', 'friture', 'frire', 'mijot', 'brais', 'grill', 'rôt', 'vapeur', 'étouffée', 'chauff', 'four', 'dorer', 'poêle'];
+            raw.steps.forEach((item: any, idx: number) => {
+                const obj = formatStepObj(item, idx);
+                const probe = (obj.title || obj.description).toLowerCase();
+                if (cookingKeywords.some(kw => probe.includes(kw))) {
+                    cookSteps.push({ ...obj, order: cookSteps.length + 1 });
+                } else {
+                    prepSteps.push({ ...obj, order: prepSteps.length + 1 });
+                }
+            });
+        }
+
+        const toTaggedLine = (tag: 'Préparation' | 'Cuisson', s: { title: string; description: string }) => {
+            const body = [s.title, s.description].filter(Boolean).join(' : ');
+            return body ? `[${tag}] ${body}` : '';
+        };
+
+        const combinedSteps = [
+            ...prepSteps.map((s: any) => toTaggedLine('Préparation', s)).filter(Boolean),
+            ...cookSteps.map((s: any) => toTaggedLine('Cuisson', s)).filter(Boolean),
+        ];
+
+        return {
+            ...raw,
+            prep_steps: prepSteps,
+            cook_steps: cookSteps,
+            steps: combinedSteps,
+        };
     }
 
     private extractJson(text: string): any {

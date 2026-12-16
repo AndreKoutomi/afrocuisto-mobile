@@ -64,7 +64,7 @@ function getInitials(name: string) {
 
 function getAvatarGradient(name: string) {
     const palettes = [
-        ['#fb5607', '#ff8c42'], ['#059669', '#34d399'],
+        ['#6b0103', '#a30006'], ['#059669', '#34d399'],
         ['#7c3aed', '#a78bfa'], ['#0891b2', '#22d3ee'],
         ['#db2777', '#f472b6'], ['#d97706', '#fbbf24'],
     ];
@@ -169,7 +169,7 @@ export function Bugs() {
     // ── Loading ───────────────────────────────────────────────────────────────
     if (loading) return (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 16 }}>
-            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid #f3f4f6', borderTopColor: '#fb5607', animation: 'spin 0.8s linear infinite' }} />
+            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid #f3f4f6', borderTopColor: '#6b0103', animation: 'spin 0.8s linear infinite' }} />
             <p style={{ color: '#9ca3af', fontWeight: 600, fontSize: 14 }}>Chargement des rapports de bugs...</p>
         </div>
     );
@@ -182,7 +182,7 @@ export function Bugs() {
 
                 {/* Total */}
                 <div style={{
-                    background: 'linear-gradient(135deg, #fb5607 0%, #ff8c42 100%)',
+                    background: 'linear-gradient(135deg, #6b0103 0%, #a30006 100%)',
                     borderRadius: 24, padding: '22px 20px',
                     color: '#fff', position: 'relative', overflow: 'hidden',
                     boxShadow: '0 8px 24px rgba(24,22,21,0.14)',
@@ -262,8 +262,8 @@ export function Bugs() {
                                 height: 36, borderRadius: 99, border: '1.5px solid',
                                 padding: '0 12px', cursor: 'pointer',
                                 fontSize: 12, fontWeight: 800, transition: 'all 0.15s',
-                                borderColor: filterStatus === s ? '#fb5607' : '#e5e7eb',
-                                background: filterStatus === s ? '#fb5607' : '#fff',
+                                borderColor: filterStatus === s ? '#6b0103' : '#e5e7eb',
+                                background: filterStatus === s ? '#6b0103' : '#fff',
                                 color: filterStatus === s ? '#fff' : '#6b7280',
                                 whiteSpace: 'nowrap',
                             }}
@@ -348,7 +348,7 @@ export function Bugs() {
                                             style={{
                                                 background: '#fff',
                                                 borderRadius: 20,
-                                                border: `1.5px solid ${isSelected ? '#fb5607' : '#f0f0f0'}`,
+                                                border: `1.5px solid ${isSelected ? '#6b0103' : '#f0f0f0'}`,
                                                 boxShadow: isSelected ? '0 4px 18px rgba(24,22,21,0.1)' : '0 1px 6px rgba(0,0,0,0.04)',
                                                 padding: '18px 20px',
                                                 cursor: 'pointer',
@@ -472,10 +472,10 @@ export function Bugs() {
                                 {/* Méta-infos */}
                                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                                     {[
-                                        { icon: <Tag size={13} color="#fb5607" />, label: 'Catégorie', value: selected.category },
-                                        { icon: <Calendar size={13} color="#fb5607" />, label: 'Date', value: new Date(selected.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) },
-                                        { icon: <Smartphone size={13} color="#fb5607" />, label: 'Appareil', value: selected.device_info || 'N/A' },
-                                        { icon: <Layers size={13} color="#fb5607" />, label: 'Version app', value: selected.app_version || 'N/A' },
+                                        { icon: <Tag size={13} color="#6b0103" />, label: 'Catégorie', value: selected.category },
+                                        { icon: <Calendar size={13} color="#6b0103" />, label: 'Date', value: new Date(selected.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) },
+                                        { icon: <Smartphone size={13} color="#6b0103" />, label: 'Appareil', value: selected.device_info || 'N/A' },
+                                        { icon: <Layers size={13} color="#6b0103" />, label: 'Version app', value: selected.app_version || 'N/A' },
                                     ].map(({ icon, label, value }) => (
                                         <div key={label} style={{ background: '#f9fafb', borderRadius: 14, padding: '10px 12px' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 4 }}>

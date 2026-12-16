@@ -11,6 +11,9 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
 
+const val RECIPE_PHASE_PREPARATION = "prep"
+const val RECIPE_PHASE_COOKING = "cook"
+
 @Serializable
 data class RecipePreparationProgress(
     val recipeId: String,
@@ -22,26 +25,114 @@ data class RecipePreparationProgress(
     val activeStep: Int = 0,
     val completedStepIndices: Set<Int> = emptySet(),
     val totalSteps: Int = 0,
+    val activePhase: String = "",
+    val prepStepIndices: List<Int> = emptyList(),
+    val cookStepIndices: List<Int> = emptyList(),
     val updatedAtMillis: Long = System.currentTimeMillis()
 ) {
+    /**
+     * Effective active phase ("prep", "cook", or "" for unpartitioned legacy recipes).
+     * Explicit [activePhase] wins; when blank, infers from [activeStep] or available phase lists.
+     */
+    val resolvedPhase: String
+        get() = when {
+            activePhase == RECIPE_PHASE_COOKING -> RECIPE_PHASE_COOKING
+            activePhase == RECIPE_PHASE_PREPARATION -> RECIPE_PHASE_PREPARATION
+            cookStepIndices.isNotEmpty() && activeStep in cookStepIndices -> RECIPE_PHASE_COOKING
+            prepStepIndices.isNotEmpty() -> RECIPE_PHASE_PREPARATION
+            cookStepIndices.isNotEmpty() -> RECIPE_PHASE_COOKING
+            else -> ""
+        }
+
+    val isCookingPhase: Boolean
+        get() = resolvedPhase == RECIPE_PHASE_COOKING
+
+    val isPrepPhase: Boolean
+        get() = resolvedPhase == RECIPE_PHASE_PREPARATION
+
+    val currentPhaseSteps: List<Int>
+        get() = when (resolvedPhase) {
+            RECIPE_PHASE_COOKING -> cookStepIndices
+            RECIPE_PHASE_PREPARATION -> prepStepIndices
+            else -> if (totalSteps > 0) (0 until totalSteps).toList() else emptyList()
+        }
+
+    val phaseTotalSteps: Int
+        get() = currentPhaseSteps.size
+
+    val phaseCompletedCount: Int
+        get() = currentPhaseSteps.count { it in completedStepIndices }
+
+    val phaseStepIndex: Int
+        get() {
+            val steps = currentPhaseSteps
+            if (steps.isEmpty()) return 0
+            val direct = steps.indexOf(activeStep)
+            if (direct >= 0) return direct
+            val firstIncomplete = steps.indexOfFirst { it !in completedStepIndices }
+            return if (firstIncomplete >= 0) firstIncomplete else steps.lastIndex
+        }
+
     val hasStarted: Boolean
-        get() = checkedIngredientIndices.isNotEmpty() ||
+        get() = activePhase == RECIPE_PHASE_PREPARATION ||
+            activePhase == RECIPE_PHASE_COOKING ||
+            checkedIngredientIndices.isNotEmpty() ||
             completedStepIndices.isNotEmpty() ||
             activeStep > 0
 
     val isFinished: Boolean
-        get() = totalSteps > 0 && completedStepIndices.size >= totalSteps
+        get() = if (phaseTotalSteps > 0) {
+            phaseCompletedCount >= phaseTotalSteps
+        } else {
+            totalSteps > 0 && completedStepIndices.size >= totalSteps
+        }
 
     val progressFraction: Float
         get() {
-            val totalUnits = (totalIngredients + totalSteps).coerceAtLeast(1)
-            val doneUnits = (checkedIngredientIndices.size + completedStepIndices.size)
+            if (isFinished) return 1f
+            val stepsCount = phaseTotalSteps.takeIf { it > 0 } ?: totalSteps
+            val stepsDone = if (phaseTotalSteps > 0) phaseCompletedCount else completedStepIndices.size
+            val includeIngredients = !isCookingPhase && totalIngredients > 0 && checkedIngredientIndices.isNotEmpty()
+            val totalUnits = ((if (includeIngredients) totalIngredients else 0) + stepsCount).coerceAtLeast(1)
+            val doneUnits = ((if (includeIngredients) checkedIngredientIndices.size else 0) + stepsDone)
                 .coerceIn(0, totalUnits)
             return (doneUnits.toFloat() / totalUnits.toFloat()).coerceIn(0f, 1f)
         }
 
     val progressPercent: Int
         get() = (progressFraction * 100f).roundToInt().coerceIn(0, 100)
+
+    fun phaseStatusLabel(uppercase: Boolean = false): String {
+        val raw = when {
+            isCookingPhase && isFinished -> "Cuisson terminée"
+            isCookingPhase -> "Cuisson en cours"
+            isFinished -> "Préparation terminée"
+            else -> "Préparation en cours"
+        }
+        return if (uppercase) raw.uppercase() else raw
+    }
+
+    fun stepStatusLabel(): String = when {
+        phaseTotalSteps > 0 && isFinished ->
+            "${phaseStatusLabel()} • $phaseTotalSteps/$phaseTotalSteps étapes"
+        phaseTotalSteps > 0 ->
+            "Étape ${phaseStepIndex + 1}/$phaseTotalSteps"
+        isCookingPhase -> "Cuisson en cours"
+        else -> "Préparation en cours"
+    }
+
+    fun summaryLine(): String {
+        val showIngredients = !isCookingPhase && totalIngredients > 0 && checkedIngredientIndices.isNotEmpty()
+        return buildString {
+            append(stepStatusLabel())
+            if (showIngredients) {
+                append(" • ${checkedIngredientIndices.size}/$totalIngredients ingr.")
+            }
+            if (phaseTotalSteps > 0 || showIngredients) {
+                append(" • $progressPercent%")
+            }
+        }
+    }
 }
 
 object RecipeProgressRepository {
@@ -96,18 +187,20 @@ object RecipeProgressRepository {
 
     fun advanceStep(recipeId: String) {
         val current = _progressMap.value[recipeId] ?: return
-        val maxStepIdx = (current.totalSteps - 1).coerceAtLeast(0)
-        val isMovingToNext = current.activeStep < maxStepIdx
-        val nextStep = if (isMovingToNext) current.activeStep + 1 else current.activeStep
-        val newCompleted = if (isMovingToNext) {
-            (current.completedStepIndices + current.activeStep) - nextStep
-        } else {
-            current.completedStepIndices + current.activeStep
+        val phaseSteps = current.currentPhaseSteps
+        if (phaseSteps.isEmpty()) return
+        val pos = current.phaseStepIndex.coerceIn(0, phaseSteps.lastIndex)
+        val currentOrig = phaseSteps[pos]
+        val isMovingToNext = pos < phaseSteps.lastIndex
+        val nextStep = if (isMovingToNext) phaseSteps[pos + 1] else currentOrig
+        val newCompleted = (current.completedStepIndices + currentOrig).let { set ->
+            if (isMovingToNext) set - nextStep else set
         }
         saveProgress(
             current.copy(
                 activeStep = nextStep,
-                completedStepIndices = newCompleted
+                completedStepIndices = newCompleted,
+                activePhase = current.resolvedPhase
             ),
             notifyNative = true
         )
@@ -115,11 +208,28 @@ object RecipeProgressRepository {
 
     fun previousStep(recipeId: String) {
         val current = _progressMap.value[recipeId] ?: return
-        val prevStep = (current.activeStep - 1).coerceAtLeast(0)
+        val phaseSteps = current.currentPhaseSteps
+        if (phaseSteps.isEmpty()) return
+        val pos = current.phaseStepIndex.coerceIn(0, phaseSteps.lastIndex)
+        val currentOrig = phaseSteps[pos]
+        if (current.isFinished && currentOrig in current.completedStepIndices) {
+            saveProgress(
+                current.copy(
+                    activeStep = currentOrig,
+                    completedStepIndices = current.completedStepIndices - currentOrig,
+                    activePhase = current.resolvedPhase
+                ),
+                notifyNative = true
+            )
+            return
+        }
+        val prevPos = (pos - 1).coerceAtLeast(0)
+        val prevOrig = phaseSteps[prevPos]
         saveProgress(
             current.copy(
-                activeStep = prevStep,
-                completedStepIndices = current.completedStepIndices - prevStep - current.activeStep
+                activeStep = prevOrig,
+                completedStepIndices = current.completedStepIndices - prevOrig - currentOrig,
+                activePhase = current.resolvedPhase
             ),
             notifyNative = true
         )
@@ -152,7 +262,7 @@ object RecipeProgressRepository {
         _activeProgress.value = candidate
         if (notifyNative) {
             val ctx = appContext ?: return
-            if (candidate != null && candidate.hasStarted) {
+            if (candidate != null && candidate.hasStarted && !candidate.isFinished) {
                 RecipeProgressNotificationManager.showOrUpdate(ctx, candidate)
             } else {
                 RecipeProgressNotificationManager.cancel(ctx)

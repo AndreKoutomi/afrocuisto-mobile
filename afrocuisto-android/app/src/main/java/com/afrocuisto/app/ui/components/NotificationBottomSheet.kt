@@ -780,27 +780,7 @@ private fun ActiveRecipeProgressNotifCard(
     val titleColor = colorScheme.onSurface
     val subtitleColor = colorScheme.onSurfaceVariant
 
-    val stepLabel = if (progress.totalSteps > 0) {
-        if (progress.isFinished) {
-            "Terminée • ${progress.totalSteps}/${progress.totalSteps} étapes"
-        } else {
-            "Étape ${progress.activeStep + 1}/${progress.totalSteps}"
-        }
-    } else {
-        "Préparation en cours"
-    }
-
-    val ingredientLabel = if (progress.totalIngredients > 0) {
-        "${progress.checkedIngredientIndices.size}/${progress.totalIngredients} ingr."
-    } else {
-        null
-    }
-
-    val metaText = listOfNotNull(
-        stepLabel,
-        ingredientLabel,
-        "${progress.progressPercent}%"
-    ).joinToString(" • ")
+    val metaText = progress.summaryLine()
 
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -837,7 +817,13 @@ private fun ActiveRecipeProgressNotifCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_solar_recipes_linear),
+                            painter = painterResource(
+                                id = if (progress.isCookingPhase) {
+                                    R.drawable.ic_solar_cat_flame_outline
+                                } else {
+                                    R.drawable.ic_solar_recipes_linear
+                                }
+                            ),
                             contentDescription = null,
                             tint = AfroOrange,
                             modifier = Modifier.size(24.dp)
@@ -850,7 +836,7 @@ private fun ActiveRecipeProgressNotifCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = if (progress.isFinished) "PRÉPARATION TERMINÉE" else "PRÉPARATION EN COURS",
+                        text = progress.phaseStatusLabel(uppercase = true),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (progress.isFinished) NotifEmerald else AfroOrange,
@@ -906,7 +892,7 @@ private fun ActiveRecipeProgressNotifCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (!progress.isFinished && progress.activeStep > 0) {
+                if (!progress.isFinished && progress.phaseStepIndex > 0) {
                     OutlinedButton(
                         onClick = onPreviousStep,
                         shape = RoundedCornerShape(50),
@@ -923,7 +909,7 @@ private fun ActiveRecipeProgressNotifCard(
                     }
                 }
 
-                if (!progress.isFinished && progress.totalSteps > 0) {
+                if (!progress.isFinished && progress.phaseTotalSteps > 0) {
                     OutlinedButton(
                         onClick = onNextStep,
                         shape = RoundedCornerShape(50),
@@ -932,7 +918,7 @@ private fun ActiveRecipeProgressNotifCard(
                         modifier = Modifier.height(34.dp)
                     ) {
                         Text(
-                            text = if (progress.activeStep >= progress.totalSteps - 1) "Terminer" else "Étape suivante",
+                            text = if (progress.phaseStepIndex >= progress.phaseTotalSteps - 1) "Terminer" else "Étape suivante",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = AfroOrange

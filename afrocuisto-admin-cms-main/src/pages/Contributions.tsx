@@ -104,7 +104,7 @@ export function Contributions() {
 
     if (loading) return (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 16 }}>
-            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid #f3f4f6', borderTopColor: '#fb5607', animation: 'spin 0.8s linear infinite' }} />
+            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid #f3f4f6', borderTopColor: '#6b0103', animation: 'spin 0.8s linear infinite' }} />
             <p style={{ color: '#9ca3af', fontWeight: 600, fontSize: 14 }}>Chargement des contributions...</p>
         </div>
     );
@@ -130,7 +130,7 @@ export function Contributions() {
                     {/* Header Détail */}
                     <div className="flex-responsive" style={{ padding: '40px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '20px' }}>
                         <div>
-                            <span style={{ fontSize: 11, fontWeight: 900, color: '#fb5607', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Suggestion Reçue</span>
+                            <span style={{ fontSize: 11, fontWeight: 900, color: '#6b0103', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Suggestion Reçue</span>
                             <h2 style={{ fontSize: 32, fontWeight: 900, margin: '8px 0 0', color: '#111827' }}>{selectedSuggestion.name}</h2>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, color: '#9ca3af', fontSize: 13, fontWeight: 600, flexWrap: 'wrap' }}>
                                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Calendar size={14} /> Reçu le {new Date(selectedSuggestion.created_at).toLocaleDateString('fr-FR')}</span>
@@ -332,7 +332,7 @@ export function Contributions() {
                             }}
                             onClick={() => setSelectedId(suggestion.id)}
                         >
-                            <div style={{ width: 48, height: 48, borderRadius: 16, background: '#fb560710', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fb5607', flexShrink: 0, overflow: 'hidden' }}>
+                            <div style={{ width: 48, height: 48, borderRadius: 16, background: '#6b010310', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b0103', flexShrink: 0, overflow: 'hidden' }}>
                                 {suggestion.image ? (
                                     <img src={suggestion.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 ) : (

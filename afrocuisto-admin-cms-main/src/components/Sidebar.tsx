@@ -7,6 +7,7 @@ import {
   Bug,
   ChevronLeft,
   ChevronRight,
+  Database,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
@@ -70,6 +71,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { to: '/beta-testers', label: 'Waitlist Bêta', icon: UserCheck },
       { to: '/notifications', label: 'Notifications', icon: Bell },
       { to: '/releases', label: 'Releases OTA', icon: Smartphone },
+      { to: '/backups', label: 'Sauvegardes', icon: Database },
     ],
   },
 ];
@@ -232,7 +234,7 @@ export function Sidebar({
         <div className="sb-mini-bar" aria-hidden="true">
           <span
             className="sb-mini-seg"
-            style={{ width: `${pctRecipes}%`, background: '#fb5607' }}
+            style={{ width: `${pctRecipes}%`, background: '#6b0103' }}
           />
           <span
             className="sb-mini-seg"
@@ -246,7 +248,7 @@ export function Sidebar({
         <div className="sb-mini-legend">
           <div className="sb-mini-row">
             <span className="sb-mini-row-left">
-              <span className="sb-mini-dot" style={{ background: '#fb5607' }} />
+              <span className="sb-mini-dot" style={{ background: '#6b0103' }} />
               Recettes
             </span>
             <span className="sb-mini-row-val">{counts.recipes}</span>

@@ -166,7 +166,7 @@ export function Community() {
         <div style={{ width: '100%', animation: 'fadeIn 0.5s' }}>
             {/* ── Stats ── */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '32px' }}>
-                <StatCard label="Total Posts" value={stats.totalPosts} icon={<MessageSquare size={20} />} color="#fb5607" />
+                <StatCard label="Total Posts" value={stats.totalPosts} icon={<MessageSquare size={20} />} color="#6b0103" />
                 <StatCard label="Total Likes" value={stats.totalLikes} icon={<Heart size={20} />} color="#ef4444" />
                 <StatCard label="Commentaires" value={stats.totalComments} icon={<TrendingUp size={20} />} color="#7c3aed" />
                 <StatCard label="Partages" value={stats.totalShares} icon={<Eye size={20} />} color="#0891b2" />
@@ -277,14 +277,14 @@ export function Community() {
                     {/* MODERATION */}
                     {activeTab === 'moderation' && (
                         <div style={{ background: '#fff', borderRadius: '24px', padding: '60px 40px', border: '1px solid #f0f0f0', textAlign: 'center' }}>
-                            <ShieldAlert size={48} color="#fb5607" style={{ marginBottom: '20px' }} />
+                            <ShieldAlert size={48} color="#6b0103" style={{ marginBottom: '20px' }} />
                             <h3 style={{ fontSize: '20px', fontWeight: 900, marginBottom: '8px' }}>Espace Modération Avancée</h3>
                             <p style={{ color: '#9ca3af', fontSize: '14px', maxWidth: '500px', margin: '0 auto 24px' }}>
                                 Cet espace permet de surveiller les posts signalés et de gérer les bannissements temporaires de la communauté.
                             </p>
                             <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
                                 <div style={{ background: '#f8fafc', padding: '24px', borderRadius: '20px', minWidth: '200px' }}>
-                                    <h4 style={{ margin: '0 0 8px', fontSize: '28px', fontWeight: 900, color: '#fb5607' }}>{reports.filter(r => r.status === 'pending').length}</h4>
+                                    <h4 style={{ margin: '0 0 8px', fontSize: '28px', fontWeight: 900, color: '#6b0103' }}>{reports.filter(r => r.status === 'pending').length}</h4>
                                     <p style={{ margin: 0, fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: '#9ca3af' }}>Signalements en attente</p>
                                 </div>
                                 <div style={{ background: '#f8fafc', padding: '24px', borderRadius: '20px', minWidth: '200px' }}>
@@ -311,7 +311,7 @@ function PostCard({ post, onDelete }: { post: CommunityPost; onDelete: (id: stri
                     </div>
                 </div>
             ) : (
-                <div style={{ height: '64px', background: 'linear-gradient(135deg, #fb5607 0%, #ff8c0094 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ height: '64px', background: 'linear-gradient(135deg, #6b0103 0%, #ff8c0094 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Image size={24} color="rgba(255,255,255,0.5)" />
                 </div>
             )}

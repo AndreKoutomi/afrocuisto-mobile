@@ -84,6 +84,31 @@ function localApiProxyPlugin(): Plugin {
           return
         }
 
+        if (reqUrl.startsWith('/api/backup')) {
+          process.env.SUPABASE_URL = supabaseUrl
+          process.env.SUPABASE_SERVICE_ROLE_KEY = serviceKey
+          process.env.ADMIN_ALLOWED_EMAILS = allowedEmails.join(',')
+          const mod = await server.ssrLoadModule('/api/backup.ts')
+          const chunks: Buffer[] = []
+          for await (const chunk of req) chunks.push(Buffer.from(chunk))
+          const bodyBuf = Buffer.concat(chunks)
+          const reqHeaders = new Headers()
+          for (const [k, v] of Object.entries(req.headers)) {
+            if (v) reqHeaders.set(k, Array.isArray(v) ? v.join(',') : v)
+          }
+          const webReq = new Request(`http://localhost:5174${reqUrl}`, {
+            method: req.method || 'GET',
+            headers: reqHeaders,
+            body: req.method !== 'GET' && req.method !== 'HEAD' && bodyBuf.length > 0 ? bodyBuf : undefined,
+          })
+          const handler = req.method === 'POST' ? mod.POST : mod.GET
+          const webRes: Response = await handler(webReq)
+          res.statusCode = webRes.status
+          webRes.headers.forEach((val, key) => res.setHeader(key, val))
+          res.end(Buffer.from(await webRes.arrayBuffer()))
+          return
+        }
+
         next()
       })
     },

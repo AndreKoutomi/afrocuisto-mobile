@@ -88,7 +88,7 @@ export function BetaTesters() {
                     <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9ca3af' }}>Consultez les personnes inscrites via le site web AfroCuisto</p>
                 </div>
                 <div style={{ background: '#fff', padding: '10px 20px', borderRadius: '16px', border: '1px solid #f0f0f0', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Users size={18} color="#fb5607" />
+                    <Users size={18} color="#6b0103" />
                     <span style={{ fontWeight: 800 }}>{testers.length} Inscrits</span>
                 </div>
             </div>
@@ -157,7 +157,7 @@ export function BetaTesters() {
                             }}
                         >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <div style={{ width: 32, height: 32, borderRadius: '8px', background: '#fff5f0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fb5607' }}>
+                                <div style={{ width: 32, height: 32, borderRadius: '8px', background: '#fdf2f2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b0103' }}>
                                     <Mail size={16} />
                                 </div>
                                 <span style={{ fontSize: '14px', fontWeight: 700 }}>{tester.email}</span>

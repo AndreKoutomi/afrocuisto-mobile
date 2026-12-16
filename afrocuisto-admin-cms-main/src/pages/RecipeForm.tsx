@@ -49,6 +49,47 @@ function normalizeSteps(raw: any): string[] {
         .filter((s: string) => s.trim().length > 0);
 }
 
+const COOKING_STEP_KEYWORDS = [
+    'cuisson', 'cuire', 'ébullition', 'bouillir', 'friture', 'frire',
+    'mijot', 'brais', 'grill', 'rôt', 'vapeur', 'étouffée',
+    'chauff', 'four', 'dorer', 'poêle'
+];
+
+function splitRecipePhaseSteps(rawData: any): { prepSteps: string[]; cookSteps: string[] } {
+    if (Array.isArray(rawData?.prep_steps) || Array.isArray(rawData?.cook_steps)) {
+        const prepSteps = normalizeSteps(rawData?.prep_steps).map(s => s.replace(/^\[Préparation\]\s*/i, '').trim()).filter(Boolean);
+        const cookSteps = normalizeSteps(rawData?.cook_steps).map(s => s.replace(/^\[Cuisson\]\s*/i, '').trim()).filter(Boolean);
+        if (prepSteps.length > 0 || cookSteps.length > 0) {
+            return { prepSteps, cookSteps };
+        }
+    }
+
+    const prepSteps: string[] = [];
+    const cookSteps: string[] = [];
+    normalizeSteps(rawData?.steps ?? rawData).forEach((raw) => {
+        if (/^\[Cuisson\]\s*/i.test(raw)) {
+            cookSteps.push(raw.replace(/^\[Cuisson\]\s*/i, '').trim());
+        } else if (/^\[Préparation\]\s*/i.test(raw)) {
+            prepSteps.push(raw.replace(/^\[Préparation\]\s*/i, '').trim());
+        } else {
+            const titlePart = raw.split(':')[0]?.toLowerCase() || raw.toLowerCase();
+            if (COOKING_STEP_KEYWORDS.some(kw => titlePart.includes(kw))) {
+                cookSteps.push(raw.trim());
+            } else {
+                prepSteps.push(raw.trim());
+            }
+        }
+    });
+    return { prepSteps, cookSteps };
+}
+
+function mergeRecipePhaseSteps(prepSteps: string[], cookSteps: string[]): string[] {
+    return [
+        ...prepSteps.map(s => s.trim()).filter(Boolean).map(s => `[Préparation] ${s.replace(/^\[Préparation\]\s*/i, '')}`),
+        ...cookSteps.map(s => s.trim()).filter(Boolean).map(s => `[Cuisson] ${s.replace(/^\[Cuisson\]\s*/i, '')}`),
+    ];
+}
+
 const INITIAL_STATE = {
     name: '',
     alias: '',
@@ -68,6 +109,8 @@ const INITIAL_STATE = {
     origine_humaine: '',
     video_url: '',
     ingredients: [] as IngredientItem[],
+    prep_steps: [] as string[],
+    cook_steps: [] as string[],
     steps: [] as string[],
 };
 
@@ -143,10 +186,13 @@ export function RecipeForm() {
         if (id) {
             supabaseAdmin.from('recipes').select('*').eq('id', id).single().then(({ data, error }) => {
                 if (data && !error) {
+                    const { prepSteps, cookSteps } = splitRecipePhaseSteps(data);
                     setFormData({
                         ...INITIAL_STATE,
                         ...data,
                         ingredients: normalizeIngredients(data.ingredients),
+                        prep_steps: prepSteps,
+                        cook_steps: cookSteps,
                         steps: normalizeSteps(data.steps),
                     });
                 }
@@ -158,10 +204,13 @@ export function RecipeForm() {
             if (aiData) {
                 try {
                     const parsed = JSON.parse(aiData);
+                    const { prepSteps, cookSteps } = splitRecipePhaseSteps(parsed);
                     setFormData(prev => ({
                         ...prev,
                         ...parsed,
                         ingredients: normalizeIngredients(parsed.ingredients),
+                        prep_steps: prepSteps,
+                        cook_steps: cookSteps,
                         steps: normalizeSteps(parsed.steps),
                     }));
                     setAiPrefilled(true);
@@ -196,32 +245,48 @@ export function RecipeForm() {
         }));
     };
 
-    const addStep = () => {
-        setFormData(prev => ({ ...prev, steps: [...prev.steps, ''] }));
+    const addPhaseStep = (phase: 'prep' | 'cook') => {
+        setFormData(prev => phase === 'prep'
+            ? { ...prev, prep_steps: [...prev.prep_steps, ''] }
+            : { ...prev, cook_steps: [...prev.cook_steps, ''] }
+        );
     };
 
-    const updateStep = (index: number, value: string) => {
-        setFormData(prev => ({
-            ...prev,
-            steps: prev.steps.map((s, i) => (i === index ? value : s)),
-        }));
+    const updatePhaseStep = (phase: 'prep' | 'cook', index: number, value: string) => {
+        setFormData(prev => phase === 'prep'
+            ? { ...prev, prep_steps: prev.prep_steps.map((s, i) => (i === index ? value : s)) }
+            : { ...prev, cook_steps: prev.cook_steps.map((s, i) => (i === index ? value : s)) }
+        );
     };
 
-    const removeStep = (index: number) => {
-        setFormData(prev => ({
-            ...prev,
-            steps: prev.steps.filter((_, i) => i !== index),
-        }));
+    const removePhaseStep = (phase: 'prep' | 'cook', index: number) => {
+        setFormData(prev => phase === 'prep'
+            ? { ...prev, prep_steps: prev.prep_steps.filter((_, i) => i !== index) }
+            : { ...prev, cook_steps: prev.cook_steps.filter((_, i) => i !== index) }
+        );
     };
 
-    const moveStep = (index: number, direction: 'up' | 'down') => {
+    const movePhaseStep = (phase: 'prep' | 'cook', index: number, direction: 'up' | 'down') => {
         const target = direction === 'up' ? index - 1 : index + 1;
         setFormData(prev => {
-            if (target < 0 || target >= prev.steps.length) return prev;
-            const next = [...prev.steps];
+            const list = phase === 'prep' ? prev.prep_steps : prev.cook_steps;
+            if (target < 0 || target >= list.length) return prev;
+            const next = [...list];
             const [moved] = next.splice(index, 1);
             next.splice(target, 0, moved);
-            return { ...prev, steps: next };
+            return phase === 'prep' ? { ...prev, prep_steps: next } : { ...prev, cook_steps: next };
+        });
+    };
+
+    const switchStepPhase = (from: 'prep' | 'cook', index: number) => {
+        setFormData(prev => {
+            const source = from === 'prep' ? [...prev.prep_steps] : [...prev.cook_steps];
+            const [item] = source.splice(index, 1);
+            if (item === undefined) return prev;
+            if (from === 'prep') {
+                return { ...prev, prep_steps: source, cook_steps: [...prev.cook_steps, item] };
+            }
+            return { ...prev, cook_steps: source, prep_steps: [...prev.prep_steps, item] };
         });
     };
 
@@ -266,7 +331,8 @@ export function RecipeForm() {
             const { data, error } = await aiService.generateFullRecipe(formData.name);
             if (data) {
                 const ingredients = normalizeIngredients(data.ingredients);
-                const steps = normalizeSteps(data.steps);
+                const { prepSteps, cookSteps } = splitRecipePhaseSteps(data);
+                const steps = mergeRecipePhaseSteps(prepSteps, cookSteps);
                 setFormData(prev => ({
                     ...prev,
                     alias: data.alias ?? prev.alias,
@@ -284,6 +350,8 @@ export function RecipeForm() {
                     base: data.base ?? prev.base,
                     name: prev.name,
                     ingredients,
+                    prep_steps: prepSteps,
+                    cook_steps: cookSteps,
                     steps,
                 }));
                 setAiPrefilled(true);
@@ -303,13 +371,16 @@ export function RecipeForm() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
+        const mergedSteps = mergeRecipePhaseSteps(formData.prep_steps || [], formData.cook_steps || []);
         const cleanData = {
             ...formData,
             ingredients: (formData.ingredients || []).filter(i => i.name.trim().length > 0),
-            steps: (formData.steps || []).map(s => s.trim()).filter(Boolean),
+            steps: mergedSteps,
         };
-        // `servings` is generated for the preview but is not a column in recipes.
+        // `servings`, `prep_steps`, and `cook_steps` are UI/wizard helpers and not columns in recipes.
         delete (cleanData as any).servings;
+        delete (cleanData as any).prep_steps;
+        delete (cleanData as any).cook_steps;
 
         let createdRecipeId: string | null = null;
         const trySave = async (data: Record<string, any>) => {
@@ -418,12 +489,12 @@ export function RecipeForm() {
                     {aiPrefilled && (
                         <div style={{
                             borderRadius: '16px',
-                            background: '#fff5f0',
+                            background: '#fdf2f2',
                             border: '1.5px solid #fed7aa',
                             padding: '14px 18px',
                             display: 'flex', alignItems: 'center', gap: '12px',
                         }}>
-                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'linear-gradient(135deg, #ff6b1a, #fb5607)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'linear-gradient(135deg, #a30006, #6b0103)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                 <Sparkles size={16} color="#fff" />
                             </div>
                             <div style={{ flex: 1 }}>
@@ -438,7 +509,7 @@ export function RecipeForm() {
 
                     {/* Panel: Identity */}
                     <div style={cardStyle}>
-                        {sectionHeader(<ChefHat size={18} color="var(--primary)" />, 'Identité du Plat', 'Nom, alias et classification', '#fff5f0')}
+                        {sectionHeader(<ChefHat size={18} color="var(--primary)" />, 'Identité du Plat', 'Nom, alias et classification', '#fdf2f2')}
                         <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
                             <Field label="Nom de la recette *">
                                 <div style={{ display: 'flex', gap: '10px' }}>
@@ -451,7 +522,7 @@ export function RecipeForm() {
                                             ...inputStyle,
                                             width: 'auto',
                                             padding: '0 16px',
-                                            background: aiLoading ? '#f3f4f6' : 'linear-gradient(135deg, #ff8c42, #fb5607)',
+                                            background: aiLoading ? '#f3f4f6' : 'linear-gradient(135deg, #a30006, #6b0103)',
                                             color: aiLoading ? '#9ca3af' : '#fff',
                                             border: 'none',
                                             cursor: aiLoading ? 'not-allowed' : 'pointer',
@@ -512,7 +583,7 @@ export function RecipeForm() {
 
                     {/* Panel: Description */}
                     <div style={cardStyle}>
-                        {sectionHeader(<BookOpen size={18} color="var(--primary)" />, "Détails de la Recette", "Description, technique et bénéfices", "#fff5f0")}
+                        {sectionHeader(<BookOpen size={18} color="var(--primary)" />, "Détails de la Recette", "Description, technique et bénéfices", "#fdf2f2")}
                         <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
                             <Field label="Description / Introduction">
                                 <textarea
@@ -685,114 +756,142 @@ export function RecipeForm() {
                         </div>
                     </div>
 
-                    {/* Panel: Étapes de préparation */}
-                    <div style={cardStyle}>
-                        <div style={{ padding: '20px 24px', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div style={{ width: '36px', height: '36px', borderRadius: '11px', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                    <ListOrdered size={18} color="#2563eb" />
-                                </div>
-                                <div>
-                                    <p style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#111827' }}>
-                                        Étapes de préparation ({formData.steps.length})
-                                    </p>
-                                    <p style={{ margin: 0, fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>
-                                        Modifiez, réorganisez ou supprimez les étapes de cuisson
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={addStep}
-                                className="btn btn-secondary"
-                                style={{ padding: '8px 12px', fontSize: '12px' }}
-                            >
-                                <Plus size={14} /> Ajouter une étape
-                            </button>
-                        </div>
-
-                        <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            {formData.steps.length === 0 ? (
-                                <div style={{ textAlign: 'center', padding: '24px', borderRadius: '12px', background: '#f9fafb', border: '1px dashed #e5e7eb', color: '#9ca3af', fontSize: '13px' }}>
-                                    Aucune étape ajoutée. Cliquez sur « Ajouter une étape » pour rédiger la préparation.
-                                </div>
-                            ) : (
-                                formData.steps.map((stepText, idx) => (
-                                    <div
-                                        key={idx}
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'flex-start',
-                                            gap: '10px',
-                                            padding: '12px',
-                                            borderRadius: '14px',
-                                            border: '1px solid #e5e7eb',
-                                            background: '#fafafa',
-                                        }}
-                                    >
+                    {/* Panel: Étapes de préparation & Étapes de cuisson séparées */}
+                    {(['prep', 'cook'] as const).map((phase) => {
+                        const isPrep = phase === 'prep';
+                        const phaseList = isPrep ? formData.prep_steps : formData.cook_steps;
+                        return (
+                            <div key={phase} style={cardStyle}>
+                                <div style={{ padding: '20px 24px', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                         <div style={{
-                                            width: '28px', height: '28px', borderRadius: '9px',
-                                            background: 'var(--primary)', color: '#fff',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            fontSize: '12px', fontWeight: 800, flexShrink: 0, marginTop: '4px',
+                                            width: '36px', height: '36px', borderRadius: '11px',
+                                            background: isPrep ? '#fcece8' : '#fff7ed',
+                                            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                                         }}>
-                                            {idx + 1}
+                                            {isPrep ? <ListOrdered size={18} color="#6b0103" /> : <Flame size={18} color="#c2410c" />}
                                         </div>
-                                        <textarea
-                                            rows={2}
-                                            value={stepText}
-                                            onChange={(e) => updateStep(idx, e.target.value)}
-                                            placeholder={`Décrivez l'étape ${idx + 1}...`}
-                                            style={{ ...textareaStyle, fontSize: '13px', flex: 1, minHeight: '60px' }}
-                                        />
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
-                                            <button
-                                                type="button"
-                                                onClick={() => moveStep(idx, 'up')}
-                                                disabled={idx === 0}
-                                                title="Monter"
-                                                style={{
-                                                    width: '30px', height: '28px', borderRadius: '8px',
-                                                    border: '1px solid #e5e7eb', background: '#fff',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    cursor: idx === 0 ? 'not-allowed' : 'pointer', opacity: idx === 0 ? 0.4 : 1,
-                                                }}
-                                            >
-                                                <ArrowUp size={13} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => moveStep(idx, 'down')}
-                                                disabled={idx === formData.steps.length - 1}
-                                                title="Descendre"
-                                                style={{
-                                                    width: '30px', height: '28px', borderRadius: '8px',
-                                                    border: '1px solid #e5e7eb', background: '#fff',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    cursor: idx === formData.steps.length - 1 ? 'not-allowed' : 'pointer',
-                                                    opacity: idx === formData.steps.length - 1 ? 0.4 : 1,
-                                                }}
-                                            >
-                                                <ArrowDown size={13} />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => removeStep(idx)}
-                                                title="Supprimer cette étape"
-                                                style={{
-                                                    width: '30px', height: '28px', borderRadius: '8px',
-                                                    background: '#fee2e2', color: '#ef4444', border: 'none',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                                                }}
-                                            >
-                                                <Trash2 size={13} />
-                                            </button>
+                                        <div>
+                                            <p style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#111827' }}>
+                                                {isPrep ? `Étapes de préparation (${phaseList.length})` : `Étapes de cuisson (${phaseList.length})`}
+                                            </p>
+                                            <p style={{ margin: 0, fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>
+                                                {isPrep
+                                                    ? 'Nettoyage, découpe, mélange, marinade, dressage (affiché dans le bouton Préparation)'
+                                                    : 'Ébullition, friture, mijotage, four, vapeur (affiché dans le bouton Cuisson)'}
+                                            </p>
                                         </div>
                                     </div>
-                                ))
-                            )}
-                        </div>
-                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => addPhaseStep(phase)}
+                                        className="btn btn-secondary"
+                                        style={{ padding: '8px 12px', fontSize: '12px' }}
+                                    >
+                                        <Plus size={14} /> {isPrep ? 'Ajouter une étape de préparation' : 'Ajouter une étape de cuisson'}
+                                    </button>
+                                </div>
+
+                                <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                    {phaseList.length === 0 ? (
+                                        <div style={{ textAlign: 'center', padding: '24px', borderRadius: '12px', background: '#f9fafb', border: '1px dashed #e5e7eb', color: '#9ca3af', fontSize: '13px' }}>
+                                            {isPrep
+                                                ? 'Aucune étape de préparation ajoutée.'
+                                                : 'Aucune étape de cuisson ajoutée (laisser vide si recette sans cuisson).'}
+                                        </div>
+                                    ) : (
+                                        phaseList.map((stepText, idx) => (
+                                            <div
+                                                key={`${phase}-${idx}`}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'flex-start',
+                                                    gap: '10px',
+                                                    padding: '12px',
+                                                    borderRadius: '14px',
+                                                    border: '1px solid #e5e7eb',
+                                                    background: '#fafafa',
+                                                }}
+                                            >
+                                                <div style={{
+                                                    width: '28px', height: '28px', borderRadius: '9px',
+                                                    background: isPrep ? '#6b0103' : '#a30006', color: '#fff',
+                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                    fontSize: '12px', fontWeight: 800, flexShrink: 0, marginTop: '4px',
+                                                }}>
+                                                    {idx + 1}
+                                                </div>
+                                                <textarea
+                                                    rows={2}
+                                                    value={stepText}
+                                                    onChange={(e) => updatePhaseStep(phase, idx, e.target.value)}
+                                                    placeholder={isPrep ? `Étape de préparation ${idx + 1}...` : `Étape de cuisson ${idx + 1}...`}
+                                                    style={{ ...textareaStyle, fontSize: '13px', flex: 1, minHeight: '60px' }}
+                                                />
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => movePhaseStep(phase, idx, 'up')}
+                                                        disabled={idx === 0}
+                                                        title="Monter"
+                                                        style={{
+                                                            width: '30px', height: '28px', borderRadius: '8px',
+                                                            border: '1px solid #e5e7eb', background: '#fff',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            cursor: idx === 0 ? 'not-allowed' : 'pointer', opacity: idx === 0 ? 0.4 : 1,
+                                                        }}
+                                                    >
+                                                        <ArrowUp size={13} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => movePhaseStep(phase, idx, 'down')}
+                                                        disabled={idx === phaseList.length - 1}
+                                                        title="Descendre"
+                                                        style={{
+                                                            width: '30px', height: '28px', borderRadius: '8px',
+                                                            border: '1px solid #e5e7eb', background: '#fff',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            cursor: idx === phaseList.length - 1 ? 'not-allowed' : 'pointer',
+                                                            opacity: idx === phaseList.length - 1 ? 0.4 : 1,
+                                                        }}
+                                                    >
+                                                        <ArrowDown size={13} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => switchStepPhase(phase, idx)}
+                                                        title={isPrep ? 'Basculer vers Cuisson' : 'Basculer vers Préparation'}
+                                                        style={{
+                                                            width: '30px', height: '28px', borderRadius: '8px',
+                                                            border: '1px solid #e5e7eb', background: '#fff',
+                                                            color: isPrep ? '#c2410c' : '#6b0103',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                                            cursor: 'pointer', fontSize: '11px', fontWeight: 800,
+                                                        }}
+                                                    >
+                                                        {isPrep ? <Flame size={13} /> : <ListOrdered size={13} />}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removePhaseStep(phase, idx)}
+                                                        title="Supprimer cette étape"
+                                                        style={{
+                                                            width: '30px', height: '28px', borderRadius: '8px',
+                                                            background: '#fee2e2', color: '#ef4444', border: 'none',
+                                                            display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        <Trash2 size={13} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
 
                 {/* ══ RIGHT COLUMN ══ */}
@@ -921,7 +1020,7 @@ export function RecipeForm() {
                     </div>
 
                     {/* Complétude rapide */}
-                    <div style={{ background: '#fff5f0', borderRadius: '16px', padding: '16px 18px', border: '1px solid #fed7aa' }}>
+                    <div style={{ background: '#fdf2f2', borderRadius: '16px', padding: '16px 18px', border: '1px solid #fed7aa' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                             <Tag size={14} color="var(--primary)" />
                             <span style={{ fontSize: '11px', fontWeight: 800, color: '#9a3412', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Complétion du profil</span>
@@ -939,17 +1038,17 @@ export function RecipeForm() {
                             <div key={f.label} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 0' }}>
                                 <div style={{
                                     width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0,
-                                    background: f.done ? 'var(--primary)' : 'rgba(251, 86, 7, 0.15)',
+                                    background: f.done ? 'var(--primary)' : 'rgba(107, 1, 3, 0.15)',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    color: f.done ? '#fff' : '#fb5607',
+                                    color: f.done ? '#fff' : '#6b0103',
                                 }}>
                                     {f.icon}
                                 </div>
-                                <span style={{ fontSize: '12px', fontWeight: 600, color: f.done ? '#9a3412' : '#fb5607' }}>{f.label}</span>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: f.done ? '#9a3412' : '#6b0103' }}>{f.label}</span>
                                 {f.done && <span style={{ marginLeft: 'auto', fontSize: '10px', fontWeight: 800, color: 'var(--primary)' }}>✓</span>}
                             </div>
                         ))}
-                        <div style={{ marginTop: '12px', height: '6px', borderRadius: '99px', background: 'rgba(251, 86, 7, 0.1)', overflow: 'hidden' }}>
+                        <div style={{ marginTop: '12px', height: '6px', borderRadius: '99px', background: 'rgba(107, 1, 3, 0.1)', overflow: 'hidden' }}>
                             <div style={{
                                 height: '100%', borderRadius: '99px', background: 'var(--primary)',
                                 width: `${([formData.name, formData.image, formData.category, formData.description, formData.region, formData.benefits, formData.ingredients.length > 0, formData.steps.length > 0].filter(Boolean).length / 8) * 100}%`,

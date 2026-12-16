@@ -55,10 +55,10 @@ interface CategoryShare {
   color: string;
 }
 
-const DIST_COLORS = ['#fb5607', '#ff9f43', '#10b981', '#94a3b8'];
+const DIST_COLORS = ['#6b0103', '#ff9f43', '#10b981', '#94a3b8'];
 
 const AVATAR_TONES = [
-  { bg: 'rgba(251, 86, 7, 0.13)', color: '#fb5607' },
+  { bg: 'rgba(107, 1, 3, 0.13)', color: '#6b0103' },
   { bg: 'rgba(16, 185, 129, 0.13)', color: '#059669' },
   { bg: 'rgba(245, 158, 11, 0.14)', color: '#d97706' },
   { bg: 'rgba(59, 130, 246, 0.13)', color: '#2563eb' },
@@ -185,7 +185,7 @@ export function Dashboard() {
           metric: r.difficulty || 'Moyen',
           statusLabel: isNew ? 'Nouvelle recette' : 'Fiche mise à jour',
           statusNote: r.category || 'Catalogue',
-          statusColor: isNew ? '#10b981' : '#fb5607',
+          statusColor: isNew ? '#10b981' : '#6b0103',
           detail: r.category || 'Plat',
           date: r.updated_at,
           to: `/recipes/edit/${r.id}`,
@@ -297,9 +297,9 @@ export function Dashboard() {
       label: 'Recettes',
       value: stats.recipes,
       note: 'publiées',
-      dot: '#fb5607',
+      dot: '#6b0103',
       to: '/recipes',
-      graphic: <AnimatedAreaChart points={sparkPoints} color="#fb5607" />,
+      graphic: <AnimatedAreaChart points={sparkPoints} color="#6b0103" />,
     },
     {
       label: 'Sections actives',
@@ -321,9 +321,9 @@ export function Dashboard() {
       label: 'Suggestions',
       value: stats.contributions,
       note: 'en attente',
-      dot: '#fb5607',
+      dot: '#6b0103',
       to: '/contributions',
-      graphic: <AnimatedDualWaveGraphic color="#fb5607" />,
+      graphic: <AnimatedDualWaveGraphic color="#6b0103" />,
     },
     {
       label: 'Bugs ouverts',

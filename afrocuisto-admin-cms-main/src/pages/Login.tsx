@@ -52,7 +52,7 @@ export function Login() {
         }}>
             {/* Panneau gauche éditorial */}
             <div style={{
-                background: 'radial-gradient(circle at 18% 22%, rgba(251, 86, 7, 0.28), transparent 55%), linear-gradient(155deg, #181615 0%, #121110 100%)',
+                background: 'radial-gradient(circle at 18% 22%, rgba(107, 1, 3, 0.28), transparent 55%), linear-gradient(155deg, #181615 0%, #121110 100%)',
                 color: '#f5f3ef',
                 padding: '48px',
                 display: 'flex',
@@ -69,7 +69,7 @@ export function Login() {
                     />
                     <div>
                         <div style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.02em' }}>
-                            Afro<span style={{ color: '#fb5607' }}>Cuisto</span>
+                            Afro<span style={{ color: '#6b0103' }}>Cuisto</span>
                         </div>
                         <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#a6a098', textTransform: 'uppercase' }}>
                             Studio CMS
@@ -82,7 +82,7 @@ export function Login() {
                         display: 'inline-block',
                         padding: '5px 12px',
                         borderRadius: '999px',
-                        background: 'rgba(251, 86, 7, 0.16)',
+                        background: 'rgba(107, 1, 3, 0.16)',
                         color: '#ff8547',
                         fontSize: '11px',
                         fontWeight: 700,
@@ -108,7 +108,7 @@ export function Login() {
                             const Icon = item.icon;
                             return (
                                 <div key={item.text} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13.5px', fontWeight: 600, color: '#e5e0d8' }}>
-                                    <div style={{ width: 32, height: 32, borderRadius: '9px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fb5607', flexShrink: 0 }}>
+                                    <div style={{ width: 32, height: 32, borderRadius: '9px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b0103', flexShrink: 0 }}>
                                         <Icon size={16} />
                                     </div>
                                     <span>{item.text}</span>

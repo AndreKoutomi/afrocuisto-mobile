@@ -28,6 +28,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -138,6 +140,8 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
 import com.afrocuisto.app.data.model.Ingredient
+import com.afrocuisto.app.data.repository.RECIPE_PHASE_COOKING
+import com.afrocuisto.app.data.repository.RECIPE_PHASE_PREPARATION
 import com.afrocuisto.app.data.repository.RecipePreparationProgress
 import com.afrocuisto.app.data.repository.RecipeProgressRepository
 import com.afrocuisto.app.data.repository.RecipeRepository
@@ -145,9 +149,11 @@ import com.afrocuisto.app.data.repository.ShoppingRepository
 import com.afrocuisto.app.data.repository.UserPreferencesRepository
 import com.afrocuisto.app.data.repository.UserPreferencesState
 import com.afrocuisto.app.service.CookingTimerService
+import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.CookingTimerDockCard
 import com.afrocuisto.app.ui.components.HighResCongratulationsOverlay
 import com.afrocuisto.app.ui.components.RecipeImageOrSkeleton
+import com.afrocuisto.app.ui.components.afroSpringClickable
 import com.afrocuisto.app.ui.components.rememberIsTablet
 import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
 import com.afrocuisto.app.ui.i18n.LocalAppLanguage
@@ -322,9 +328,7 @@ fun RecipeDetailScreen(
 
     val maxStepIndex = (recipe.steps.size - 1).coerceAtLeast(0)
     val initialActiveStep = (savedProgress?.activeStep ?: 0).coerceIn(0, maxStepIndex)
-    val initialCompletedSteps = (savedProgress?.completedStepIndices ?: emptySet()).let { set ->
-        if (recipe.steps.isNotEmpty() && set.size >= recipe.steps.size) set else set - initialActiveStep
-    }
+    val initialCompletedSteps = savedProgress?.completedStepIndices ?: emptySet()
     var activeStep by remember(recipe.id) {
         mutableIntStateOf(initialActiveStep)
     }
@@ -340,25 +344,77 @@ fun RecipeDetailScreen(
     var completedSteps by remember(recipe.id) {
         mutableStateOf(initialCompletedSteps)
     }
+    var showAllIngredients by remember(recipe.id) { mutableStateOf(false) }
+    var activeStepsPhase by remember(recipe.id) { mutableStateOf<RecipeStepsPhase?>(null) }
+    var lastOpenedStepsPhase by remember(recipe.id) {
+        mutableStateOf(
+            when (savedProgress?.activePhase) {
+                RECIPE_PHASE_COOKING -> RecipeStepsPhase.COOKING
+                RECIPE_PHASE_PREPARATION -> RecipeStepsPhase.PREPARATION
+                else -> null
+            }
+        )
+    }
+    val splitSteps = remember(recipe.steps) { splitRecipeSteps(recipe.steps) }
+
+    val openStepsPhase: (RecipeStepsPhase) -> Unit = { targetPhase ->
+        activeStepsPhase = targetPhase
+        lastOpenedStepsPhase = targetPhase
+        val targetSteps = if (targetPhase == RecipeStepsPhase.PREPARATION) {
+            splitSteps.prepSteps
+        } else {
+            splitSteps.cookSteps
+        }
+        val nextInPhase = targetSteps.firstOrNull { it.originalIndex !in completedSteps }?.originalIndex
+            ?: targetSteps.firstOrNull()?.originalIndex
+        if (nextInPhase != null) {
+            activeStep = nextInPhase
+            expandedStep = nextInPhase
+        }
+    }
 
     // Sync state if updated externally from the native notification or in-app notification card
     LaunchedEffect(savedProgress?.updatedAtMillis) {
         val ext = savedProgress ?: return@LaunchedEffect
         val clampedStep = ext.activeStep.coerceIn(0, maxStepIndex)
-        val sanitizedCompleted = if (recipe.steps.isNotEmpty() && ext.completedStepIndices.size >= recipe.steps.size) {
-            ext.completedStepIndices
-        } else {
-            ext.completedStepIndices - clampedStep
-        }
         if (activeStep != clampedStep) activeStep = clampedStep
-        if (completedSteps != sanitizedCompleted) completedSteps = sanitizedCompleted
+        if (completedSteps != ext.completedStepIndices) completedSteps = ext.completedStepIndices
         if (checkedIngredients != ext.checkedIngredientIndices) checkedIngredients = ext.checkedIngredientIndices
         if (servings != ext.servings) servings = ext.servings
+        when (ext.activePhase) {
+            RECIPE_PHASE_COOKING -> lastOpenedStepsPhase = RecipeStepsPhase.COOKING
+            RECIPE_PHASE_PREPARATION -> lastOpenedStepsPhase = RecipeStepsPhase.PREPARATION
+        }
     }
 
-    // Persist preparation progress whenever user checks ingredients or advances steps
-    LaunchedEffect(recipe.id, servings, checkedIngredients, activeStep, completedSteps) {
-        val hasProgress = checkedIngredients.isNotEmpty() || completedSteps.isNotEmpty() || activeStep > 0
+    // Persist preparation/cooking progress whenever user checks ingredients, advances steps, or switches phase
+    LaunchedEffect(
+        recipe.id,
+        servings,
+        checkedIngredients,
+        activeStep,
+        completedSteps,
+        activeStepsPhase,
+        lastOpenedStepsPhase,
+        splitSteps
+    ) {
+        val prepIndices = splitSteps.prepSteps.map { it.originalIndex }
+        val cookIndices = splitSteps.cookSteps.map { it.originalIndex }
+        val phaseToSave = when (activeStepsPhase ?: lastOpenedStepsPhase) {
+            RecipeStepsPhase.COOKING -> RECIPE_PHASE_COOKING
+            RecipeStepsPhase.PREPARATION -> RECIPE_PHASE_PREPARATION
+            null -> when {
+                cookIndices.isNotEmpty() && activeStep in cookIndices ->
+                    RECIPE_PHASE_COOKING
+                prepIndices.isNotEmpty() -> RECIPE_PHASE_PREPARATION
+                cookIndices.isNotEmpty() -> RECIPE_PHASE_COOKING
+                else -> ""
+            }
+        }
+        val hasProgress = activeStepsPhase != null ||
+            checkedIngredients.isNotEmpty() ||
+            completedSteps.isNotEmpty() ||
+            activeStep > 0
         val currentSaved = RecipeProgressRepository.getProgress(recipe.id)
         if (!hasProgress) {
             if (currentSaved != null) {
@@ -370,7 +426,10 @@ fun RecipeDetailScreen(
             currentSaved.servings == servings &&
             currentSaved.checkedIngredientIndices == checkedIngredients &&
             currentSaved.activeStep == activeStep &&
-            currentSaved.completedStepIndices == completedSteps
+            currentSaved.completedStepIndices == completedSteps &&
+            currentSaved.activePhase == phaseToSave &&
+            currentSaved.prepStepIndices == prepIndices &&
+            currentSaved.cookStepIndices == cookIndices
         if (!matchesSaved) {
             RecipeProgressRepository.saveProgress(
                 RecipePreparationProgress(
@@ -382,13 +441,16 @@ fun RecipeDetailScreen(
                     totalIngredients = recipe.ingredients.size,
                     activeStep = activeStep,
                     completedStepIndices = completedSteps,
-                    totalSteps = recipe.steps.size
+                    totalSteps = recipe.steps.size,
+                    activePhase = phaseToSave,
+                    prepStepIndices = prepIndices,
+                    cookStepIndices = cookIndices
                 )
             )
         }
     }
     var isDescriptionExpanded by remember(recipe.id) { mutableStateOf(false) }
-    var isChefSecretExpanded by remember(recipe.id) { mutableStateOf(true) }
+    var isChefSecretExpanded by remember(recipe.id) { mutableStateOf(false) }
     var isNoteInputFocused by remember(recipe.id) { mutableStateOf(false) }
     var showSuccessCelebration by remember(recipe.id) { mutableStateOf(false) }
     LaunchedEffect(showSuccessCelebration) {
@@ -432,8 +494,17 @@ fun RecipeDetailScreen(
             ?: ParsedDuration(1800, "30 min")
     }
 
+    val defaultPrepDuration = remember(recipe.prepTime) {
+        parseDurationFromText(recipe.prepTime)
+            ?: ParsedDuration(900, "15 min")
+    }
+
     var customTimerMinutes by remember(recipe.id) {
         mutableIntStateOf((defaultCookDuration.seconds / 60).coerceIn(1, 240))
+    }
+
+    var customPrepTimerMinutes by remember(recipe.id) {
+        mutableIntStateOf((defaultPrepDuration.seconds / 60).coerceIn(1, 240))
     }
 
     var showLiveUpdatePermissionDialog by remember { mutableStateOf(false) }
@@ -1194,9 +1265,24 @@ fun RecipeDetailScreen(
                     }
                 }
 
-                // Interactive Ingredient Cards
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    recipe.ingredients.forEachIndexed { index, ingredient ->
+                // Interactive Ingredient Cards (max 3 by default + animated "Voir plus")
+                val hasMoreIngredients = recipe.ingredients.size > 3
+                val visibleIngredients = if (showAllIngredients || !hasMoreIngredients) {
+                    recipe.ingredients
+                } else {
+                    recipe.ingredients.take(3)
+                }
+
+                Column(
+                    modifier = Modifier.animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = 0.82f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    visibleIngredients.forEachIndexed { index, ingredient ->
                         val isChecked = index in checkedIngredients
                         val isInCart = ingredient.name.lowercase() in inCartIngredientNames
                         val scaledAmountText = "${scaleIngredientAmount(ingredient.amount, servings)} ${ingredient.unit}".trim()
@@ -1216,6 +1302,56 @@ fun RecipeDetailScreen(
                                 }
                             }
                         )
+                    }
+
+                    if (hasMoreIngredients) {
+                        val chevronRotation by animateFloatAsState(
+                            targetValue = if (showAllIngredients) 180f else 0f,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "ingredientsExpandChevron"
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = AfroOrange,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp)
+                                .afroSpringClickable(
+                                    pressedScale = 0.97f,
+                                    haptic = AfroHapticKind.SELECTION
+                                ) {
+                                    showAllIngredients = !showAllIngredients
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (showAllIngredients) {
+                                        tr("Voir moins", "Show less", "Ver menos")
+                                    } else {
+                                        val extra = recipe.ingredients.size - 3
+                                        tr("Voir plus ($extra autres)", "Show more ($extra more)", "Ver más ($extra más)")
+                                    },
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .rotate(chevronRotation)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1444,166 +1580,72 @@ fun RecipeDetailScreen(
 
     val preparationStepsSection: @Composable () -> Unit = {
                 if (!showBelowFold) {
-                    Spacer(Modifier.height(520.dp))
+                    Spacer(Modifier.height(180.dp))
                 } else {
-                // 5. INTERACTIVE PREPARATION STEPS WITH SMART TIMERS
-                val stepProgressTarget = if (recipe.steps.isEmpty()) {
-                    0f
-                } else {
-                    val byCompleted = completedSteps.size.toFloat() / recipe.steps.size
-                    val byActive = (activeStep + 1).toFloat() / recipe.steps.size
-                    maxOf(byCompleted, byActive)
-                }
-                val animatedStepProgress by animateFloatAsState(
-                    targetValue = stepProgressTarget,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "stepProgress"
-                )
+                    val prepSteps = splitSteps.prepSteps
+                    val cookSteps = splitSteps.cookSteps
+                    val prepCompletedCount = prepSteps.count { it.originalIndex in completedSteps }
+                    val cookCompletedCount = cookSteps.count { it.originalIndex in completedSteps }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
                     Text(
-                        text = "Préparation",
+                        text = tr("Réalisation", "Preparation & Cooking", "Preparación"),
                         color = palette.ink,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    if (recipe.steps.isNotEmpty()) {
-                        Text(
-                            text = if (completedSteps.size == recipe.steps.size) {
-                                "Toutes les étapes terminées"
-                            } else {
-                                "Étape ${activeStep + 1} sur ${recipe.steps.size}"
-                            },
-                            color = if (completedSteps.size == recipe.steps.size) AccentEmerald else palette.muted,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = tr(
+                            "Choisissez l’étape à consulter en détail",
+                            "Choose a phase to view step-by-step instructions",
+                            "Elige la fase para ver los pasos"
+                        ),
+                        color = palette.muted,
+                        fontSize = 12.5.sp
+                    )
+                    Spacer(Modifier.height(14.dp))
 
-                if (recipe.steps.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(palette.border)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(animatedStepProgress)
-                                .height(5.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (completedSteps.size == recipe.steps.size) AccentEmerald else AfroOrange
-                                )
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    recipe.steps.forEachIndexed { index, step ->
-                        val isActive = index == activeStep
-                        val isExpanded = index == expandedStep
-                        val isCompleted = index in completedSteps
-                        val isLastStep = index == recipe.steps.lastIndex
-                        val stepDuration = remember(step) { parseDurationFromText(step) }
-
-                        PreparationStepCard(
-                            stepIndex = index,
-                            isLastStep = isLastStep,
-                            stepText = step,
-                            isActive = isActive,
-                            isExpanded = isExpanded,
-                            isCompleted = isCompleted,
-                            stepDuration = stepDuration,
+                        RecipePhaseLauncherButton(
+                            title = tr("Préparation", "Preparation", "Preparación"),
+                            subtitle = if (prepSteps.isEmpty()) {
+                                "${recipe.prepTime} · 0 étape"
+                            } else {
+                                "${prepSteps.size} ${if (prepSteps.size > 1) "étapes" else "étape"} · ${recipe.prepTime}"
+                            },
+                            completedCount = prepCompletedCount,
+                            totalCount = prepSteps.size,
+                            iconRes = R.drawable.ic_solar_cat_fork_knife_outline,
                             palette = palette,
-                            onToggleExpand = {
+                            modifier = Modifier.weight(1f),
+                            onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                expandedStep = if (expandedStep == index) null else index
+                                openStepsPhase(RecipeStepsPhase.PREPARATION)
+                            }
+                        )
+
+                        RecipePhaseLauncherButton(
+                            title = tr("Cuisson", "Cooking", "Cocción"),
+                            subtitle = if (cookSteps.isEmpty()) {
+                                "${recipe.cookTime} · 0 étape"
+                            } else {
+                                "${cookSteps.size} ${if (cookSteps.size > 1) "étapes" else "étape"} · ${recipe.cookTime}"
                             },
-                            onPreviousStep = {
-                                if (index > 0) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    val prev = index - 1
-                                    completedSteps = completedSteps - prev
-                                    activeStep = prev
-                                    expandedStep = prev
-                                }
-                            },
-                            onNextStep = {
-                                if (isLastStep) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    completedSteps = completedSteps + index
-                                    expandedStep = null
-                                    showSuccessCelebration = true
-                                } else {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    val next = index + 1
-                                    completedSteps = completedSteps + index
-                                    activeStep = next
-                                    expandedStep = next
-                                }
-                            },
-                            onStartStepTimer = { duration ->
-                                startRecipeTimer(
-                                    stepTitle = "Étape ${index + 1} · ${duration.label}",
-                                    seconds = duration.seconds
-                                )
+                            completedCount = cookCompletedCount,
+                            totalCount = cookSteps.size,
+                            iconRes = R.drawable.ic_solar_cat_flame_outline,
+                            palette = palette,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                openStepsPhase(RecipeStepsPhase.COOKING)
                             }
                         )
                     }
                 }
-
-                val allStepsCompleted = recipe.steps.isNotEmpty() && completedSteps.size == recipe.steps.size
-                AnimatedVisibility(
-                    visible = allStepsCompleted && !showSuccessCelebration,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Button(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            completedSteps = emptySet()
-                            activeStep = 0
-                            expandedStep = null
-                        },
-                        shape = RoundedCornerShape(28.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AccentEmerald,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 14.dp)
-                            .height(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Reprendre",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                } // end showBelowFold
     }
 
     val chefSecretsSection: @Composable () -> Unit = {
@@ -2026,8 +2068,8 @@ fun RecipeDetailScreen(
             }
         }
 
-        // 8. SMART CONTEXTUAL FLOATING BOTTOM DOCK
-        if (!isNoteInputFocused) {
+        // 8. SMART CONTEXTUAL FLOATING BOTTOM DOCK (Cart selection or active timer)
+        if (!isNoteInputFocused && (checkedCount > 0 || isTimerActive)) {
             Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -2045,11 +2087,7 @@ fun RecipeDetailScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            val dockMode = when {
-                checkedCount > 0 -> "cart_selection"
-                isTimerActive -> "live_timer"
-                else -> "cook_ready"
-            }
+            val dockMode = if (checkedCount > 0) "cart_selection" else "live_timer"
 
             AnimatedContent(
                 targetState = dockMode,
@@ -2129,164 +2167,123 @@ fun RecipeDetailScreen(
                         }
                     }
 
-                    "live_timer" -> {
+                    else -> {
                         CookingTimerDockCard(
                             timerState = timerState,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-
-                    else -> {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(28.dp),
-                            color = if (isDark) palette.elevatedCard else palette.sheet,
-                            border = BorderStroke(1.dp, palette.border),
-                            shadowElevation = 10.dp
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(AfroOrange.copy(alpha = 0.12f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
-                                            contentDescription = null,
-                                            tint = AfroOrange,
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                    }
-
-                                    Column {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = palette.elevatedCard,
-                                                border = BorderStroke(1.dp, palette.border),
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .clickable(enabled = customTimerMinutes > 1) {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        val step = if (customTimerMinutes > 10) 5 else 1
-                                                        customTimerMinutes = (customTimerMinutes - step).coerceAtLeast(1)
-                                                    }
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Remove,
-                                                        contentDescription = "Réduire la durée",
-                                                        tint = if (customTimerMinutes > 1) palette.ink else palette.muted,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                }
-                                            }
-
-                                            AnimatedContent(
-                                                targetState = customTimerMinutes,
-                                                transitionSpec = {
-                                                    fadeIn(tween(150)).togetherWith(fadeOut(tween(120)))
-                                                },
-                                                label = "customTimerMinCounter"
-                                            ) { mins ->
-                                                Text(
-                                                    text = "$mins min",
-                                                    style = TextStyle(
-                                                        fontFamily = NexaFontFamily,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        fontSize = 15.5.sp,
-                                                        fontFeatureSettings = "tnum"
-                                                    ),
-                                                    color = palette.ink
-                                                )
-                                            }
-
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = palette.elevatedCard,
-                                                border = BorderStroke(1.dp, palette.border),
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .clickable(enabled = customTimerMinutes < 240) {
-                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        val step = if (customTimerMinutes >= 10) 5 else 1
-                                                        customTimerMinutes = (customTimerMinutes + step).coerceAtMost(240)
-                                                    }
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Add,
-                                                        contentDescription = "Augmenter la durée",
-                                                        tint = palette.ink,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = tr("Minuteur cuisson", "Cooking timer", "Temporizador"),
-                                            color = palette.muted,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                }
-
-                                Button(
-                                    onClick = {
-                                        startRecipeTimer(
-                                            stepTitle = "${trLang(currentLang, "Cuisson", "Cooking", "Cocción")} · $customTimerMinutes min",
-                                            seconds = customTimerMinutes * 60
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(28.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = AfroOrange,
-                                        contentColor = Color.White
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                    modifier = Modifier.height(42.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        text = tr("Démarrer", "Start", "Iniciar"),
-                                        color = Color.White,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 13.5.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
+        }
+
+        BackHandler(enabled = activeStepsPhase != null) {
+            activeStepsPhase = null
+        }
+
+        AnimatedVisibility(
+            visible = activeStepsPhase != null,
+            enter = slideInHorizontally(
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
+                initialOffsetX = { it }
+            ) + fadeIn(tween(220)),
+            exit = slideOutHorizontally(
+                animationSpec = tween(220),
+                targetOffsetX = { it }
+            ) + fadeOut(tween(180)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            val phase = activeStepsPhase ?: RecipeStepsPhase.PREPARATION
+            val phaseSteps = if (phase == RecipeStepsPhase.PREPARATION) {
+                splitSteps.prepSteps
+            } else {
+                splitSteps.cookSteps
+            }
+            val canSwitchToCooking = phase == RecipeStepsPhase.PREPARATION && splitSteps.cookSteps.isNotEmpty()
+            val isPrep = phase == RecipeStepsPhase.PREPARATION
+            val phaseTimerMinutes = if (isPrep) customPrepTimerMinutes else customTimerMinutes
+            RecipeStepsPhasePage(
+                phase = phase,
+                recipeName = recipe.name,
+                phaseTime = if (isPrep) recipe.prepTime else recipe.cookTime,
+                steps = phaseSteps,
+                completedSteps = completedSteps,
+                hasCookingPhase = canSwitchToCooking,
+                timerMinutes = phaseTimerMinutes,
+                isTimerActive = isTimerActive,
+                timerState = timerState,
+                isTablet = isTablet,
+                isDark = isDark,
+                palette = palette,
+                onBack = { activeStepsPhase = null },
+                onSwitchToCooking = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    openStepsPhase(RecipeStepsPhase.COOKING)
+                },
+                onAdjustTimerMinutes = { nextMins ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (isPrep) {
+                        customPrepTimerMinutes = nextMins
+                    } else {
+                        customTimerMinutes = nextMins
+                    }
+                },
+                onStartPhaseTimer = { mins ->
+                    val prefix = if (isPrep) {
+                        trLang(currentLang, "Préparation", "Preparation", "Preparación")
+                    } else {
+                        trLang(currentLang, "Cuisson", "Cooking", "Cocción")
+                    }
+                    startRecipeTimer(
+                        stepTitle = "$prefix · $mins min",
+                        seconds = mins * 60
+                    )
+                },
+                onPreviousStep = { posInPhase ->
+                    if (posInPhase > 0) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val prevOrig = phaseSteps[posInPhase - 1].originalIndex
+                        completedSteps = completedSteps - prevOrig
+                        activeStep = prevOrig
+                        expandedStep = prevOrig
+                    }
+                },
+                onNextStep = { posInPhase ->
+                    val origIdx = phaseSteps[posInPhase].originalIndex
+                    val nextCompleted = completedSteps + origIdx
+                    completedSteps = nextCompleted
+                    val isLastInPhase = posInPhase == phaseSteps.lastIndex
+                    if (isLastInPhase) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        activeStep = origIdx
+                        expandedStep = null
+                        if (nextCompleted.size >= recipe.steps.size && recipe.steps.isNotEmpty()) {
+                            showSuccessCelebration = true
+                        }
+                    } else {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val nextOrig = phaseSteps[posInPhase + 1].originalIndex
+                        activeStep = nextOrig
+                        expandedStep = nextOrig
+                    }
+                },
+                onStartStepTimer = { displayNum, duration ->
+                    startRecipeTimer(
+                        stepTitle = "Étape $displayNum · ${duration.label}",
+                        seconds = duration.seconds
+                    )
+                },
+                onResetPhase = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    val phaseIndices = phaseSteps.map { it.originalIndex }.toSet()
+                    completedSteps = completedSteps - phaseIndices
+                    phaseSteps.firstOrNull()?.originalIndex?.let { first ->
+                        activeStep = first
+                        expandedStep = first
+                    }
+                }
+            )
         }
 
         HighResCongratulationsOverlay(
@@ -2799,4 +2796,679 @@ private fun FactDivider(color: Color) {
             .height(38.dp)
             .background(color)
     )
+}
+
+private enum class RecipeStepsPhase {
+    PREPARATION,
+    COOKING
+}
+
+private data class IndexedRecipeStep(
+    val originalIndex: Int,
+    val text: String
+)
+
+private data class SplitRecipeSteps(
+    val prepSteps: List<IndexedRecipeStep>,
+    val cookSteps: List<IndexedRecipeStep>
+)
+
+private val COOKING_STEP_KEYWORDS = listOf(
+    "cuisson", "cuire", "ébullition", "bouillir", "friture", "frire",
+    "mijot", "brais", "grill", "rôt", "vapeur", "étouffée",
+    "chauff", "four", "dorer", "poêle"
+)
+
+private fun splitRecipeSteps(steps: List<String>): SplitRecipeSteps {
+    val prep = mutableListOf<IndexedRecipeStep>()
+    val cook = mutableListOf<IndexedRecipeStep>()
+    steps.forEachIndexed { index, raw ->
+        val trimmed = raw.trim()
+        val cookPrefix = Regex("^\\[Cuisson]\\s*", RegexOption.IGNORE_CASE)
+        val prepPrefix = Regex("^\\[Préparation]\\s*", RegexOption.IGNORE_CASE)
+        when {
+            cookPrefix.containsMatchIn(trimmed) -> {
+                cook.add(IndexedRecipeStep(index, trimmed.replaceFirst(cookPrefix, "").trim()))
+            }
+            prepPrefix.containsMatchIn(trimmed) -> {
+                prep.add(IndexedRecipeStep(index, trimmed.replaceFirst(prepPrefix, "").trim()))
+            }
+            else -> {
+                val titleOrSentence = trimmed.substringBefore(":", trimmed).lowercase()
+                val isCooking = COOKING_STEP_KEYWORDS.any { kw -> titleOrSentence.contains(kw) }
+                val item = IndexedRecipeStep(originalIndex = index, text = trimmed)
+                if (isCooking) cook.add(item) else prep.add(item)
+            }
+        }
+    }
+    return SplitRecipeSteps(prepSteps = prep, cookSteps = cook)
+}
+
+@Composable
+private fun RecipePhaseLauncherButton(
+    title: String,
+    subtitle: String,
+    completedCount: Int,
+    totalCount: Int,
+    iconRes: Int,
+    palette: RecipeDetailPalette,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val allDone = totalCount > 0 && completedCount >= totalCount
+    val containerColor by animateColorAsState(
+        targetValue = if (allDone) AccentEmerald else AfroOrange,
+        animationSpec = tween(250),
+        label = "phaseButtonBg"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = containerColor,
+        modifier = modifier
+            .afroSpringClickable(
+                pressedScale = 0.96f,
+                haptic = AfroHapticKind.SELECTION,
+                onClick = onClick
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = if (allDone) R.drawable.ic_solar_check_linear else iconRes),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                if (totalCount > 0 && completedCount > 0) {
+                    Surface(
+                        shape = ExpressivePillShape,
+                        color = Color.White.copy(alpha = 0.22f)
+                    ) {
+                        Text(
+                            text = "$completedCount/$totalCount",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                } else {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_solar_alt_arrow_right_linear),
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+
+            Column {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = Color.White.copy(alpha = 0.84f),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecipeStepsPhasePage(
+    phase: RecipeStepsPhase,
+    recipeName: String,
+    phaseTime: String,
+    steps: List<IndexedRecipeStep>,
+    completedSteps: Set<Int>,
+    hasCookingPhase: Boolean,
+    timerMinutes: Int,
+    isTimerActive: Boolean,
+    timerState: com.afrocuisto.app.service.TimerState,
+    isTablet: Boolean,
+    isDark: Boolean,
+    palette: RecipeDetailPalette,
+    onBack: () -> Unit,
+    onSwitchToCooking: () -> Unit,
+    onAdjustTimerMinutes: (Int) -> Unit,
+    onStartPhaseTimer: (Int) -> Unit,
+    onPreviousStep: (Int) -> Unit,
+    onNextStep: (Int) -> Unit,
+    onStartStepTimer: (Int, ParsedDuration) -> Unit,
+    onResetPhase: () -> Unit
+) {
+    val phaseTitle = if (phase == RecipeStepsPhase.PREPARATION) {
+        tr("Préparation", "Preparation", "Preparación")
+    } else {
+        tr("Cuisson", "Cooking", "Cocción")
+    }
+    val phaseTimerLabel = if (phase == RecipeStepsPhase.PREPARATION) {
+        tr("Minuteur préparation", "Preparation timer", "Temporizador")
+    } else {
+        tr("Minuteur cuisson", "Cooking timer", "Temporizador")
+    }
+    val completedInPhase = steps.count { it.originalIndex in completedSteps }
+    val allDone = steps.isNotEmpty() && completedInPhase == steps.size
+    val phaseActivePos = remember(steps, completedSteps) {
+        steps.indexOfFirst { it.originalIndex !in completedSteps }
+    }
+    var localExpandedPos by remember(phase, recipeName) {
+        mutableStateOf(phaseActivePos.takeIf { it >= 0 })
+    }
+    LaunchedEffect(phaseActivePos) {
+        localExpandedPos = phaseActivePos.takeIf { it >= 0 }
+    }
+
+    val progressTarget = if (steps.isEmpty()) 0f else completedInPhase.toFloat() / steps.size
+    val animatedProgress by animateFloatAsState(
+        targetValue = progressTarget,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "phaseStepProgress"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.sheet)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            // Top Header Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.elevatedCard,
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .afroSpringClickable(pressedScale = 0.92f, onClick = onBack)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_solar_arrow_left_linear),
+                                contentDescription = "Retour",
+                                tint = palette.ink,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = phaseTitle,
+                            color = palette.ink,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "$recipeName · $phaseTime",
+                            color = palette.muted,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (steps.isNotEmpty()) {
+                    Surface(
+                        shape = ExpressivePillShape,
+                        color = if (allDone) AccentEmerald else AfroOrange
+                    ) {
+                        Text(
+                            text = "$completedInPhase / ${steps.size}",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            if (steps.isNotEmpty()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(palette.border)
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(animatedProgress)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(if (allDone) AccentEmerald else AfroOrange)
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (steps.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = palette.elevatedCard,
+                        border = BorderStroke(1.dp, palette.border),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    id = if (phase == RecipeStepsPhase.COOKING) {
+                                        R.drawable.ic_solar_cat_flame_outline
+                                    } else {
+                                        R.drawable.ic_solar_cat_fork_knife_outline
+                                    }
+                                ),
+                                contentDescription = null,
+                                tint = AfroOrange,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = if (phase == RecipeStepsPhase.COOKING) {
+                                    tr(
+                                        "Aucune étape de cuisson pour cette recette.",
+                                        "No cooking steps for this recipe.",
+                                        "Sin pasos de cocción para esta receta."
+                                    )
+                                } else {
+                                    tr(
+                                        "Aucune étape de préparation distincte.",
+                                        "No separate preparation steps.",
+                                        "Sin pasos de preparación."
+                                    )
+                                },
+                                color = palette.ink,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                } else {
+                    steps.forEachIndexed { posInPhase, stepItem ->
+                        val origIdx = stepItem.originalIndex
+                        val isCompleted = origIdx in completedSteps
+                        val isActive = posInPhase == phaseActivePos
+                        val isExpanded = posInPhase == localExpandedPos
+                        val isLastInPhase = posInPhase == steps.lastIndex
+                        val stepDuration = remember(stepItem.text) { parseDurationFromText(stepItem.text) }
+
+                        PreparationStepCard(
+                            stepIndex = posInPhase,
+                            isLastStep = isLastInPhase,
+                            stepText = stepItem.text,
+                            isActive = isActive,
+                            isExpanded = isExpanded,
+                            isCompleted = isCompleted,
+                            stepDuration = stepDuration,
+                            palette = palette,
+                            onToggleExpand = {
+                                localExpandedPos = if (localExpandedPos == posInPhase) null else posInPhase
+                            },
+                            onPreviousStep = { onPreviousStep(posInPhase) },
+                            onNextStep = { onNextStep(posInPhase) },
+                            onStartStepTimer = { duration ->
+                                onStartStepTimer(posInPhase + 1, duration)
+                            }
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = allDone,
+                        enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (hasCookingPhase) {
+                                Button(
+                                    onClick = onSwitchToCooking,
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AfroOrange,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                ) {
+                                    Text(
+                                        text = tr("Passer à la cuisson", "Proceed to cooking", "Pasar a la cocción"),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.5.sp
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_solar_alt_arrow_right_linear),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                Button(
+                                    onClick = onBack,
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AfroOrange,
+                                        contentColor = Color.White
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_solar_check_linear),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = tr("Retour à la recette", "Back to recipe", "Volver a la receta"),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.5.sp
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, palette.border),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .afroSpringClickable(pressedScale = 0.97f, onClick = onResetPhase)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = null,
+                                        tint = palette.ink,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        text = tr("Recommencer cette phase", "Restart this phase", "Reiniciar esta fase"),
+                                        color = palette.ink,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(104.dp))
+                Spacer(Modifier.navigationBarsPadding())
+            }
+        }
+
+        // Phase Floating Bottom Timer Dock (Preparation Timer on Preparation page, Cooking Timer on Cooking page)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            palette.sheet.copy(alpha = 0f),
+                            palette.sheet.copy(alpha = 0.92f),
+                            palette.sheet
+                        )
+                    )
+                )
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = isTimerActive,
+                modifier = if (isTablet) Modifier.widthIn(max = 520.dp) else Modifier.fillMaxWidth(),
+                transitionSpec = {
+                    (slideInVertically { it / 2 } + fadeIn(tween(220))).togetherWith(
+                        slideOutVertically { it / 2 } + fadeOut(tween(160))
+                    )
+                },
+                label = "phaseTimerDock"
+            ) { running ->
+                if (running) {
+                    CookingTimerDockCard(
+                        timerState = timerState,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    PhaseTimerSetupCard(
+                        label = phaseTimerLabel,
+                        minutes = timerMinutes,
+                        palette = palette,
+                        isDark = isDark,
+                        onDecrement = {
+                            val step = if (timerMinutes > 10) 5 else 1
+                            onAdjustTimerMinutes((timerMinutes - step).coerceAtLeast(1))
+                        },
+                        onIncrement = {
+                            val step = if (timerMinutes >= 10) 5 else 1
+                            onAdjustTimerMinutes((timerMinutes + step).coerceAtMost(240))
+                        },
+                        onStart = { onStartPhaseTimer(timerMinutes) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhaseTimerSetupCard(
+    label: String,
+    minutes: Int,
+    palette: RecipeDetailPalette,
+    isDark: Boolean,
+    onDecrement: () -> Unit,
+    onIncrement: () -> Unit,
+    onStart: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = if (isDark) palette.elevatedCard else palette.sheet,
+        border = BorderStroke(1.dp, palette.border),
+        shadowElevation = 10.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(AfroOrange.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
+                        contentDescription = null,
+                        tint = AfroOrange,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = palette.elevatedCard,
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = minutes > 1, onClick = onDecrement)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Remove,
+                                    contentDescription = "Réduire la durée",
+                                    tint = if (minutes > 1) palette.ink else palette.muted,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+
+                        AnimatedContent(
+                            targetState = minutes,
+                            transitionSpec = {
+                                fadeIn(tween(150)).togetherWith(fadeOut(tween(120)))
+                            },
+                            label = "phaseTimerMinCounter"
+                        ) { mins ->
+                            Text(
+                                text = "$mins min",
+                                style = TextStyle(
+                                    fontFamily = NexaFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.5.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = palette.ink
+                            )
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = palette.elevatedCard,
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = minutes < 240, onClick = onIncrement)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Augmenter la durée",
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = label,
+                        color = palette.muted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            Button(
+                onClick = onStart,
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AfroOrange,
+                    contentColor = Color.White
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.height(42.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = tr("Démarrer", "Start", "Iniciar"),
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.5.sp
+                )
+            }
+        }
+    }
 }
