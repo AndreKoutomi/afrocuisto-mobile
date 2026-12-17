@@ -121,6 +121,7 @@ fun AppNotificationBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 680.dp)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -198,52 +199,56 @@ fun AppNotificationBottomSheet(
                 }
             }
 
-            activeProgress?.let { progress ->
-                ActiveRecipeProgressNotifCard(
-                    progress = progress,
-                    isDark = isDark,
-                    onPreviousStep = { RecipeProgressRepository.previousStep(progress.recipeId) },
-                    onNextStep = { RecipeProgressRepository.advanceStep(progress.recipeId) },
-                    onResume = {
-                        onDismiss()
-                        onOpenRecipe(progress.recipeId)
-                    },
-                    onClear = { RecipeProgressRepository.clearProgress(progress.recipeId) }
-                )
-            }
-
-            if (notifications.isEmpty() && activeProgress == null) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = subtleBg,
-                    border = BorderStroke(1.dp, borderColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Aucune nouvelle notification pour le moment.",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = titleColor
-                        )
-                        Text(
-                            text = "Nouvelles recettes ajoutées, confirmations de commandes et livraisons apparaîtront ici.",
-                            fontSize = 12.5.sp,
-                            lineHeight = 18.sp,
-                            color = subtitleColor
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                activeProgress?.let { progress ->
+                    item(key = "active_progress_${progress.recipeId}") {
+                        ActiveRecipeProgressNotifCard(
+                            progress = progress,
+                            isDark = isDark,
+                            onPreviousStep = { RecipeProgressRepository.previousStep(progress.recipeId) },
+                            onNextStep = { RecipeProgressRepository.advanceStep(progress.recipeId) },
+                            onResume = {
+                                onDismiss()
+                                onOpenRecipe(progress.recipeId)
+                            },
+                            onClear = { RecipeProgressRepository.clearProgress(progress.recipeId) }
                         )
                     }
                 }
-            } else if (notifications.isNotEmpty()) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 470.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+
+                if (notifications.isEmpty() && activeProgress == null) {
+                    item(key = "empty_state") {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = subtleBg,
+                            border = BorderStroke(1.dp, borderColor),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Aucune nouvelle notification pour le moment.",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = titleColor
+                                )
+                                Text(
+                                    text = "Nouvelles recettes ajoutées, confirmations de commandes et livraisons apparaîtront ici.",
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 18.sp,
+                                    color = subtitleColor
+                                )
+                            }
+                        }
+                    }
+                } else {
                     items(notifications, key = { it.id }) { notif ->
                         val matchedRecipe = remember(notif.recipeId, recipes) {
                             notif.recipeId?.let { id -> recipes.find { it.id == id } }

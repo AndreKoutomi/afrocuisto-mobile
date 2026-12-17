@@ -100,6 +100,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -119,6 +120,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import com.afrocuisto.app.R
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -300,16 +303,18 @@ fun AiChefScreen(
         }
     }
 
-    // Continuous 120 FPS frame clock driving AGSL shaders & neural emblem orbits
-    var elapsedClock by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        val startNanos = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { now ->
-                elapsedClock = (now - startNanos) / 1_000_000_000f
-            }
-        }
-    }
+    // Single zero-recomposition clock read strictly inside Draw/graphicsLayer lambdas
+    val ambientTransition = rememberInfiniteTransition(label = "aiChefAmbient")
+    val ambientClockState = ambientTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 62.83185f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "aiChefAmbientClock"
+    )
+    val timeProvider: () -> Float = remember { { ambientClockState.value } }
 
     val voiceDictationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -342,22 +347,23 @@ fun AiChefScreen(
         }
     }
 
-    val canvasTopBg = if (isDark) colorScheme.background else Color(0xFFFFFFFF)
-    val titleColor = if (isDark) colorScheme.onBackground else Color(0xFF1F242D)
-    val mutedColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF6B7280)
+    // Unified Obsidian AI Mode palette matching the Frigo Magique pill portal
+    val obsidianSurface = true
+    val canvasTopBg = Color(0xFF090C14)
+    val titleColor = Color(0xFFF8FAFC)
+    val mutedColor = Color(0xFF94A3B8)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(canvasTopBg)
     ) {
-        // 1. 120 FPS AGSL Volumetric AI Aurora Backdrop reactive to typing, thinking & streaming
+        // 1. Hardware-only Ambient AI Aurora Backdrop (zero shader stall & zero recomposition)
         GeminiActivityGlowBackdrop(
-            timeSeconds = elapsedClock,
+            timeProvider = timeProvider,
             activity = glowActivity,
             typingStrength = (inputText.length / 36f).coerceIn(0f, 1f),
-            impulse = kineticImpulse.value,
-            isDark = isDark,
+            impulseProvider = { kineticImpulse.value },
             modifier = Modifier.fillMaxSize()
         )
 
@@ -366,55 +372,96 @@ fun AiChefScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // 2. Clean Static Header: Back + Non-Selectable "Frigo Magique" Title (Zero SELECT dropdown)
+            // 2. Refined Obsidian Glass Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = {
-                            afroHaptics.navigationTap()
-                            onBack()
-                        }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF141926))
+                            .border(1.dp, Color.White.copy(alpha = 0.09f), CircleShape)
+                            .afroSpringClickable(pressedScale = 0.88f, haptic = AfroHapticKind.SELECTION) {
+                                onBack()
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Retour",
-                            tint = titleColor
+                            tint = titleColor,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF171D2E))
+                                .border(1.dp, Color(0xFF4285F4).copy(alpha = 0.45f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_snowflake_animated),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
 
-                    // Strictly static, non-clickable, non-selectable title
-                    DisableSelection {
-                        Text(
-                            text = "Frigo Magique",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.25).sp,
-                            color = titleColor,
-                            modifier = Modifier.nexaTitleEmphasis()
-                        )
+                        DisableSelection {
+                            Text(
+                                text = "Frigo Magique",
+                                fontSize = 17.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp,
+                                color = titleColor,
+                                modifier = Modifier.nexaTitleEmphasis()
+                            )
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = AfroOrange.copy(alpha = 0.24f),
+                            border = BorderStroke(0.8.dp, AfroOrange.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = "IA",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFFCA5A5),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(end = 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // New Conversation button with tactile spring feedback
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
+                            .background(Color(0xFF141926))
+                            .border(1.dp, Color.White.copy(alpha = 0.09f), CircleShape)
                             .afroSpringClickable(
-                                pressedScale = 0.86f,
+                                pressedScale = 0.88f,
                                 haptic = AfroHapticKind.SELECTION
                             ) {
                                 triggerAiImpulse(0.75f)
@@ -424,32 +471,20 @@ fun AiChefScreen(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(
-                                color = mutedColor.copy(alpha = 0.65f),
-                                radius = size.minDimension * 0.42f,
-                                style = Stroke(
-                                    width = 1.35.dp.toPx(),
-                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
-                                        floatArrayOf(5f, 5f),
-                                        0f
-                                    )
-                                )
-                            )
-                        }
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = "Nouvelle discussion",
                             tint = titleColor,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFF2F3F7))
+                            .background(Color(0xFF141926))
+                            .border(1.dp, Color.White.copy(alpha = 0.09f), CircleShape)
                             .afroSpringClickable(pressedScale = 0.88f, haptic = AfroHapticKind.SELECTION) {
                                 showConversationHistory = true
                             },
@@ -458,22 +493,23 @@ fun AiChefScreen(
                         Icon(
                             imageVector = Icons.Default.History,
                             contentDescription = "Historique des conversations",
-                            tint = AfroOrange,
-                            modifier = Modifier.size(21.dp)
+                            tint = Color(0xFFE2E8F0),
+                            modifier = Modifier.size(18.dp)
                         )
                         if (conversationHistory.isNotEmpty()) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .size(8.dp)
-                                    .background(AfroOrange, CircleShape)
+                                    .padding(6.dp)
+                                    .size(7.dp)
+                                    .background(Color(0xFF4285F4), CircleShape)
                             )
                         }
                     }
                 }
             }
 
-            // 3. Center Stage: Interactive AI Neural Welcome Stage OR Conversational Stream
+            // 3. Center Stage: Interactive AI Welcome Stage OR Conversational Stream
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -492,7 +528,17 @@ fun AiChefScreen(
                             prompts = CURATED_WELCOME_PROMPTS,
                             titleColor = titleColor,
                             mutedColor = mutedColor,
-                            isDark = isDark,
+                            timeProvider = timeProvider,
+                            onIngredientAdd = { ing ->
+                                afroHaptics.selectionTick()
+                                triggerAiImpulse(0.55f)
+                                val trimmed = inputText.trim()
+                                inputText = when {
+                                    trimmed.isEmpty() -> ing
+                                    trimmed.contains(ing, ignoreCase = true) -> trimmed
+                                    else -> "$trimmed, $ing"
+                                }
+                            },
                             onPromptClick = { chip ->
                                 afroHaptics.actionSuccess()
                                 triggerAiImpulse(1f)
@@ -521,10 +567,10 @@ fun AiChefScreen(
                             items(messages, key = { it.id }) { msg ->
                                 GeminiMessageItem(
                                     message = msg,
-                                    timeSeconds = elapsedClock,
+                                    timeProvider = timeProvider,
                                     titleColor = titleColor,
                                     mutedColor = mutedColor,
-                                    isDark = isDark,
+                                    isDark = obsidianSurface,
                                     onRecipeClick = { recipeId ->
                                         afroHaptics.cardPress()
                                         onNavigateToRecipeDetail(recipeId.ifBlank { "P02" })
@@ -549,7 +595,7 @@ fun AiChefScreen(
                 }
             }
 
-            // 4. Unified Floating AI Composer Dock (Chat & Frigo pills removed per specification)
+            // 4. Unified Floating Obsidian AI Composer Dock
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -570,10 +616,10 @@ fun AiChefScreen(
                         isInputFocused = focused
                         if (focused) triggerAiImpulse(0.55f)
                     },
-                    timeSeconds = elapsedClock,
+                    timeProvider = timeProvider,
                     isFocused = isInputFocused,
                     isGenerating = isGenerating,
-                    isDark = isDark,
+                    isDark = obsidianSurface,
                     titleColor = titleColor,
                     mutedColor = mutedColor,
                     onQuickIngredientClick = {
@@ -721,17 +767,16 @@ fun AiChefScreen(
 
 @Composable
 private fun GeminiActivityGlowBackdrop(
-    timeSeconds: Float,
+    timeProvider: () -> Float,
     activity: GeminiGlowActivity,
     typingStrength: Float,
-    impulse: Float,
-    isDark: Boolean,
+    impulseProvider: () -> Float,
     modifier: Modifier = Modifier
 ) {
     val targetActivity by animateFloatAsState(
         targetValue = when (activity) {
-            GeminiGlowActivity.IDLE -> 0.22f
-            GeminiGlowActivity.CHATTING -> 0.35f
+            GeminiGlowActivity.IDLE -> 0.25f
+            GeminiGlowActivity.CHATTING -> 0.36f
             GeminiGlowActivity.TYPING -> 0.62f + 0.22f * typingStrength
             GeminiGlowActivity.THINKING -> 1.0f
         },
@@ -741,225 +786,283 @@ private fun GeminiActivityGlowBackdrop(
 
     val targetReach by animateFloatAsState(
         targetValue = when (activity) {
-            GeminiGlowActivity.IDLE -> 0.42f
-            GeminiGlowActivity.CHATTING -> 0.30f
-            GeminiGlowActivity.TYPING -> 0.52f
-            GeminiGlowActivity.THINKING -> 0.66f
+            GeminiGlowActivity.IDLE -> 0.44f
+            GeminiGlowActivity.CHATTING -> 0.34f
+            GeminiGlowActivity.TYPING -> 0.56f
+            GeminiGlowActivity.THINKING -> 0.72f
         },
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
         label = "aiAuroraReach"
     )
 
-    val darkMix by animateFloatAsState(
-        targetValue = if (isDark) 1f else 0f,
-        animationSpec = tween(350),
-        label = "aiAuroraDark"
-    )
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        GeminiActivityAgslCanvas(
-            timeSeconds = timeSeconds,
-            activityMix = targetActivity,
-            impulse = impulse,
-            reach = targetReach,
-            darkMix = darkMix,
-            isDark = isDark,
-            modifier = modifier
-        )
-    } else {
-        GeminiActivityFallbackCanvas(
-            timeSeconds = timeSeconds,
-            activityMix = targetActivity,
-            impulse = impulse,
-            reach = targetReach,
-            isDark = isDark,
-            modifier = modifier
-        )
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-@Composable
-private fun GeminiActivityAgslCanvas(
-    timeSeconds: Float,
-    activityMix: Float,
-    impulse: Float,
-    reach: Float,
-    darkMix: Float,
-    isDark: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val shader = remember {
-        try {
-            RuntimeShader(FRIGO_MAGIQUE_AI_AURORA_AGSL)
-        } catch (_: Throwable) {
-            null
-        }
-    }
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
-
-    if (shader == null) {
-        GeminiActivityFallbackCanvas(
-            timeSeconds = timeSeconds,
-            activityMix = activityMix,
-            impulse = impulse,
-            reach = reach,
-            isDark = isDark,
-            modifier = modifier
-        )
-        return
-    }
-
-    Canvas(modifier = modifier) {
-        shader.setFloatUniform("iResolution", size.width, size.height)
-        shader.setFloatUniform("iTime", timeSeconds)
-        shader.setFloatUniform("iActivity", activityMix)
-        shader.setFloatUniform("iImpulse", impulse)
-        shader.setFloatUniform("iReach", reach)
-        shader.setFloatUniform("iDark", darkMix)
-        paint.shader = shader
-        drawIntoCanvas { canvas ->
-            canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
-        }
-    }
-}
-
-@Composable
-private fun GeminiActivityFallbackCanvas(
-    timeSeconds: Float,
-    activityMix: Float,
-    impulse: Float,
-    reach: Float,
-    isDark: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val skyBlue = Color(0xFF7CC4FA)
-    val geminiBlue = Color(0xFF4285F4)
-    val violet = Color(0xFF8B5CF6)
-    val alphaMul = (0.45f + 0.45f * activityMix + 0.25f * impulse) * if (isDark) 0.55f else 0.85f
-
+    // Pure native GPU Canvas aurora halos — reads clock only inside Draw scope (0 recompositions)
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val drift = sin(timeSeconds * 1.2f) * 0.12f
+        val t = timeProvider()
+        val imp = impulseProvider()
+        val driftX = sin(t * 0.45f) * 0.08f
+        val driftY = cos(t * 0.38f) * 0.04f
+        val glowAlpha = (0.36f + 0.38f * targetActivity + 0.26f * imp).coerceIn(0.15f, 0.90f)
 
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.0f to Color.Transparent,
-                    (1f - reach).coerceIn(0.2f, 0.85f) to Color.Transparent,
-                    0.82f to skyBlue.copy(alpha = (0.18f * alphaMul).coerceIn(0f, 0.36f)),
-                    1.0f to geminiBlue.copy(alpha = (0.28f * alphaMul).coerceIn(0f, 0.46f))
-                )
-            )
+        // Subtle top atmospheric sapphire halo
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF4285F4).copy(alpha = 0.16f * glowAlpha),
+                    Color.Transparent
+                ),
+                center = Offset(w * (0.25f + driftX), h * 0.12f),
+                radius = w * 0.78f
+            ),
+            radius = w * 0.78f,
+            center = Offset(w * (0.25f + driftX), h * 0.12f)
+        )
+
+        // Warm AfroCuisto crimson/coral accent top-right
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFFEA4335).copy(alpha = 0.11f * glowAlpha),
+                    Color.Transparent
+                ),
+                center = Offset(w * (0.85f - driftX), h * 0.18f),
+                radius = w * 0.65f
+            ),
+            radius = w * 0.65f,
+            center = Offset(w * (0.85f - driftX), h * 0.18f)
+        )
+
+        // Bottom composer horizon aurora (Blue -> Gold -> AfroCuisto Crimson)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF4285F4).copy(alpha = 0.24f * glowAlpha),
+                    Color(0xFF34A853).copy(alpha = 0.10f * glowAlpha),
+                    Color.Transparent
+                ),
+                center = Offset(w * (0.35f + driftX), h * (1.02f - targetReach * 0.16f + driftY)),
+                radius = w * 0.85f
+            ),
+            radius = w * 0.85f,
+            center = Offset(w * (0.35f + driftX), h * (1.02f - targetReach * 0.16f + driftY))
         )
 
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    AfroOrange.copy(alpha = (0.20f * alphaMul).coerceIn(0f, 0.38f)),
-                    violet.copy(alpha = (0.12f * alphaMul).coerceIn(0f, 0.25f)),
+                    AfroOrange.copy(alpha = 0.22f * glowAlpha),
+                    Color(0xFFFBBC05).copy(alpha = 0.08f * glowAlpha),
                     Color.Transparent
                 ),
-                center = Offset(w * (0.76f - drift), h * 0.90f),
-                radius = w * 0.65f
+                center = Offset(w * (0.76f - driftX), h * 0.94f),
+                radius = w * 0.72f
             ),
-            radius = w * 0.65f,
-            center = Offset(w * (0.76f - drift), h * 0.90f)
+            radius = w * 0.72f,
+            center = Offset(w * (0.76f - driftX), h * 0.94f)
         )
     }
 }
 
+private val QUICK_FRIDGE_INGREDIENTS = listOf(
+    "Poulet",
+    "Tomates",
+    "Oignons",
+    "Plantain",
+    "Poisson fumé",
+    "Gombo",
+    "Riz"
+)
+
 /**
- * Interactive AI Neural Constellation Welcome Stage with orbital 4-point Gemini emblem
- * and staggered spring suggestion chips.
+ * Redesigned Obsidian AI Mode Welcome Stage:
+ * Spectral Snowflake Halo Emblem, quick pantry ingredient pills, and 2x2 inspiration bento grid.
  */
 @Composable
 private fun GeminiWelcomeStage(
     prompts: List<WelcomePromptChip>,
     titleColor: Color,
     mutedColor: Color,
-    isDark: Boolean,
+    timeProvider: () -> Float,
+    onIngredientAdd: (String) -> Unit,
     onPromptClick: (WelcomePromptChip) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 22.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        // Centered Glowing AI Mode Snowflake Halo Emblem
+        Box(
+            modifier = Modifier.size(72.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val t = timeProvider()
+                val pulse = 0.94f + 0.06f * sin(t * 1.4f)
+                val sweep = Brush.sweepGradient(
+                    colors = listOf(
+                        Color(0xFF4285F4),
+                        Color(0xFFEA4335),
+                        Color(0xFFFBBC05),
+                        Color(0xFF34A853),
+                        Color(0xFF4285F4)
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF4285F4).copy(alpha = 0.28f),
+                            Color(0xFF6B0103).copy(alpha = 0.14f),
+                            Color.Transparent
+                        )
+                    ),
+                    radius = size.minDimension * 0.56f * pulse
+                )
+                rotate(degrees = (t * 28f) % 360f) {
+                    drawCircle(
+                        brush = sweep,
+                        radius = size.minDimension * 0.42f,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF101524)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_snowflake_animated),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         DisableSelection {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Que cuisinons-nous\naujourd'hui ?",
-                    fontSize = 28.sp,
-                    lineHeight = 35.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    text = "Qu'avez-vous dans\nvotre frigo ?",
+                    fontSize = 27.sp,
+                    lineHeight = 33.sp,
+                    fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.5).sp,
                     color = titleColor,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Listez les ingrédients de votre frigo ou lancez une conversation vocale en direct.",
+                    text = "Sélectionnez vos ingrédients ou posez une question cuisine.",
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp,
                     color = mutedColor,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
+        // Quick Pantry Ingredient Chips
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(horizontal = 4.dp),
             flingBehavior = rememberSmoothFlingBehavior()
         ) {
-            itemsIndexed(prompts) { index, chip ->
+            items(QUICK_FRIDGE_INGREDIENTS) { ing ->
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = if (isDark) Color(0xFF1A1F2B).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.88f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFE2E8F0)
-                    ),
-                    shadowElevation = 0.dp,
-                    modifier = Modifier
-                        .afroStaggeredEntrance(index = index)
-                        .afroSpringClickable(
-                            pressedScale = 0.94f,
-                            haptic = AfroHapticKind.SELECTION
-                        ) { onPromptClick(chip) }
+                    shape = CircleShape,
+                    color = Color(0xFF141A29),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                    modifier = Modifier.afroSpringClickable(
+                        pressedScale = 0.93f,
+                        haptic = AfroHapticKind.SELECTION
+                    ) { onIngredientAdd(ing) }
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
+                    Text(
+                        text = "+ $ing",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFE2E8F0),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // 2x2 Bento Inspiration Grid
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            prompts.chunked(2).forEachIndexed { rowIdx, rowChips ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowChips.forEachIndexed { colIdx, chip ->
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = Color(0xFF111624).copy(alpha = 0.94f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
+                            shadowElevation = 0.dp,
                             modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(chip.accent.copy(alpha = if (isDark) 0.22f else 0.12f)),
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .afroStaggeredEntrance(index = rowIdx * 2 + colIdx)
+                                .afroSpringClickable(
+                                    pressedScale = 0.95f,
+                                    haptic = AfroHapticKind.SELECTION
+                                ) { onPromptClick(chip) }
                         ) {
-                            Icon(
-                                imageVector = chip.icon,
-                                contentDescription = null,
-                                tint = chip.accent,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(chip.accent.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = chip.icon,
+                                        contentDescription = null,
+                                        tint = chip.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = chip.label,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = titleColor,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        lineHeight = 16.sp
+                                    )
+                                    Text(
+                                        text = "Lancer l'idée →",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = mutedColor
+                                    )
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.width(9.dp))
-                        Text(
-                            text = chip.label,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = titleColor.copy(alpha = 0.92f)
-                        )
                     }
                 }
             }
@@ -970,21 +1073,21 @@ private fun GeminiWelcomeStage(
 @Composable
 private fun GeminiFourPointSpark(
     size: Dp,
-    timeSeconds: Float,
+    timeProvider: () -> Float,
     animated: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val rot = if (animated) 8f * sin(timeSeconds * 1.8f) else 0f
-    val pulse = if (animated) 0.95f + 0.08f * sin(timeSeconds * 3.1f) else 1f
-    val sweepAngle = if (animated) timeSeconds * 1.4f else 0f
-
     Canvas(
         modifier = modifier
             .size(size)
             .graphicsLayer {
-                rotationZ = rot
-                scaleX = pulse
-                scaleY = pulse
+                if (animated) {
+                    val t = timeProvider()
+                    rotationZ = 8f * sin(t * 1.8f)
+                    val pulse = 0.95f + 0.08f * sin(t * 3.1f)
+                    scaleX = pulse
+                    scaleY = pulse
+                }
             }
     ) {
         val w = this.size.width
@@ -1003,6 +1106,7 @@ private fun GeminiFourPointSpark(
             close()
         }
 
+        val sweepAngle = if (animated) timeProvider() * 1.4f else 0f
         val startOffset = Offset(
             x = cx + outer * cos(sweepAngle),
             y = cy + outer * sin(sweepAngle)
@@ -1031,7 +1135,7 @@ private fun GeminiFourPointSpark(
 @Composable
 private fun GeminiMessageItem(
     message: AiChefMessage,
-    timeSeconds: Float,
+    timeProvider: () -> Float,
     titleColor: Color,
     mutedColor: Color,
     isDark: Boolean,
@@ -1099,7 +1203,7 @@ private fun GeminiMessageItem(
             ) {
                 GeminiFourPointSpark(
                     size = 22.dp,
-                    timeSeconds = timeSeconds,
+                    timeProvider = timeProvider,
                     animated = message.isThinkingActive || message.isStreaming,
                     modifier = Modifier.padding(top = 3.dp)
                 )
@@ -1111,7 +1215,7 @@ private fun GeminiMessageItem(
                     if (message.isThinkingActive || !message.thoughtSummary.isNullOrBlank()) {
                         GeminiThinkingAccordion(
                             messageId = message.id,
-                            timeSeconds = timeSeconds,
+                            timeProvider = timeProvider,
                             thoughtSummary = message.thoughtSummary.orEmpty(),
                             thinkingDurationMs = message.thinkingDurationMs,
                             isThinkingActive = message.isThinkingActive,
@@ -1230,7 +1334,7 @@ private fun GeminiMessageItem(
 @Composable
 private fun GeminiThinkingAccordion(
     messageId: String,
-    timeSeconds: Float,
+    timeProvider: () -> Float,
     thoughtSummary: String,
     thinkingDurationMs: Long,
     isThinkingActive: Boolean,
@@ -1260,9 +1364,8 @@ private fun GeminiThinkingAccordion(
     } else {
         Color(0xFFF3F7FD)
     }
-    val pulseAlpha = 0.35f + 0.40f * (0.5f + 0.5f * sin(timeSeconds * 4.2f))
     val pillBorder = if (isThinkingActive) {
-        Color(0xFF4285F4).copy(alpha = pulseAlpha)
+        Color(0xFF4285F4).copy(alpha = 0.65f)
     } else if (isDark) {
         Color.White.copy(alpha = 0.10f)
     } else {
@@ -1287,11 +1390,12 @@ private fun GeminiThinkingAccordion(
                 if (isThinkingActive) {
                     // Animated 4-bar neural reasoning wave
                     Canvas(modifier = Modifier.size(width = 16.dp, height = 13.dp)) {
+                        val t = timeProvider()
                         val barCount = 4
                         val step = size.width / (barCount + 1)
                         val cy = size.height * 0.5f
                         for (i in 0 until barCount) {
-                            val amp = 0.32f + 0.68f * abs(sin(timeSeconds * 5.4f - i * 0.65f))
+                            val amp = 0.32f + 0.68f * abs(sin(t * 5.4f - i * 0.65f))
                             val halfH = size.height * 0.44f * amp
                             val x = step * (i + 1)
                             drawLine(
@@ -1459,6 +1563,7 @@ private fun GeminiOrderedCulinaryContent(
     mutedColor: Color,
     isDark: Boolean
 ) {
+    val aiAccent = if (isDark) Color(0xFFFF7B72) else AfroOrange
     val blocks = remember(markdown) { parseCulinaryBlocks(markdown) }
     val pulseTransition = rememberInfiniteTransition(label = "streamCaret")
     val caretAlpha by pulseTransition.animateFloat(
@@ -1520,7 +1625,7 @@ private fun GeminiOrderedCulinaryContent(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.75.sp,
-                            color = AfroOrange
+                            color = aiAccent
                         )
                     }
                 }
@@ -1536,7 +1641,7 @@ private fun GeminiOrderedCulinaryContent(
                                 .padding(top = 8.dp)
                                 .size(5.dp)
                                 .clip(CircleShape)
-                                .background(AfroOrange)
+                                .background(aiAccent)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
@@ -1559,14 +1664,14 @@ private fun GeminiOrderedCulinaryContent(
                                 .padding(top = 1.dp)
                                 .size(22.dp)
                                 .clip(CircleShape)
-                                .background(AfroOrange.copy(alpha = if (isDark) 0.22f else 0.13f)),
+                                .background(aiAccent.copy(alpha = if (isDark) 0.22f else 0.13f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = block.number,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AfroOrange
+                                color = if (isDark) Color(0xFFFEE2E2) else AfroOrange
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
@@ -1579,7 +1684,7 @@ private fun GeminiOrderedCulinaryContent(
                     }
                 }
                 is CulinaryBlock.Callout -> {
-                    val accent = if (block.isPairing) Color(0xFF4285F4) else AfroOrange
+                    val accent = if (block.isPairing) Color(0xFF60A5FA) else aiAccent
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = accent.copy(alpha = if (isDark) 0.13f else 0.08f),
@@ -1684,7 +1789,7 @@ private fun GeminiSuggestedRecipeCard(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp,
-                    color = AfroOrange
+                    color = if (isDark) Color(0xFFFF7B72) else AfroOrange
                 )
                 Text(
                     text = "${recipe.totalTime} • ${recipe.difficulty}",
@@ -1712,13 +1817,13 @@ private fun GeminiSuggestedRecipeCard(
                     items(recipe.usedIngredients) { ing ->
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = AfroOrange.copy(alpha = 0.12f)
+                            color = if (isDark) Color(0xFFFF7B72).copy(alpha = 0.16f) else AfroOrange.copy(alpha = 0.12f)
                         ) {
                             Text(
                                 text = ing.name,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = AfroOrange,
+                                color = if (isDark) Color(0xFFFCA5A5) else AfroOrange,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -1778,7 +1883,7 @@ private fun GeminiComposerPill(
     value: String,
     onValueChange: (String) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
-    timeSeconds: Float,
+    timeProvider: () -> Float,
     isFocused: Boolean,
     isGenerating: Boolean,
     isDark: Boolean,
@@ -1792,13 +1897,13 @@ private fun GeminiComposerPill(
     modifier: Modifier = Modifier
 ) {
     val hasText = value.isNotBlank()
-    val pillBg = if (isDark) Color(0xFF1C2029) else Color.White
+    val pillBg = Color(0xFF111622)
 
     val haloStrength by animateFloatAsState(
         targetValue = when {
             isGenerating -> 0.95f
-            isFocused || hasText -> 0.72f
-            else -> 0.34f
+            isFocused || hasText -> 0.80f
+            else -> 0.45f
         },
         animationSpec = tween(280),
         label = "composerHaloStrength"
@@ -1806,45 +1911,44 @@ private fun GeminiComposerPill(
 
     val actionBg by animateColorAsState(
         targetValue = when {
-            isGenerating -> if (isDark) Color(0xFF2B3242) else Color(0xFF1F242D)
+            isGenerating -> Color(0xFF2B3242)
             hasText -> AfroOrange
-            isDark -> Color(0xFF253047)
-            else -> Color(0xFFE1EEFF)
+            else -> Color(0xFF1E293B)
         },
         animationSpec = tween(220),
         label = "composerActionBg"
     )
-    val actionTint = when {
-        isGenerating -> Color.White
-        hasText -> Color.White
-        isDark -> Color(0xFF93C5FD)
-        else -> Color(0xFF0B3D91)
-    }
+    val actionTint = Color.White
 
-    val sweepAngle = (timeSeconds * (if (isGenerating) 140f else 55f)) % 360f
-    val rad = (sweepAngle * PI / 180.0).toFloat()
-    val gradStart = Offset(500f + 500f * cos(rad), 50f + 50f * sin(rad))
-    val gradEnd = Offset(500f - 500f * cos(rad), 50f - 50f * sin(rad))
-
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(60.dp),
-        shape = RoundedCornerShape(32.dp),
-        color = pillBg,
-        border = BorderStroke(
-            width = if (isFocused || isGenerating) 1.4.dp else 1.dp,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color(0xFF4285F4).copy(alpha = haloStrength),
-                    Color(0xFF38BDF8).copy(alpha = haloStrength * 0.85f),
-                    AfroOrange.copy(alpha = haloStrength * 0.90f),
-                    Color(0xFF8B5CF6).copy(alpha = haloStrength * 0.80f)
-                ),
-                start = gradStart,
-                end = gradEnd
-            )
-        )
+            .height(60.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(pillBg)
+            .drawBehind {
+                val t = timeProvider()
+                val angle = (t * (if (isGenerating) 140f else 48f)) % 360f
+                val rad = (angle * PI / 180.0).toFloat()
+                val start = Offset(size.width * 0.5f + size.width * 0.5f * cos(rad), size.height * 0.5f + size.height * 0.5f * sin(rad))
+                val end = Offset(size.width * 0.5f - size.width * 0.5f * cos(rad), size.height * 0.5f - size.height * 0.5f * sin(rad))
+                val strokePx = if (isFocused || isGenerating) 1.6.dp.toPx() else 1.2.dp.toPx()
+                val rPx = 32.dp.toPx()
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF4285F4).copy(alpha = haloStrength),
+                            Color(0xFFEA4335).copy(alpha = haloStrength * 0.85f),
+                            Color(0xFFFBBC05).copy(alpha = haloStrength * 0.80f),
+                            Color(0xFF34A853).copy(alpha = haloStrength * 0.80f)
+                        ),
+                        start = start,
+                        end = end
+                    ),
+                    cornerRadius = CornerRadius(rPx, rPx),
+                    style = Stroke(width = strokePx)
+                )
+            }
     ) {
         Row(
             modifier = Modifier
@@ -1938,7 +2042,7 @@ private fun GeminiComposerPill(
             ) {
                 if (actionMode == "STOP") {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        rotate(degrees = (timeSeconds * 180f) % 360f) {
+                        rotate(degrees = (timeProvider() * 180f) % 360f) {
                             drawArc(
                                 brush = Brush.sweepGradient(
                                     listOf(Color.Transparent, Color(0xFF7CC4FA), AfroOrange)
@@ -1974,7 +2078,7 @@ private fun GeminiComposerPill(
                             modifier = Modifier.size(19.dp)
                         )
                         else -> AnimatedLiveButtonGlyph(
-                            timeSeconds = timeSeconds,
+                            timeProvider = timeProvider,
                             tint = actionTint,
                             modifier = Modifier.size(21.dp)
                         )
@@ -1991,19 +2095,20 @@ private fun GeminiComposerPill(
  */
 @Composable
 private fun AnimatedLiveButtonGlyph(
-    timeSeconds: Float,
+    timeProvider: () -> Float,
     tint: Color,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
+        val t = timeProvider()
         val w = size.width
         val h = size.height
         val barW = w * 0.135f
         val cr = CornerRadius(barW * 0.5f, barW * 0.5f)
 
-        val h1 = h * (0.28f + 0.12f * (0.5f + 0.5f * sin(timeSeconds * 3.6f)))
-        val h2 = h * (0.48f + 0.18f * (0.5f + 0.5f * sin(timeSeconds * 4.4f + 1.1f)))
-        val h3 = h * (0.30f + 0.14f * (0.5f + 0.5f * sin(timeSeconds * 3.9f + 2.2f)))
+        val h1 = h * (0.28f + 0.12f * (0.5f + 0.5f * sin(t * 3.6f)))
+        val h2 = h * (0.48f + 0.18f * (0.5f + 0.5f * sin(t * 4.4f + 1.1f)))
+        val h3 = h * (0.30f + 0.14f * (0.5f + 0.5f * sin(t * 3.9f + 2.2f)))
 
         drawRoundRect(
             color = tint,

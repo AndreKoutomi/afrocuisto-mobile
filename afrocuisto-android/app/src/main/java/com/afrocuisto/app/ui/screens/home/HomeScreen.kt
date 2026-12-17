@@ -95,6 +95,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -107,6 +108,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import com.afrocuisto.app.ui.components.AfroWindowWidthClass
 import com.afrocuisto.app.ui.components.RecipeImageOrSkeleton
@@ -137,6 +140,7 @@ import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.AfroPullToRefreshBox
 import com.afrocuisto.app.ui.components.AppNotificationBottomSheet
+import com.afrocuisto.app.ui.components.AiModeBorderGlowPill
 import com.afrocuisto.app.ui.components.AppleAiGlowCard
 import com.afrocuisto.app.ui.components.ProductLikeButton
 import com.afrocuisto.app.ui.components.afroCardPressMotion
@@ -161,6 +165,7 @@ fun HomeScreen(
     onNavigateToRecipeDetail: (String) -> Unit,
     onNavigateToCategory: (String) -> Unit = {},
     onNavigateToAiChef: () -> Unit,
+    onNavigateToAiChefWithBounds: ((Rect?) -> Unit)? = null,
     onNavigateToProfile: () -> Unit,
     onNavigateToRecipes: () -> Unit,
     onNavigateToMarket: () -> Unit = {},
@@ -853,7 +858,13 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Home1FridgeBanner(
-                        onClick = onNavigateToAiChef,
+                        onClickWithBounds = { rect ->
+                            if (onNavigateToAiChefWithBounds != null) {
+                                onNavigateToAiChefWithBounds(rect)
+                            } else {
+                                onNavigateToAiChef()
+                            }
+                        },
                         modifier = Modifier
                             .then(if (isTablet) Modifier.widthIn(max = 720.dp) else Modifier)
                             .padding(horizontal = 20.dp)
@@ -1335,108 +1346,80 @@ private fun LiquidGlassBlurLayer(
 }
 @Composable
 private fun Home1FridgeBanner(
-    onClick: () -> Unit,
+    onClickWithBounds: (Rect?) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = isAfroDarkTheme()
-    val cardBg = Color.White
-    val titleColor = Color(0xFF000000)
-    val bodyColor = Color(0xFF111827)
+    var pillBounds by remember { mutableStateOf<Rect?>(null) }
+    val snowflakeTransition = rememberInfiniteTransition(label = "snowflakeSpin")
+    val snowflakeRotation by snowflakeTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 180f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 2200
+                0f at 0 using FastOutSlowInEasing
+                180f at 800
+                180f at 2200
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "snowflakeRotate"
+    )
+    val snowflakeScale by snowflakeTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 2200
+                1f at 0 using FastOutSlowInEasing
+                0.92f at 400 using FastOutSlowInEasing
+                1f at 800
+                1f at 2200
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "snowflakeScale"
+    )
 
-    // Outer container reserves 17.dp top space so the 3D fridge pops above the card just like FigCraft
-    Box(
-        modifier = modifier.fillMaxWidth()
-    ) {
-        AppleAiGlowCard(
-            onClick = onClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 17.dp)
-                .heightIn(min = 124.dp),
-            cornerRadius = 28.dp,
-            containerColor = cardBg,
-            isDark = isDark,
-            showInternalAurora = false
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 90.dp, end = 12.dp, top = 11.dp, bottom = 12.dp)
-            ) {
-                // Top-right orange magic wand button (scaled from FigCraft 78.25x78.25, radius 26.7)
-                Surface(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .align(Alignment.TopEnd),
-                    shape = RoundedCornerShape(10.dp),
-                    color = AfroOrange,
-                    shadowElevation = 3.dp
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_solar_magic_stick_linear),
-                            contentDescription = "Ouvrir Frigo Magique",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                // Text stack aligned to FigCraft proportions (single-line orange headline below button height)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
-                ) {
-                    Text(
-                        text = tr("Frigo Magique", "Magic Fridge", "Nevera Mágica"),
-                        color = titleColor,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(end = 36.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(5.dp))
-
-                    Text(
-                        text = tr("Que cuisiner avec vos restes ?", "What to cook with your leftovers?", "¿Qué cocinar con tus sobras?"),
-                        color = AfroOrange,
-                        fontSize = 14.sp,
-                        lineHeight = 17.sp,
-                        letterSpacing = (-0.25).sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = tr(
-                            "Trouvez à l'aide de l'IA des recettes toutes adaptées à ce que vous avez dans votre frigo. Ici tout s'utilise et votre frigo ne s'en plaint pas.",
-                            "Use AI to find recipes tailored to what is in your fridge. Everything gets used and nothing goes to waste.",
-                            "Encuentra con IA recetas adaptadas a lo que tienes en tu nevera. Aquí todo se aprovecha."
-                        ),
-                        color = bodyColor,
-                        fontSize = 9.5.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+    AiModeBorderGlowPill(
+        onClick = { onClickWithBounds(pillBounds) },
+        modifier = modifier
+            .fillMaxWidth()
+            .height(68.dp)
+            .onGloballyPositioned { coords ->
+                pillBounds = coords.boundsInRoot()
             }
-        }
-
-        // Foreground 3D Fridge overlapping top edge of white card (matches FigCraft layer stack)
-        Image(
-            painter = painterResource(id = R.drawable.img_frigo_magique),
-            contentDescription = "Frigo Magique",
-            contentScale = ContentScale.Fit,
+    ) {
+        Row(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 11.dp, bottom = 7.dp)
-                .width(68.dp)
-                .height(134.dp)
-        )
+                .fillMaxSize()
+                .padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_snowflake_animated),
+                contentDescription = "Ouvrir Frigo Magique",
+                tint = Color.White,
+                modifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer {
+                        rotationZ = snowflakeRotation
+                        scaleX = snowflakeScale
+                        scaleY = snowflakeScale
+                    }
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = tr("Frigo Magique", "Magic Fridge", "Nevera Mágica"),
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.3).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

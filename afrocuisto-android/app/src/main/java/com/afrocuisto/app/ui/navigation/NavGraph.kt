@@ -3,6 +3,7 @@ package com.afrocuisto.app.ui.navigation
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -52,9 +53,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -86,6 +89,7 @@ import com.afrocuisto.app.data.repository.UserPreferencesRepository
 import com.afrocuisto.app.data.repository.UserPreferencesState
 import com.afrocuisto.app.service.CookingTimerService
 import com.afrocuisto.app.ui.components.AdaptiveCenteredContainer
+import com.afrocuisto.app.ui.components.AiModeLiquidPortalOverlay
 import com.afrocuisto.app.ui.components.ConnectivityBanner
 import com.afrocuisto.app.ui.components.InteractiveTimerPill
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
@@ -279,6 +283,36 @@ fun NavGraph(
         displayedRecipeId = activeRecipeId
     }
 
+    var isAiChefOpen by rememberSaveable { mutableStateOf(false) }
+    var keepAiPortalMounted by remember { mutableStateOf(false) }
+    var aiChefAnchorRect by remember { mutableStateOf<Rect?>(null) }
+    val aiPortalAnim = remember { Animatable(if (isAiChefOpen) 1f else 0f) }
+
+    LaunchedEffect(isAiChefOpen) {
+        if (isAiChefOpen) {
+            keepAiPortalMounted = true
+            aiPortalAnim.snapTo(0f)
+            // Wait two vsync frames for initial AiChef composition before starting slow liquid spring
+            repeat(2) { withFrameNanos { } }
+            aiPortalAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.72f,
+                    stiffness = 78f
+                )
+            )
+        } else if (keepAiPortalMounted) {
+            aiPortalAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.86f,
+                    stiffness = 140f
+                )
+            )
+            keepAiPortalMounted = false
+        }
+    }
+
     fun closeRecipeDetail(withHaptic: Boolean = true) {
         dismissKeyboard()
         if (withHaptic) haptics.navigationTap()
@@ -292,9 +326,23 @@ fun NavGraph(
         activeRecipeId = recipeId
     }
 
+    fun openAiChef(anchorRect: Rect? = null) {
+        dismissKeyboard()
+        haptics.navigationTap()
+        aiChefAnchorRect = anchorRect
+        isAiChefOpen = true
+    }
+
+    fun closeAiChef(withHaptic: Boolean = true) {
+        dismissKeyboard()
+        if (withHaptic) haptics.navigationTap()
+        isAiChefOpen = false
+    }
+
     fun switchBottomTab(route: String) {
         dismissKeyboard()
         activeRecipeId = null
+        isAiChefOpen = false
         navController.navigate(route) {
             popUpTo(Screen.Home.route) { saveState = true }
             launchSingleTop = true
@@ -400,6 +448,7 @@ fun NavGraph(
     val isRecipeDetailOpen = activeRecipeId != null
 
     val isDarkSystemBarRoute = showSplash ||
+        isAiChefOpen ||
         currentRoute == Screen.Login.route ||
         currentRoute == Screen.Register.route
     LaunchedEffect(isDarkSystemBarRoute) {
@@ -458,6 +507,10 @@ fun NavGraph(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        val p = aiPortalAnim.value.coerceIn(0f, 1f)
+                        val s = 1f - 0.045f * p
+                        scaleX = s
+                        scaleY = s
                         translationX = -recipeOverlayParallax * size.width * 0.22f
                     }
             ) {
@@ -522,8 +575,10 @@ fun NavGraph(
                                     navController.navigate(Screen.CategoryRecipes.createRoute(categoryId))
                                 },
                                 onNavigateToAiChef = {
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.AiChef.route)
+                                    openAiChef(null)
+                                },
+                                onNavigateToAiChefWithBounds = { rect ->
+                                    openAiChef(rect)
                                 },
                                 onNavigateToProfile = {
                                     haptics.navigationTap()
@@ -721,8 +776,7 @@ fun NavGraph(
                                     navigateToMarketTab()
                                 },
                                 onNavigateToAiChef = {
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.AiChef.route)
+                                    openAiChef(null)
                                 },
                                 onNavigateToLogin = {
                                     haptics.navigationTap()
@@ -776,20 +830,42 @@ fun NavGraph(
                     if (isTablet) {
                         TabletFloatingNavBar(
                             currentRoute = currentRoute,
-                            onNavigate = { route -> if (showBottomBar && !isRecipeDetailOpen) switchBottomTab(route) },
+                            onNavigate = { route -> if (showBottomBar && !isRecipeDetailOpen && !isAiChefOpen) switchBottomTab(route) },
                             onOpenAiChef = {
-                                if (showBottomBar && !isRecipeDetailOpen) navController.navigate(Screen.AiChef.route)
+                                if (showBottomBar && !isRecipeDetailOpen) openAiChef(null)
                             },
                             marketBadgeCount = pendingMarketCount
                         )
                     } else {
                         CustomBottomNavBar(
                             currentRoute = currentRoute,
-                            onNavigate = { route -> if (showBottomBar && !isRecipeDetailOpen) switchBottomTab(route) },
+                            onNavigate = { route -> if (showBottomBar && !isRecipeDetailOpen && !isAiChefOpen) switchBottomTab(route) },
                             onOpenAiChef = {
-                                if (showBottomBar && !isRecipeDetailOpen) navController.navigate(Screen.AiChef.route)
+                                if (showBottomBar && !isRecipeDetailOpen) openAiChef(null)
                             },
                             marketBadgeCount = pendingMarketCount
+                        )
+                    }
+                }
+            }
+
+            // Hardware-accelerated Bounce Liquid Blur Open overlay blooming directly out of the Frigo Magique pill
+            if (keepAiPortalMounted || isAiChefOpen) {
+                AiModeLiquidPortalOverlay(
+                    progressProvider = { aiPortalAnim.value },
+                    anchorRect = aiChefAnchorRect,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    BackHandler(enabled = isAiChefOpen && !isRecipeDetailOpen) {
+                        closeAiChef(withHaptic = true)
+                    }
+                    AdaptiveCenteredContainer(maxWidth = 860.dp) {
+                        AiChefScreen(
+                            onBack = { closeAiChef(withHaptic = true) },
+                            repository = aiChefRepository,
+                            onNavigateToRecipeDetail = { recipeId ->
+                                openRecipeDetail(recipeId)
+                            }
                         )
                     }
                 }
