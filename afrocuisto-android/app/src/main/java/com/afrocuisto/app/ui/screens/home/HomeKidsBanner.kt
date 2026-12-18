@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -88,7 +89,7 @@ fun HomeKidsBanner(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .height(156.dp)
+            .heightIn(min = 164.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(bg)
             .afroSpringClickable(
@@ -101,13 +102,13 @@ fun HomeKidsBanner(
                 model = effectiveImage,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.matchParentSize()
             )
         }
 
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .background(
                     Brush.horizontalGradient(
                         0.0f to bg,
@@ -119,48 +120,47 @@ fun HomeKidsBanner(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .fillMaxWidth()
+                .padding(18.dp)
         ) {
-            Column {
-                if (config.badge.isNotBlank()) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.24f)
-                    ) {
-                        Text(
-                            text = config.badge,
-                            color = Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
+            if (config.badge.isNotBlank()) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.24f)
+                ) {
+                    Text(
+                        text = config.badge,
+                        color = Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
                 }
-
-                Text(
-                    text = title,
-                    color = Color.White,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 24.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = config.subtitle,
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 210.dp)
-                )
+                Spacer(modifier = Modifier.height(6.dp))
             }
+
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.ExtraBold,
+                lineHeight = 25.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = config.subtitle,
+                color = Color.White.copy(alpha = 0.92f),
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 220.dp)
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             Surface(
                 shape = CircleShape,
@@ -168,7 +168,7 @@ fun HomeKidsBanner(
                 shadowElevation = 2.dp
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -176,7 +176,9 @@ fun HomeKidsBanner(
                         text = config.buttonLabel,
                         color = Color(0xFF1E1E2D),
                         fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_alt_arrow_right_linear),

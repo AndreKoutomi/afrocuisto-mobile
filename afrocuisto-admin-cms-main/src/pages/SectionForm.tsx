@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { supabaseAdmin } from '../lib/supabase';
+import { supabase, supabaseAdmin } from '../lib/supabase';
 import { AdminSelect } from '../components/AdminSelect';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Save, Search, Utensils, CheckCircle2 } from '../components/SolarIcons';
+import { ArrowLeft, Save, Search, Utensils, CheckCircle2, ImagePlus, X } from '../components/SolarIcons';
 import { APP_SECTION_TYPES, getAppSectionTypeMeta } from '../lib/sectionTypes';
 import { TitleStyleEditor } from '../components/TitleStyleEditor';
 import {
@@ -38,6 +38,7 @@ export function SectionForm() {
     const [itemIds, setItemIds] = useState<string[]>([]);
     const [titleStyle, setTitleStyle] = useState<TitleStyleConfig>({ ...DEFAULT_TITLE_STYLE });
     const [kidsBanner, setKidsBanner] = useState<KidsBannerConfig>({ ...DEFAULT_KIDS_BANNER });
+    const [uploadingBannerImage, setUploadingBannerImage] = useState(false);
 
     const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
@@ -85,6 +86,28 @@ export function SectionForm() {
         setItemIds(prev =>
             prev.includes(recipeId) ? prev.filter(x => x !== recipeId) : [...prev, recipeId]
         );
+    };
+
+    const handleKidsBannerImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+        const filePath = `kids_banner_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        setUploadingBannerImage(true);
+        try {
+            const { error: uploadError } = await supabaseAdmin.storage
+                .from('recipe-images')
+                .upload(filePath, file, { contentType: file.type || 'image/jpeg' });
+            if (uploadError) throw uploadError;
+            const { data } = supabase.storage.from('recipe-images').getPublicUrl(filePath);
+            setKidsBanner(prev => ({ ...prev, imageUrl: data.publicUrl }));
+        } catch (err) {
+            console.error('Upload banner image error:', err);
+            alert("Erreur lors du téléchargement de l'image.");
+        } finally {
+            setUploadingBannerImage(false);
+            e.target.value = '';
+        }
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -278,14 +301,71 @@ export function SectionForm() {
                         </div>
 
                         <div>
-                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>URL de l'image (optionnel)</label>
-                            <input
-                                type="text"
-                                value={kidsBanner.imageUrl}
-                                onChange={e => setKidsBanner(prev => ({ ...prev, imageUrl: e.target.value }))}
-                                placeholder="https://..."
-                                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #e5e7eb', fontSize: '13px', boxSizing: 'border-box' }}
-                            />
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>Image de la bannière (optionnel)</label>
+                            {kidsBanner.imageUrl ? (
+                                <div style={{ position: 'relative', display: 'inline-block', borderRadius: '14px', overflow: 'hidden', border: '1px solid #e5e7eb' }}>
+                                    <img
+                                        src={kidsBanner.imageUrl}
+                                        alt="Aperçu bannière"
+                                        style={{ width: '240px', height: '120px', objectFit: 'cover', display: 'block' }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setKidsBanner(prev => ({ ...prev, imageUrl: '' }))}
+                                        title="Retirer l'image"
+                                        style={{
+                                            position: 'absolute',
+                                            top: '8px',
+                                            right: '8px',
+                                            width: '28px',
+                                            height: '28px',
+                                            borderRadius: '999px',
+                                            border: 'none',
+                                            background: 'rgba(17, 24, 39, 0.78)',
+                                            color: '#fff',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                </div>
+                            ) : (
+                                <label style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '8px',
+                                    padding: '22px 16px',
+                                    background: '#fafafa',
+                                    border: '2px dashed #e5e7eb',
+                                    borderRadius: '14px',
+                                    cursor: 'pointer',
+                                }}>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleKidsBannerImageUpload}
+                                        style={{ display: 'none' }}
+                                    />
+                                    {uploadingBannerImage ? (
+                                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#6b7280' }}>Téléchargement...</span>
+                                    ) : (
+                                        <>
+                                            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                <ImagePlus size={20} color="#9ca3af" />
+                                            </div>
+                                            <div style={{ textAlign: 'center' }}>
+                                                <div style={{ fontSize: '13px', fontWeight: 700, color: '#374151' }}>Cliquer pour uploader une image</div>
+                                                <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '2px' }}>JPG, PNG, WEBP</div>
+                                            </div>
+                                        </>
+                                    )}
+                                </label>
+                            )}
                         </div>
 
                         <div>
