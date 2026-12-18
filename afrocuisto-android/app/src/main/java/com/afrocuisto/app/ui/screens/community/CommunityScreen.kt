@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -655,7 +657,7 @@ private fun CommunityPostCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(7.dp))
-                    Text("${post.commentsCount} commentaires", color = secondary, fontSize = 12.5.sp)
+                    AutoFitButtonText("${post.commentsCount} commentaires", color = secondary, fontSize = 12.5.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onShare, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp)) {
@@ -666,7 +668,7 @@ private fun CommunityPostCard(
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(if (post.sharesCount > 0) "${post.sharesCount}" else "Partager", color = secondary, fontSize = 12.5.sp)
+                    AutoFitButtonText(if (post.sharesCount > 0) "${post.sharesCount}" else "Partager", color = secondary, fontSize = 12.5.sp)
                 }
             }
         }
@@ -871,7 +873,7 @@ private fun CreatePostSheet(
                     modifier = Modifier.size(17.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Publier", fontWeight = FontWeight.Bold)
+                AutoFitButtonText("Publier", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1035,7 +1037,7 @@ private fun EmptyCommunityState(
             Text("Partagez une recette, une question ou une petite victoire en cuisine.", color = secondary, fontSize = 12.sp)
             Spacer(Modifier.height(14.dp))
             TextButton(onClick = if (filter == "all") onCreate else onClearSearch) {
-                Text(if (filter == "all") "Créer une publication" else "Voir tout le fil", color = AfroOrange, fontWeight = FontWeight.Bold)
+                AutoFitButtonText(if (filter == "all") "Créer une publication" else "Voir tout le fil", color = AfroOrange, fontWeight = FontWeight.Bold)
             }
         }
     }

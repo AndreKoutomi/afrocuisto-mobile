@@ -1213,15 +1213,6 @@ private fun GeminiWelcomeStage(
                     color = titleColor,
                     textAlign = TextAlign.Center
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Sélectionnez vos ingrédients ou posez une question cuisine.",
-                    fontSize = 13.5.sp,
-                    lineHeight = 19.sp,
-                    color = mutedColor,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 14.dp)
-                )
             }
         }
 

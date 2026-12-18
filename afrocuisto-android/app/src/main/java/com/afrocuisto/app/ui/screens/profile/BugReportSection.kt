@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.profile
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -596,7 +598,7 @@ internal fun BugReportSubPage(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.2.dp
                                 )
-                                Text(
+                                AutoFitButtonText(
                                     text = "Envoi en cours...",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
@@ -609,7 +611,7 @@ internal fun BugReportSubPage(
                                     tint = Color.White,
                                     modifier = Modifier.size(19.dp)
                                 )
-                                Text(
+                                AutoFitButtonText(
                                     text = "Rapport envoyé avec succès !",
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 14.sp
@@ -622,7 +624,7 @@ internal fun BugReportSubPage(
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text(
+                                AutoFitButtonText(
                                     text = "Envoyer le rapport de bug",
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 14.sp

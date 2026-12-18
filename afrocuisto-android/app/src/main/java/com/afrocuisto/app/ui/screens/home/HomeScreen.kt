@@ -133,6 +133,7 @@ import com.afrocuisto.app.ui.i18n.tr
 import com.afrocuisto.app.ui.i18n.translateCategory
 import com.afrocuisto.app.ui.i18n.translateDifficulty
 import com.afrocuisto.app.data.model.Recipe
+import com.afrocuisto.app.ui.components.AutoFitButtonText
 import com.afrocuisto.app.data.model.compactPrepTime
 import com.afrocuisto.app.data.repository.AppNotificationCenter
 import com.afrocuisto.app.data.repository.HomeSection
@@ -1394,6 +1395,7 @@ private fun Home1FridgeBanner(
 
     AiModeBorderGlowPill(
         onClick = { onClickWithBounds(pillBounds) },
+        containerColor = AfroOrange,
         modifier = modifier
             .widthIn(min = 208.dp, max = 268.dp)
             .height(58.dp)
@@ -1421,14 +1423,12 @@ private fun Home1FridgeBanner(
                     }
             )
             Spacer(modifier = Modifier.width(10.dp))
-            Text(
+            AutoFitButtonText(
                 text = tr("Frigo Magique", "Magic Fridge", "Nevera Mágica"),
                 color = Color.White,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.3).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                letterSpacing = (-0.3).sp
             )
         }
     }

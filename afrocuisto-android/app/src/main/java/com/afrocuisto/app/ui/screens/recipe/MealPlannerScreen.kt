@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -212,11 +214,6 @@ fun MealPlannerScreen(
                         fontWeight = FontWeight.ExtraBold,
                         color = titleColor,
                         modifier = Modifier.nexaTitleEmphasis()
-                    )
-                    Text(
-                        text = tr("Organisez vos recettes par jour", "Plan your recipes by day", "Organiza tus recetas por día"),
-                        fontSize = 12.sp,
-                        color = mutedColor
                     )
                 }
             }
@@ -532,7 +529,7 @@ fun MealPlannerScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
+                            AutoFitButtonText(
                                 text = tr("Ajouter", "Add", "Añadir"),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -839,7 +836,7 @@ fun MealPlannerScreen(
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {
-                    Text(
+                    AutoFitButtonText(
                         text = tr("Supprimer", "Remove", "Eliminar"),
                         color = Color.White,
                         fontWeight = FontWeight.Bold
@@ -848,7 +845,7 @@ fun MealPlannerScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteEntry = null }) {
-                    Text(
+                    AutoFitButtonText(
                         text = tr("Annuler", "Cancel", "Cancelar"),
                         color = mutedColor,
                         fontWeight = FontWeight.Bold
@@ -909,7 +906,7 @@ fun MealPlannerScreen(
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
                 ) {
-                    Text(
+                    AutoFitButtonText(
                         text = tr("Vider", "Clear", "Vaciar"),
                         color = Color.White,
                         fontWeight = FontWeight.Bold
@@ -918,7 +915,7 @@ fun MealPlannerScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearDayConfirm = false }) {
-                    Text(
+                    AutoFitButtonText(
                         text = tr("Annuler", "Cancel", "Cancelar"),
                         color = mutedColor,
                         fontWeight = FontWeight.Bold
@@ -1529,7 +1526,7 @@ private fun AddMealRecipeBottomSheet(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(7.dp))
-                Text(
+                AutoFitButtonText(
                     text = tr("Terminer", "Done", "Listo"),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,

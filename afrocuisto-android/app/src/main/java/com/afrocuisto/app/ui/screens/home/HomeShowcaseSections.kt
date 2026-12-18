@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
 import com.afrocuisto.app.data.model.Recipe
+import com.afrocuisto.app.ui.components.AutoFitButtonText
 import com.afrocuisto.app.data.model.compactPrepTime
 import com.afrocuisto.app.ui.components.AfroWindowWidthClass
 import com.afrocuisto.app.ui.components.ProductLikeButton
@@ -585,7 +586,7 @@ private fun DailyMenuCard(
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
+                                    AutoFitButtonText(
                                         text = "Voir la recette",
                                         color = Color.White,
                                         fontSize = 13.sp,

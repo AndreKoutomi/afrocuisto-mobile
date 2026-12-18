@@ -1,11 +1,15 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -31,6 +35,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -72,7 +77,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -127,6 +140,127 @@ import kotlinx.coroutines.launch
 import java.security.MessageDigest
 
 private val ExtraEmerald = Color(0xFFA30006)
+
+@Composable
+fun RecipeHeroVideoSlide(
+    recipe: Recipe,
+    isPlaying: Boolean,
+    onPlayingChange: (Boolean) -> Unit,
+    bottomControlsPadding: Dp = 38.dp,
+    modifier: Modifier = Modifier
+) {
+    val rawUrl = recipe.videoUrl?.trim().orEmpty()
+    val hasVideo = rawUrl.isNotBlank()
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        if (isPlaying && hasVideo) {
+            val youtubeId = remember(rawUrl) { extractYouTubeVideoId(rawUrl) }
+            if (youtubeId != null) {
+                InAppYouTubePlayer(
+                    videoId = youtubeId,
+                    onClose = { onPlayingChange(false) },
+                    bottomControlsPadding = bottomControlsPadding,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    InAppNativeVideoPlayer(
+                        videoUrl = rawUrl,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 16.dp, bottom = bottomControlsPadding)
+                            .clickable { onPlayingChange(false) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Fermer la vidéo",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = tr("Fermer", "Close", "Cerrar"),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (hasVideo) Modifier.clickable { onPlayingChange(true) } else Modifier)
+            ) {
+                RecipeImageOrSkeleton(
+                    model = recipe.image,
+                    contentDescription = recipe.name,
+                    contentScale = ContentScale.Crop,
+                    iconSize = 44.dp,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.35f),
+                                    Color.Black.copy(alpha = 0.72f)
+                                )
+                            )
+                        )
+                )
+
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (hasVideo) AfroOrange else Color.White.copy(alpha = 0.24f),
+                        modifier = Modifier.size(62.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Lire la vidéo",
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = if (hasVideo) {
+                            tr("Lancer la vidéo de cuisson", "Play cooking video", "Reproducir video de cocina")
+                        } else {
+                            tr("Vidéo bientôt disponible", "Video coming soon", "Video disponible pronto")
+                        },
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun RecipeCookingVideoSection(
@@ -185,6 +319,8 @@ fun RecipeCookingVideoSection(
                         if (youtubeId != null) {
                             InAppYouTubePlayer(
                                 videoId = youtubeId,
+                                onClose = { isPlaying = false },
+                                bottomControlsPadding = 14.dp,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
@@ -299,9 +435,25 @@ fun RecipeCookingVideoSection(
 @Composable
 private fun InAppYouTubePlayer(
     videoId: String,
+    onClose: () -> Unit,
+    bottomControlsPadding: Dp = 38.dp,
     modifier: Modifier = Modifier
 ) {
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var isReady by remember(videoId) { mutableStateOf(false) }
+    var isPlaying by remember(videoId) { mutableStateOf(true) }
+    var isMuted by remember(videoId) { mutableStateOf(false) }
+    var currentSec by remember(videoId) { mutableStateOf(0f) }
+    var durationSec by remember(videoId) { mutableStateOf(0f) }
+    var showControls by remember(videoId) { mutableStateOf(true) }
+
+    LaunchedEffect(showControls, isPlaying, isReady) {
+        if (showControls && isPlaying && isReady) {
+            delay(3000L)
+            showControls = false
+        }
+    }
+
     val embedHtml = remember(videoId) {
         """
         <!DOCTYPE html>
@@ -310,16 +462,63 @@ private fun InAppYouTubePlayer(
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
           <style>
             html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-            iframe { width: 100%; height: 100%; border: 0; }
+            #player-wrap { position: relative; width: 100%; height: 100%; overflow: hidden; }
+            #player, iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
           </style>
         </head>
         <body>
-          <iframe
-            src="https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&rel=0&modestbranding=1"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowfullscreen>
-          </iframe>
+          <div id="player-wrap"><div id="player"></div></div>
+          <script src="https://www.youtube.com/iframe_api"></script>
+          <script>
+            var ytPlayer = null;
+            var progressTimer = null;
+            function onYouTubeIframeAPIReady() {
+              ytPlayer = new YT.Player('player', {
+                videoId: '$videoId',
+                playerVars: {
+                  autoplay: 1,
+                  controls: 0,
+                  disablekb: 1,
+                  fs: 0,
+                  iv_load_policy: 3,
+                  modestbranding: 1,
+                  playsinline: 1,
+                  rel: 0,
+                  showinfo: 0,
+                  origin: 'https://afrocuisto.app'
+                },
+                events: {
+                  onReady: function(e) {
+                    if (window.AfroBridge) window.AfroBridge.onReady();
+                    e.target.playVideo();
+                    if (progressTimer) clearInterval(progressTimer);
+                    progressTimer = setInterval(function() {
+                      if (ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getDuration) {
+                        var cur = ytPlayer.getCurrentTime() || 0;
+                        var dur = ytPlayer.getDuration() || 0;
+                        if (window.AfroBridge) window.AfroBridge.onProgress(cur, dur);
+                      }
+                    }, 300);
+                  },
+                  onStateChange: function(e) {
+                    if (window.AfroBridge) window.AfroBridge.onStateChange(e.data);
+                  }
+                }
+              });
+            }
+            function togglePlayPause(shouldPlay) {
+              if (!ytPlayer) return;
+              if (shouldPlay) ytPlayer.playVideo(); else ytPlayer.pauseVideo();
+            }
+            function setMuted(mute) {
+              if (!ytPlayer) return;
+              if (mute) ytPlayer.mute(); else ytPlayer.unMute();
+            }
+            function seekToSec(sec) {
+              if (!ytPlayer) return;
+              ytPlayer.seekTo(sec, true);
+            }
+          </script>
         </body>
         </html>
         """.trimIndent()
@@ -335,32 +534,224 @@ private fun InAppYouTubePlayer(
         }
     }
 
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            WebView(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setBackgroundColor(android.graphics.Color.BLACK)
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                settings.cacheMode = WebSettings.LOAD_DEFAULT
-                webChromeClient = WebChromeClient()
-                webViewClient = WebViewClient()
-                loadDataWithBaseURL(
-                    "https://afrocuisto.app",
-                    embedHtml,
-                    "text/html",
-                    "utf-8",
-                    null
-                )
-                webViewRef = this
+    BoxWithConstraints(modifier = modifier.background(Color.Black)) {
+        val videoFrameHeight = (maxWidth * (9f / 16f)).coerceAtMost(maxHeight)
+        val letterboxHeight = ((maxHeight - videoFrameHeight) / 2f).coerceAtLeast(0.dp)
+
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    addJavascriptInterface(object {
+                        @JavascriptInterface
+                        fun onReady() {
+                            post { isReady = true }
+                        }
+
+                        @JavascriptInterface
+                        fun onStateChange(state: Int) {
+                            post {
+                                when (state) {
+                                    1 -> isPlaying = true
+                                    2 -> isPlaying = false
+                                    0 -> onClose()
+                                }
+                            }
+                        }
+
+                        @JavascriptInterface
+                        fun onProgress(cur: Float, dur: Float) {
+                            post {
+                                currentSec = cur
+                                durationSec = dur
+                            }
+                        }
+                    }, "AfroBridge")
+                    webChromeClient = WebChromeClient()
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): Boolean {
+                            // Block any external navigation or YouTube related-video clicks
+                            return true
+                        }
+                    }
+                    loadDataWithBaseURL(
+                        "https://afrocuisto.app",
+                        embedHtml,
+                        "text/html",
+                        "utf-8",
+                        null
+                    )
+                    webViewRef = this
+                }
+            }
+        )
+
+        // Opaque black letterbox masks covering YouTube's top title bar & bottom logo/shelf
+        if (letterboxHeight > 0.dp) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(letterboxHeight + 4.dp)
+                    .background(Color.Black)
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(letterboxHeight + 4.dp)
+                    .background(Color.Black)
+            )
+        }
+
+        // Transparent touch shield: blocks YouTube UI taps and toggles AfroCuisto controls
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { showControls = !showControls }
+        )
+
+        if (!isReady) {
+            CircularProgressIndicator(
+                color = AfroOrange,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(36.dp)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isReady && showControls,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
+                        )
+                    )
+                    .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = bottomControlsPadding)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF141824).copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val next = !isPlaying
+                                isPlaying = next
+                                webViewRef?.evaluateJavascript("togglePlayPause($next)", null)
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (isPlaying) "Pause" else "Lire",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Text(
+                            text = formatPlayerTime(currentSec),
+                            color = Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Slider(
+                            value = if (durationSec > 0f) (currentSec / durationSec).coerceIn(0f, 1f) else 0f,
+                            onValueChange = { fraction ->
+                                val targetSec = fraction * durationSec
+                                currentSec = targetSec
+                                webViewRef?.evaluateJavascript("seekToSec($targetSec)", null)
+                            },
+                            colors = SliderDefaults.colors(
+                                thumbColor = AfroOrange,
+                                activeTrackColor = AfroOrange,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.28f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(24.dp)
+                        )
+
+                        Text(
+                            text = formatPlayerTime(durationSec),
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+
+                        IconButton(
+                            onClick = {
+                                val nextMute = !isMuted
+                                isMuted = nextMute
+                                webViewRef?.evaluateJavascript("setMuted($nextMute)", null)
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                                contentDescription = if (isMuted) "Activer le son" else "Couper le son",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onClose,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Fermer la vidéo",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
-    )
+    }
+}
+
+private fun formatPlayerTime(seconds: Float): String {
+    val total = seconds.toInt().coerceAtLeast(0)
+    val mins = total / 60
+    val secs = total % 60
+    return "$mins:${secs.toString().padStart(2, '0')}"
 }
 
 @Composable
@@ -798,14 +1189,7 @@ fun RecipeRatingAndNoteSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = subtitleText,
-                        fontSize = 12.sp,
-                        color = if (wasRecipeUpdatedSinceLastRating && isInteractive) AfroOrange else muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Spacer(Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     AnimatedContent(
                         targetState = submissionState,
@@ -1013,7 +1397,7 @@ fun RecipeRatingAndNoteSection(
                         ) {
                             when (state) {
                                 ReviewSubmissionState.EDITABLE -> {
-                                    Text(
+                                    AutoFitButtonText(
                                         text = if (hasSavedReview) {
                                             tr("Mettre à jour mon avis", "Update my review", "Actualizar mi opinión")
                                         } else {
@@ -1031,7 +1415,7 @@ fun RecipeRatingAndNoteSection(
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
-                                    Text(
+                                    AutoFitButtonText(
                                         text = tr("Avis enregistré avec succès !", "Review saved successfully!", "¡Opinión guardada con éxito!"),
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -1045,7 +1429,7 @@ fun RecipeRatingAndNoteSection(
                                         tint = buttonContentColor,
                                         modifier = Modifier.size(17.dp)
                                     )
-                                    Text(
+                                    AutoFitButtonText(
                                         text = tr("Modifier mon avis", "Edit my review", "Editar mi opinión"),
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1125,15 +1509,6 @@ fun RecipeSuggestionsSection(
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = ink
-            )
-            Text(
-                text = tr(
-                    "Autres plats dans « ${currentRecipe.category} »",
-                    "More dishes in \"${currentRecipe.category}\"",
-                    "Más platos en \"${currentRecipe.category}\""
-                ),
-                fontSize = 12.sp,
-                color = muted
             )
         }
 

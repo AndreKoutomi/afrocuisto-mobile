@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
@@ -60,7 +62,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -82,11 +87,14 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TipsAndUpdates
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -265,7 +273,7 @@ private fun parseDurationFromText(text: String): ParsedDuration? {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun RecipeDetailScreen(
     recipeId: String,
@@ -326,6 +334,14 @@ fun RecipeDetailScreen(
     var recentlyAddedNames by remember(recipe.id) { mutableStateOf(emptySet<String>()) }
     var addedToastCount by remember(recipe.id) { mutableIntStateOf(0) }
     var addedToastVersion by remember(recipe.id) { mutableIntStateOf(0) }
+    var showRatingModal by remember(recipe.id) { mutableStateOf(false) }
+    var isHeroVideoPlaying by remember(recipe.id) { mutableStateOf(false) }
+    val heroPagerState = rememberPagerState(pageCount = { 2 })
+    LaunchedEffect(heroPagerState.currentPage) {
+        if (heroPagerState.currentPage == 0 && isHeroVideoPlaying) {
+            isHeroVideoPlaying = false
+        }
+    }
 
     val maxStepIndex = (recipe.steps.size - 1).coerceAtLeast(0)
     val initialActiveStep = (savedProgress?.activeStep ?: 0).coerceIn(0, maxStepIndex)
@@ -620,12 +636,12 @@ fun RecipeDetailScreen(
                         }
                     }
                 ) {
-                    Text(tr("Activer", "Enable", "Activar"))
+                    AutoFitButtonText(tr("Activer", "Enable", "Activar"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLiveUpdatePermissionDialog = false }) {
-                    Text(tr("Plus tard", "Later", "Más tarde"))
+                    AutoFitButtonText(tr("Plus tard", "Later", "Más tarde"))
                 }
             }
         )
@@ -813,120 +829,176 @@ fun RecipeDetailScreen(
     }
 
     val heroMediaSection: @Composable (Modifier, Boolean) -> Unit = { heroModifier, parallax ->
+        val hasVideoUrl = !recipe.videoUrl.isNullOrBlank()
         Box(modifier = heroModifier) {
-            RecipeImageOrSkeleton(
-                model = recipe.image,
-                contentDescription = recipe.name,
-                iconSize = 44.dp,
+            HorizontalPager(
+                state = heroPagerState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        if (parallax) {
-                            translationY = scrollState.value * 0.38f
-                        }
-                    },
-                contentScale = ContentScale.Crop
-            )
+                    .systemGestureExclusion(),
+                userScrollEnabled = true
+            ) { page ->
+                if (page == 0) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        RecipeImageOrSkeleton(
+                            model = recipe.image,
+                            contentDescription = recipe.name,
+                            iconSize = 44.dp,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    if (parallax) {
+                                        translationY = scrollState.value * 0.38f
+                                    }
+                                },
+                            contentScale = ContentScale.Crop
+                        )
 
-            // Top atmospheric scrim for status bar & floating buttons
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.52f), Color.Transparent)
-                        )
-                    )
-            )
-
-            // Bottom editorial scrim for badges & smooth sheet transition
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(145.dp)
-                    .align(Alignment.BottomCenter)
-                    .graphicsLayer {
-                        alpha = if (parallax) (1f - photoExpandProgress * 1.4f).coerceIn(0f, 1f) else 1f
-                    }
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.58f))
-                        )
-                    )
-            )
-
-            // Hero Floating Badges Row
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = if (parallax) (1f - photoExpandProgress * 1.6f).coerceIn(0f, 1f) else 1f
-                    }
-                    .padding(
-                        start = 20.dp,
-                        end = 20.dp,
-                        bottom = if (parallax) 38.dp else 18.dp
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = ExpressivePillShape,
-                    color = palette.sheet.copy(alpha = 0.94f),
-                    shadowElevation = 4.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = StarGold,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = String.format(Locale.FRENCH, "%.1f", recipe.rating),
-                            color = palette.ink,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = "  ·  ${translateCategory(recipe.category, currentLang)}",
-                            color = palette.muted,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = ExpressivePillShape,
-                    color = Color.Black.copy(alpha = 0.52f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                        // Top atmospheric scrim for status bar & floating buttons
                         Box(
                             modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(difficultyColor)
+                                .fillMaxWidth()
+                                .height(140.dp)
+                                .align(Alignment.TopCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Black.copy(alpha = 0.52f), Color.Transparent)
+                                    )
+                                )
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = translateDifficulty(recipe.difficulty, currentLang),
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+
+                        // Bottom editorial scrim for badges & smooth sheet transition
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(145.dp)
+                                .align(Alignment.BottomCenter)
+                                .graphicsLayer {
+                                    alpha = if (parallax) (1f - photoExpandProgress * 1.4f).coerceIn(0f, 1f) else 1f
+                                }
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.58f))
+                                    )
+                                )
                         )
+                    }
+                } else {
+                    RecipeHeroVideoSlide(
+                        recipe = recipe,
+                        isPlaying = isHeroVideoPlaying,
+                        onPlayingChange = { isHeroVideoPlaying = it },
+                        bottomControlsPadding = if (parallax) 38.dp else 18.dp,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            if (!(heroPagerState.currentPage == 1 && isHeroVideoPlaying)) {
+                // Hero Floating Badges Row + Slide Indicator
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = if (parallax) (1f - photoExpandProgress * 1.6f).coerceIn(0f, 1f) else 1f
+                        }
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            bottom = if (parallax) 38.dp else 18.dp
+                        ),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Surface(
+                            onClick = { showRatingModal = true },
+                            shape = ExpressivePillShape,
+                            color = palette.sheet.copy(alpha = 0.94f),
+                            shadowElevation = 4.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = StarGold,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = String.format(Locale.FRENCH, "%.1f", recipe.rating),
+                                    color = palette.ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = "  ·  ${translateCategory(recipe.category, currentLang)}",
+                                    color = palette.muted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = ExpressivePillShape,
+                            color = Color.Black.copy(alpha = 0.52f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(difficultyColor)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = translateDifficulty(recipe.difficulty, currentLang),
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
+                    // Slide Indicator Dots (Image <-> Video)
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.45f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            repeat(2) { idx ->
+                                val active = heroPagerState.currentPage == idx
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = if (active) 14.dp else 6.dp, height = 6.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (active) Color.White
+                                            else if (idx == 1 && hasVideoUrl) AfroOrange
+                                            else Color.White.copy(alpha = 0.45f)
+                                        )
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1020,7 +1092,7 @@ fun RecipeDetailScreen(
                             .fillMaxWidth()
                             .padding(vertical = 15.dp, horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Bottom
                     ) {
                         RecipeFact(
                             icon = Icons.Default.Timer,
@@ -1029,7 +1101,9 @@ fun RecipeDetailScreen(
                             palette = palette
                         )
 
-                        FactDivider(palette.warmBorder)
+                        Box(modifier = Modifier.align(Alignment.CenterVertically)) {
+                            FactDivider(palette.warmBorder)
+                        }
 
                         // Interactive Animated Portions Stepper
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1066,9 +1140,9 @@ fun RecipeDetailScreen(
                                     label = "servingsCounter"
                                 ) { count ->
                                     Text(
-                                        text = "$count pers.",
+                                        text = "$count",
                                         color = palette.ink,
-                                        fontSize = 14.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                 }
@@ -1086,11 +1160,13 @@ fun RecipeDetailScreen(
                                     }
                                 )
                             }
-                            Spacer(Modifier.height(5.dp))
-                            Text(tr("Portions", "Servings", "Porciones"), color = palette.muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.height(4.dp))
+                            Text(tr("Personne(s)", "Person(s)", "Persona(s)"), color = palette.muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                         }
 
-                        FactDivider(palette.warmBorder)
+                        Box(modifier = Modifier.align(Alignment.CenterVertically)) {
+                            FactDivider(palette.warmBorder)
+                        }
 
                         RecipeFact(
                             icon = Icons.Default.LocalFireDepartment,
@@ -1164,12 +1240,6 @@ fun RecipeDetailScreen(
                                 )
                             }
                         }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = tr("Cochez les ingrédients à ajouter à votre panier", "Check ingredients to add to your basket", "Marca los ingredientes para añadirlos a tu carrito"),
-                            color = palette.muted,
-                            fontSize = 12.sp
-                        )
                     }
 
                     if (recipe.ingredients.isNotEmpty()) {
@@ -1482,7 +1552,7 @@ fun RecipeDetailScreen(
                                         modifier = Modifier.size(19.dp)
                                     )
                                     Spacer(Modifier.width(9.dp))
-                                    Text(
+                                    AutoFitButtonText(
                                         text = if (checkedCount == 1) {
                                             "Ajouter l'ingrédient coché au panier"
                                         } else {
@@ -1615,16 +1685,6 @@ fun RecipeDetailScreen(
                         color = palette.ink,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = tr(
-                            "Choisissez l’étape à consulter en détail",
-                            "Choose a phase to view step-by-step instructions",
-                            "Elige la fase para ver los pasos"
-                        ),
-                        color = palette.muted,
-                        fontSize = 12.5.sp
                     )
                     Spacer(Modifier.height(14.dp))
 
@@ -1881,11 +1941,6 @@ fun RecipeDetailScreen(
                             Spacer(Modifier.height(24.dp))
                             chefSecretsSection()
                         }
-                        Spacer(Modifier.height(24.dp))
-                        RecipeCookingVideoSection(
-                            recipe = recipe,
-                            isDark = isDark
-                        )
                     }
                     Column(modifier = Modifier.weight(0.55f)) {
                         preparationStepsSection()
@@ -1945,22 +2000,6 @@ fun RecipeDetailScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(palette.sheet)
-                    .padding(horizontal = if (isTablet) 28.dp else 22.dp)
-            ) {
-                if (!isTablet) {
-                    RecipeCookingVideoSection(
-                        recipe = recipe,
-                        isDark = isDark
-                    )
-
-                    Spacer(Modifier.height(24.dp))
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.sheet)
             ) {
                 RecipeSuggestionsSection(
                     currentRecipe = recipe,
@@ -1969,19 +2008,6 @@ fun RecipeDetailScreen(
                     horizontalPadding = if (isTablet) 28.dp else 22.dp,
                     onRecipeClick = onNavigateToRecipeDetail
                 )
-
-                Spacer(Modifier.height(24.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = if (isTablet) 28.dp else 22.dp)
-                ) {
-                    RecipeRatingAndNoteSection(
-                        recipe = recipe,
-                        isDark = isDark,
-                        onInputFocusChanged = { isNoteInputFocused = it }
-                    )
-                }
 
                 // Dynamic bottom clearance: reserve dock height only when the floating dock is visible
                 val showFloatingDock = !isNoteInputFocused && (checkedCount > 0 || isTimerActive)
@@ -2205,6 +2231,35 @@ fun RecipeDetailScreen(
                 }
             }
         }
+        }
+
+        if (showRatingModal) {
+            val ratingSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = {
+                    isNoteInputFocused = false
+                    showRatingModal = false
+                },
+                sheetState = ratingSheetState,
+                containerColor = palette.sheet,
+                contentColor = palette.ink,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 22.dp)
+                        .padding(bottom = 24.dp)
+                ) {
+                    RecipeRatingAndNoteSection(
+                        recipe = recipe,
+                        isDark = isDark,
+                        onInputFocusChanged = { isNoteInputFocused = it }
+                    )
+                }
+            }
         }
 
         BackHandler(enabled = activeStepsPhase != null) {
@@ -3232,7 +3287,7 @@ private fun RecipeStepsPhasePage(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(
+                            AutoFitButtonText(
                                 text = tr("Démarrer", "Start", "Iniciar"),
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
@@ -3293,7 +3348,7 @@ private fun RecipeStepsPhasePage(
                                         .fillMaxWidth()
                                         .height(50.dp)
                                 ) {
-                                    Text(
+                                    AutoFitButtonText(
                                         text = tr("Passer à la cuisson", "Proceed to cooking", "Pasar a la cocción"),
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
@@ -3326,7 +3381,7 @@ private fun RecipeStepsPhasePage(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text(
+                                    AutoFitButtonText(
                                         text = tr("Retour à la recette", "Back to recipe", "Volver a la receta"),
                                         color = Color.White,
                                         fontWeight = FontWeight.Bold,
@@ -3563,7 +3618,7 @@ private fun PhaseTimerSetupCard(
                     modifier = Modifier.size(17.dp)
                 )
                 Spacer(Modifier.width(5.dp))
-                Text(
+                AutoFitButtonText(
                     text = tr("Démarrer", "Start", "Iniciar"),
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold,

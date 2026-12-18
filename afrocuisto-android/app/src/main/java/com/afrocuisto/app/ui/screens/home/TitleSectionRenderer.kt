@@ -260,7 +260,7 @@ fun HomeCmsTitleSection(
             )
         }
 
-        if (config.subtitle.isNotBlank()) {
+        if (false && config.subtitle.isNotBlank()) {
             val subFontSizeSp = config.subtitleFontSize.coerceIn(10f, 24f)
             val subFontWeight = when (config.subtitleFontWeight) {
                 "400" -> FontWeight.Normal

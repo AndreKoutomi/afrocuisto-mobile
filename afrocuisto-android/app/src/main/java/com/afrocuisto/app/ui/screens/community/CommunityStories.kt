@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -496,7 +498,7 @@ fun CreateStorySheet(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("Partager en story", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                AutoFitButtonText("Partager en story", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

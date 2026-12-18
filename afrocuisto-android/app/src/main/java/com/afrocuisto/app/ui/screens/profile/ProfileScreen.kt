@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.profile
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -1512,7 +1514,7 @@ fun ProfileScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = AfroOrange, contentColor = Color.White),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
-                                Text("Télécharger la mise à jour", fontWeight = FontWeight.Bold)
+                                AutoFitButtonText("Télécharger la mise à jour", fontWeight = FontWeight.Bold)
                             }
                         }
                         OtaStatus.DOWNLOADING -> {
@@ -1525,7 +1527,7 @@ fun ProfileScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = palette.subtleSurface, contentColor = palette.title),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
-                                Text("Annuler le téléchargement", fontWeight = FontWeight.Bold)
+                                AutoFitButtonText("Annuler le téléchargement", fontWeight = FontWeight.Bold)
                             }
                         }
                         OtaStatus.READY_TO_INSTALL -> {
@@ -1541,7 +1543,7 @@ fun ProfileScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = AfroCrimson, contentColor = Color.White),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
-                                Text("Installer maintenant", fontWeight = FontWeight.Bold)
+                                AutoFitButtonText("Installer maintenant", fontWeight = FontWeight.Bold)
                             }
                         }
                         else -> {
@@ -1555,7 +1557,7 @@ fun ProfileScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = AfroOrange, contentColor = Color.White),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
-                                Text(
+                                AutoFitButtonText(
                                     text = if (otaState.status == OtaStatus.CHECKING) "Vérification en cours..." else "Vérifier les mises à jour",
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1768,7 +1770,7 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showResetConfirmDialog = false }) {
-                    Text("Annuler", color = palette.muted, fontWeight = FontWeight.Bold)
+                    AutoFitButtonText("Annuler", color = palette.muted, fontWeight = FontWeight.Bold)
                 }
             },
             confirmButton = {
@@ -1781,7 +1783,7 @@ fun ProfileScreen(
                         }
                     }
                 ) {
-                    Text("Confirmer", color = AfroOrange, fontWeight = FontWeight.ExtraBold)
+                    AutoFitButtonText("Confirmer", color = AfroOrange, fontWeight = FontWeight.ExtraBold)
                 }
             }
         )
@@ -1810,7 +1812,7 @@ fun ProfileScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showSignOutConfirmDialog = false }) {
-                    Text("Annuler", color = palette.muted, fontWeight = FontWeight.Bold)
+                    AutoFitButtonText("Annuler", color = palette.muted, fontWeight = FontWeight.Bold)
                 }
             },
             confirmButton = {
@@ -1823,7 +1825,7 @@ fun ProfileScreen(
                         }
                     }
                 ) {
-                    Text("Déconnexion", color = Color(0xFFEF4444), fontWeight = FontWeight.ExtraBold)
+                    AutoFitButtonText("Déconnexion", color = Color(0xFFEF4444), fontWeight = FontWeight.ExtraBold)
                 }
             }
         )
@@ -1981,7 +1983,7 @@ private fun AccountDetailsBottomSheet(
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Text(
+                    AutoFitButtonText(
                         text = "Modifier mon profil",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 14.sp
@@ -2140,7 +2142,7 @@ private fun EditIdentityBottomSheet(
                         onClick = { avatarPicker.launch("image/*") },
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                     ) {
-                        Text(
+                        AutoFitButtonText(
                             text = "Choisir une photo personnelle",
                             color = AfroOrange,
                             fontWeight = FontWeight.Bold
@@ -2236,7 +2238,7 @@ private fun EditIdentityBottomSheet(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("Enregistrer mon profil", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                AutoFitButtonText("Enregistrer mon profil", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -2973,7 +2975,7 @@ private fun OtaUpdateBottomSheet(
                             .fillMaxWidth()
                             .height(50.dp)
                     ) {
-                        Text("Télécharger la mise à jour", fontWeight = FontWeight.Bold)
+                        AutoFitButtonText("Télécharger la mise à jour", fontWeight = FontWeight.Bold)
                     }
                 }
                 OtaStatus.DOWNLOADING -> {
@@ -2988,7 +2990,7 @@ private fun OtaUpdateBottomSheet(
                             .fillMaxWidth()
                             .height(50.dp)
                     ) {
-                        Text("Annuler le téléchargement", fontWeight = FontWeight.Bold)
+                        AutoFitButtonText("Annuler le téléchargement", fontWeight = FontWeight.Bold)
                     }
                 }
                 OtaStatus.READY_TO_INSTALL -> {
@@ -3003,7 +3005,7 @@ private fun OtaUpdateBottomSheet(
                             .fillMaxWidth()
                             .height(50.dp)
                     ) {
-                        Text("Installer maintenant", fontWeight = FontWeight.Bold)
+                        AutoFitButtonText("Installer maintenant", fontWeight = FontWeight.Bold)
                     }
                 }
                 else -> {
@@ -3019,7 +3021,7 @@ private fun OtaUpdateBottomSheet(
                             .fillMaxWidth()
                             .height(50.dp)
                     ) {
-                        Text(
+                        AutoFitButtonText(
                             text = if (otaState.status == OtaStatus.CHECKING) {
                                 "Vérification en cours..."
                             } else {
@@ -3177,7 +3179,7 @@ private fun PrivacyAndAboutBottomSheet(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text("Compris", fontWeight = FontWeight.Bold)
+                AutoFitButtonText("Compris", fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.height(8.dp))

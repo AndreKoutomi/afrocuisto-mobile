@@ -223,18 +223,6 @@ fun KidsRecipesScreen(
                             fontWeight = FontWeight.ExtraBold,
                             lineHeight = 30.sp
                         )
-
-                        Text(
-                            text = tr(
-                                "Des recettes simples, colorées et sans danger à préparer en famille.",
-                                "Simple, colorful, and safe recipes to cook together as a family.",
-                                "Recetas sencillas, coloridas y seguras para preparar en familia."
-                            ),
-                            color = KidsInkLight.copy(alpha = 0.85f),
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Medium
-                        )
                     }
                 }
             }
@@ -276,16 +264,6 @@ fun KidsRecipesScreen(
                                 color = inkColor,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = tr(
-                                    "Couteaux, feu et four : on demande de l’aide.",
-                                    "Knives, heat, and oven: always ask for help.",
-                                    "Cuchillos, fuego y horno: pide ayuda."
-                                ),
-                                color = mutedInk,
-                                fontSize = 12.5.sp
                             )
                         }
                     }
@@ -369,19 +347,6 @@ fun KidsRecipesScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 textAlign = TextAlign.Center
                             )
-                            if (kidsRecipes.isEmpty()) {
-                                Text(
-                                    text = tr(
-                                        "Activez « Recette dédiée aux enfants » dans l’admin pour les afficher ici.",
-                                        "Enable « Kids recipe » in the admin panel to show recipes here.",
-                                        "Activa « Receta para niños » en el panel admin para mostrarlas aquí."
-                                    ),
-                                    color = mutedInk,
-                                    fontSize = 13.sp,
-                                    textAlign = TextAlign.Center,
-                                    lineHeight = 18.sp
-                                )
-                            }
                         }
                     }
                 }

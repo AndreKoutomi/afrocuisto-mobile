@@ -92,10 +92,6 @@ fun HomeKidsBanner(
             .heightIn(min = 164.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(bg)
-            .afroSpringClickable(
-                pressedScale = 0.97f,
-                haptic = AfroHapticKind.SELECTION
-            ) { onOpen() }
     ) {
         if (effectiveImage.isNotBlank()) {
             AsyncImage(
@@ -149,16 +145,18 @@ fun HomeKidsBanner(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = config.subtitle,
-                color = Color.White.copy(alpha = 0.92f),
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 220.dp)
-            )
+            if (config.subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = config.subtitle,
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 220.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -167,26 +165,15 @@ fun HomeKidsBanner(
                 color = Color.White,
                 shadowElevation = 2.dp
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Text(
-                        text = config.buttonLabel,
-                        color = Color(0xFF1E1E2D),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_alt_arrow_right_linear),
-                        contentDescription = null,
-                        tint = Color(0xFF1E1E2D),
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+                Text(
+                    text = "Bientôt",
+                    color = Color(0xFF1E1E2D),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                )
             }
         }
     }

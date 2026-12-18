@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.components
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -189,7 +191,7 @@ fun AppNotificationBottomSheet(
 
                 if (unreadCount > 0) {
                     TextButton(onClick = onMarkAllAsRead) {
-                        Text(
+                        AutoFitButtonText(
                             text = "Tout lire",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -288,7 +290,7 @@ fun AppNotificationBottomSheet(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text(
+                AutoFitButtonText(
                     text = "Fermer",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
@@ -905,7 +907,7 @@ private fun ActiveRecipeProgressNotifCard(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(34.dp)
                     ) {
-                        Text(
+                        AutoFitButtonText(
                             text = "Préc.",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -922,7 +924,7 @@ private fun ActiveRecipeProgressNotifCard(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.height(34.dp)
                     ) {
-                        Text(
+                        AutoFitButtonText(
                             text = if (progress.phaseStepIndex >= progress.phaseTotalSteps - 1) "Terminer" else "Étape suivante",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -940,7 +942,7 @@ private fun ActiveRecipeProgressNotifCard(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     modifier = Modifier.height(34.dp)
                 ) {
-                    Text(
+                    AutoFitButtonText(
                         text = if (progress.isFinished) "Voir" else "Reprendre",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,

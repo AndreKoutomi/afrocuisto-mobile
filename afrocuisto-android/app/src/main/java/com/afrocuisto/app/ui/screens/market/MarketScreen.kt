@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.market
 
+import com.afrocuisto.app.ui.components.AutoFitButtonText
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -570,12 +572,12 @@ fun MarketScreen(
                             showClearArchivesDialog = false
                         }
                     ) {
-                        Text("Vider", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                        AutoFitButtonText("Vider", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showClearArchivesDialog = false }) {
-                        Text("Annuler")
+                        AutoFitButtonText("Annuler")
                     }
                 }
             )
@@ -1740,7 +1742,7 @@ private fun MarketArchiveActionDock(
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(
+                    AutoFitButtonText(
                         text = "Archiver ($checkedCount)",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
@@ -1811,7 +1813,7 @@ private fun MarketEmptyState(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(actionLabel, fontWeight = FontWeight.Bold)
+                    AutoFitButtonText(actionLabel, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2094,7 +2096,7 @@ private fun MarketItemEditorSheet(
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text(
+                AutoFitButtonText(
                     text = if (existing == null) "Ajouter au marché" else "Enregistrer les modifications",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold
