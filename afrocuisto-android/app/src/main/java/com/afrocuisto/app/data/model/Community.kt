@@ -57,8 +57,21 @@ data class CommunityStory(
     val duration: Int = 15,
     val viewsCount: Int = 0,
     val likesCount: Int = 0,
-    val isLiked: Boolean = false
-)
+    val isLiked: Boolean = false,
+    val createdAtMillis: Long = 0L,
+    val expiresAtMillis: Long = 0L,
+    val timeLabel: String = ""
+) {
+    fun isActive(nowMillis: Long = System.currentTimeMillis()): Boolean = when {
+        expiresAtMillis > 0L -> expiresAtMillis > nowMillis
+        createdAtMillis > 0L -> (createdAtMillis + STORY_TTL_MILLIS) > nowMillis
+        else -> false
+    }
+
+    companion object {
+        const val STORY_TTL_MILLIS: Long = 24L * 60L * 60L * 1000L
+    }
+}
 
 @Serializable
 data class CommunityGroup(

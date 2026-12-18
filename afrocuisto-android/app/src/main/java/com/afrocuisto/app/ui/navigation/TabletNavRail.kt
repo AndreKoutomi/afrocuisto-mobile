@@ -158,7 +158,7 @@ fun TabletFloatingNavBar(
                                         Text(
                                             text = if (count > 99) "99+" else "$count",
                                             color = Color.White,
-                                            fontSize = 8.5.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             lineHeight = 9.sp
                                         )

@@ -201,7 +201,7 @@ fun AuthTopControlsBar(
                 Text(
                     text = stepBadge,
                     color = Color.White,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
@@ -521,7 +521,7 @@ fun AfroAuthTextField(
                 )
                 Text(
                     text = errorText.orEmpty(),
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = LikeRed
                 )
@@ -587,14 +587,14 @@ fun PasswordStrengthIndicator(
             ) {
                 Text(
                     text = "Protection : ${strength.label}",
-                    fontSize = 11.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = activeColor
                 )
                 if (!criteria.isNotCommon) {
                     Text(
                         text = "Évitez nom / mot courant",
-                        fontSize = 10.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = LikeRed
                     )
@@ -638,7 +638,7 @@ private fun SecurityCriterionPill(
             )
             Text(
                 text = label,
-                fontSize = 10.5.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (met) AfroCrimson else palette.muted
             )
@@ -853,7 +853,7 @@ fun AuthOrDivider(
         )
         Text(
             text = label,
-            fontSize = 11.5.sp,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.muted
         )

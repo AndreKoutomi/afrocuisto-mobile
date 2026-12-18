@@ -108,6 +108,7 @@ const INITIAL_STATE = {
     base: '',
     origine_humaine: '',
     video_url: '',
+    is_kids: false,
     ingredients: [] as IngredientItem[],
     prep_steps: [] as string[],
     cook_steps: [] as string[],
@@ -412,15 +413,16 @@ export function RecipeForm() {
         try {
             let { error } = await trySave({ ...cleanData });
 
-            // Si la colonne video_url n'existe pas encore en BDD, réessayer sans elle
-            if (error && (error.message?.includes('video_url') || (error as any).code === '42703')) {
-                console.warn('Colonne video_url absente — sauvegarde sans le champ vidéo.');
-                const dataWithoutVideo = { ...cleanData };
-                delete (dataWithoutVideo as any).video_url;
-                const retry = await trySave(dataWithoutVideo);
+            // Si une colonne (video_url ou is_kids) n'existe pas encore en BDD, réessayer sans elle
+            if (error && (error.message?.includes('video_url') || error.message?.includes('is_kids') || (error as any).code === '42703')) {
+                console.warn('Colonne video_url ou is_kids absente — sauvegarde sans ces champs.');
+                const dataFallback = { ...cleanData };
+                delete (dataFallback as any).video_url;
+                delete (dataFallback as any).is_kids;
+                const retry = await trySave(dataFallback);
                 if (!retry.error) {
                     await publishNewRecipeNotification();
-                    alert('✅ Recette sauvegardée.\n\n⚠️ Le lien vidéo n\'a pas pu être enregistré car la colonne n\'existe pas encore dans la base de données.\n\nPour activer cette fonctionnalité, exécutez ce SQL dans Supabase :\nALTER TABLE recipes ADD COLUMN IF NOT EXISTS video_url TEXT;');
+                    alert('✅ Recette sauvegardée.\n\n⚠️ Certains champs (vidéo / enfants) n\'ont pas pu être enregistrés car les colonnes n\'existent pas encore dans la base de données.\n\nPour activer ces fonctionnalités, exécutez ce SQL dans Supabase :\nALTER TABLE recipes ADD COLUMN IF NOT EXISTS is_kids BOOLEAN NOT NULL DEFAULT false;\nALTER TABLE recipes ADD COLUMN IF NOT EXISTS video_url TEXT;');
                     navigate('/recipes');
                     return;
                 }
@@ -613,6 +615,40 @@ export function RecipeForm() {
                                     style={textareaStyle}
                                 />
                             </Field>
+
+                            {/* ── Recette dédiée aux enfants ── */}
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '12px',
+                                    padding: '14px 16px',
+                                    borderRadius: '14px',
+                                    background: Boolean((formData as any).is_kids) ? '#FEF9C3' : '#F9FAFB',
+                                    border: Boolean((formData as any).is_kids) ? '1.5px solid #F5A800' : '1px solid #E5E7EB',
+                                    marginBottom: '14px',
+                                }}
+                            >
+                                <div>
+                                    <label
+                                        htmlFor="recipe_is_kids"
+                                        style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: '#111827', cursor: 'pointer' }}
+                                    >
+                                        Recette dédiée aux enfants
+                                    </label>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>
+                                        Activée : la recette n’apparaît QUE dans la page Enfants de l’app.
+                                    </div>
+                                </div>
+                                <input
+                                    id="recipe_is_kids"
+                                    type="checkbox"
+                                    checked={Boolean((formData as any).is_kids)}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, is_kids: e.target.checked }))}
+                                    style={{ width: '20px', height: '20px', accentColor: '#F5A800', cursor: 'pointer', flexShrink: 0 }}
+                                />
+                            </div>
 
                             {/* ── Vidéo YouTube ── */}
                             <Field label="Lien Vidéo YouTube">

@@ -310,7 +310,7 @@ fun CommunityScreen(
                             fontSize = 12.sp
                         )
                     }
-                    Text("RÉCENT", color = AfroOrange, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text("RÉCENT", color = AfroOrange, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                 }
             }
 
@@ -544,7 +544,7 @@ private fun CommunityPostCard(
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text(post.authorName, color = ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(post.authorRole, post.createdAt).joinToString(" · "), color = secondary, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(post.authorRole, post.createdAt).joinToString(" · "), color = secondary, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box {
                     IconButton(onClick = { showPostMenu = true }) {
@@ -606,7 +606,7 @@ private fun CommunityPostCard(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text(post.recipeName, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(post.recipeName, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -655,7 +655,7 @@ private fun CommunityPostCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(7.dp))
-                    Text("${post.commentsCount} commentaires", color = secondary, fontSize = 11.sp)
+                    Text("${post.commentsCount} commentaires", color = secondary, fontSize = 12.5.sp)
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onShare, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp)) {
@@ -666,7 +666,7 @@ private fun CommunityPostCard(
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(if (post.sharesCount > 0) "${post.sharesCount}" else "Partager", color = secondary, fontSize = 11.sp)
+                    Text(if (post.sharesCount > 0) "${post.sharesCount}" else "Partager", color = secondary, fontSize = 12.5.sp)
                 }
             }
         }
@@ -693,10 +693,10 @@ private fun RecipeLinkCard(post: CommunityPost, subtle: Color, onClick: () -> Un
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("RECETTE À DÉCOUVRIR", color = AfroOrange, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("RECETTE À DÉCOUVRIR", color = AfroOrange, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                 Text(post.recipeName.orEmpty(), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (post.recipeId != null) Text("Voir", color = AfroOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (post.recipeId != null) Text("Voir", color = AfroOrange, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -729,7 +729,7 @@ private fun ReactionButton(
             Text(reaction.emoji, fontSize = 14.sp)
             if (count > 0) {
                 Spacer(Modifier.width(4.dp))
-                Text(count.toString(), color = if (selected) AfroOrange else secondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(count.toString(), color = if (selected) AfroOrange else secondary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -787,7 +787,7 @@ private fun CreatePostSheet(
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(authorName, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("$authorRole · $authorCountry", color = secondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("$authorRole · $authorCountry", color = secondary, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -807,7 +807,7 @@ private fun CreatePostSheet(
 
             if (recipes.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Associer une recette", color = secondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Associer une recette", color = secondary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 2.dp)) {
                         items(recipes, key = { it.id }) { recipe ->
                             val selected = selectedRecipe?.id == recipe.id
@@ -817,7 +817,7 @@ private fun CreatePostSheet(
                                 border = BorderStroke(1.dp, if (selected) AfroOrange else colors.outline.copy(alpha = 0.2f)),
                                 modifier = Modifier.clip(CommunityRadius28).clickable { selectedRecipe = if (selected) null else recipe }
                             ) {
-                                Text(recipe.name, color = if (selected) AfroOrange else ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), maxLines = 1)
+                                Text(recipe.name, color = if (selected) AfroOrange else ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), maxLines = 1)
                             }
                         }
                     }
@@ -852,10 +852,10 @@ private fun CreatePostSheet(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(if (selectedImage == null) "Ajouter une photo" else "Changer la photo", color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (selectedImage == null) "Ajouter une photo" else "Changer la photo", color = ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Text("${content.length}/1000", color = secondary, fontSize = 10.sp)
+                Text("${content.length}/1000", color = secondary, fontSize = 12.5.sp)
             }
 
             Button(
@@ -902,7 +902,7 @@ private fun CommentsSheet(
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("Discussion", color = colors.onSurface, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("${post.commentsCount} commentaires", color = colors.onSurfaceVariant, fontSize = 11.sp)
+                    Text("${post.commentsCount} commentaires", color = colors.onSurfaceVariant, fontSize = 12.5.sp)
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -972,9 +972,9 @@ private fun CommentRow(comment: PostComment, isDark: Boolean, onLike: () -> Unit
         Surface(color = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF4F4F1), shape = CommunityRadius28, modifier = Modifier.weight(1f)) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(comment.authorName, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(comment.authorName, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(7.dp))
-                    Text(comment.createdAt, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+                    Text(comment.createdAt, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.5.sp)
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(comment.content, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, lineHeight = 17.sp)
@@ -991,7 +991,7 @@ private fun CommentRow(comment: PostComment, isDark: Boolean, onLike: () -> Unit
                     modifier = Modifier.size(16.dp)
                 )
             }
-            if (comment.likesCount > 0) Text(comment.likesCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
+            if (comment.likesCount > 0) Text(comment.likesCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.5.sp)
         }
     }
 }

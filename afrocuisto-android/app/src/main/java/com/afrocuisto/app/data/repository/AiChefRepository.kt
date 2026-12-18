@@ -91,6 +91,14 @@ RÈGLES IMPÉRATIVES :
         _messages.value = conversation.messages
     }
 
+    fun deleteConversation(conversationId: String) {
+        val updated = _conversationHistory.value.filterNot { it.id == conversationId }
+        _conversationHistory.value = updated
+        runCatching {
+            historyPreferences?.edit()?.putString("conversations", json.encodeToString(updated))?.apply()
+        }
+    }
+
     private fun archiveCurrentConversation() {
         val completedMessages = _messages.value.filter { !it.isThinkingActive && !it.isStreaming }
         val firstPrompt = completedMessages.firstOrNull { it.sender == "user" }?.text?.trim().orEmpty()

@@ -103,6 +103,7 @@ import com.afrocuisto.app.ui.screens.auth.RegisterScreen
 import com.afrocuisto.app.ui.screens.community.CommunityScreen
 import com.afrocuisto.app.ui.screens.favorites.FavoritesScreen
 import com.afrocuisto.app.ui.screens.home.HomeScreen
+import com.afrocuisto.app.ui.screens.kids.KidsRecipesScreen
 import com.afrocuisto.app.ui.screens.market.MarketScreen
 import com.afrocuisto.app.ui.screens.profile.ProfileScreen
 import com.afrocuisto.app.ui.screens.recipe.CategoryRecipesScreen
@@ -595,6 +596,10 @@ fun NavGraph(
                                     haptics.navigationTap()
                                     switchBottomTab(Screen.Community.route)
                                 },
+                                onNavigateToKids = {
+                                    haptics.navigationTap()
+                                    navController.navigate(Screen.Kids.route)
+                                },
                                 carouselAutoScroll = userPrefs.carouselAutoScroll && !isRecipeDetailOpen,
                                 avatarUrl = userPrefs.avatarUrl,
                                 repository = recipeRepository,
@@ -702,6 +707,18 @@ fun NavGraph(
                     composable(Screen.MealPlanner.route) {
                         Box(standardPushModifier) {
                             MealPlannerScreen(
+                                onBack = ::popWithHaptic,
+                                onNavigateToRecipeDetail = { recipeId ->
+                                    openRecipeDetail(recipeId)
+                                },
+                                repository = recipeRepository
+                            )
+                        }
+                    }
+
+                    composable(Screen.Kids.route) {
+                        Box(standardPushModifier) {
+                            KidsRecipesScreen(
                                 onBack = ::popWithHaptic,
                                 onNavigateToRecipeDetail = { recipeId ->
                                     openRecipeDetail(recipeId)

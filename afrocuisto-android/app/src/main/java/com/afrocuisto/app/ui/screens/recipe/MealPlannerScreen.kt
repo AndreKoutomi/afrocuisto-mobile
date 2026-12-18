@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -242,7 +243,7 @@ fun MealPlannerScreen(
                         Text(
                             text = tr("Aujourd'hui", "Today", "Hoy"),
                             color = AfroOrange,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
@@ -361,7 +362,7 @@ fun MealPlannerScreen(
                             weekdays.forEach { dayName ->
                                 Text(
                                     text = dayName,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = mutedColor,
                                     textAlign = TextAlign.Center,
@@ -434,12 +435,11 @@ fun MealPlannerScreen(
                 }
             }
 
-            // Selected Day Header + Add Button
+            // Selected Day Header + Action Buttons
             item(key = "selected_day_header") {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AnimatedContent(
                         targetState = selectedDayTitle to selectedDayMeals.size,
@@ -447,7 +447,7 @@ fun MealPlannerScreen(
                             (slideInVertically(tween(220)) { it / 3 } + fadeIn(tween(220)))
                                 .togetherWith(slideOutVertically(tween(150)) { -it / 3 } + fadeOut(tween(150)))
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         label = "selectedDayHeaderAnim"
                     ) { (dayLabel, count) ->
                         Column {
@@ -470,30 +470,44 @@ fun MealPlannerScreen(
                     }
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(animationSpec = tween(220)),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AnimatedVisibility(
-                            visible = selectedDayMeals.isNotEmpty(),
-                            enter = scaleIn(spring(dampingRatio = 0.7f)) + fadeIn(),
-                            exit = scaleOut() + fadeOut()
-                        ) {
+                        if (selectedDayMeals.isNotEmpty()) {
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(50),
                                 color = Color(0xFFEF4444).copy(alpha = 0.10f),
                                 border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.28f)),
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .weight(1f)
+                                    .height(42.dp)
                                     .afroSpringClickable(haptic = AfroHapticKind.SELECTION) {
                                         showClearDayConfirm = true
                                     }
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 14.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_solar_trash_linear),
-                                        contentDescription = tr("Vider la liste", "Clear list", "Vaciar lista"),
+                                        contentDescription = null,
                                         tint = Color(0xFFEF4444),
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = tr("Vider la liste", "Clear list", "Vaciar lista"),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFEF4444),
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -506,8 +520,10 @@ fun MealPlannerScreen(
                             },
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(containerColor = AfroOrange),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            modifier = Modifier.height(38.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_add_linear),
@@ -515,12 +531,13 @@ fun MealPlannerScreen(
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = tr("Ajouter", "Add", "Añadir"),
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1
                             )
                         }
                     }
@@ -967,7 +984,7 @@ private fun PlannerTipRow(
             )
             Text(
                 text = body,
-                fontSize = 11.5.sp,
+                fontSize = 12.5.sp,
                 lineHeight = 15.5.sp,
                 color = mutedColor
             )
@@ -1184,7 +1201,7 @@ private fun PlannedMealCard(
                 ) {
                     Text(
                         text = recipe?.name ?: "Recette",
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
                         maxLines = 1,
@@ -1212,7 +1229,7 @@ private fun PlannedMealCard(
                             )
                             Text(
                                 text = entry.mealSlot,
-                                fontSize = 10.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1
@@ -1224,8 +1241,8 @@ private fun PlannedMealCard(
                 if (subtitleText.isNotBlank()) {
                     Text(
                         text = subtitleText,
-                        fontSize = 11.5.sp,
-                        lineHeight = 15.sp,
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.5.sp,
                         color = Color.White.copy(alpha = 0.85f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1239,7 +1256,7 @@ private fun PlannedMealCard(
                 ) {
                     Text(
                         text = metaHighlight.ifBlank { recipe?.category.orEmpty() },
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
                         maxLines = 1,
@@ -1454,7 +1471,7 @@ private fun AddMealRecipeBottomSheet(
                                         } else {
                                             "${recipe.category} • ${recipe.prepTime}"
                                         },
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.5.sp,
                                         color = if (alreadyPlanned) AfroOrange else mutedColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis

@@ -11,6 +11,12 @@ import {
     encodeTitleStyleItem,
 } from '../lib/titleSectionStyle';
 import type { TitleStyleConfig } from '../lib/titleSectionStyle';
+import {
+    DEFAULT_KIDS_BANNER,
+    decodeKidsBannerItems,
+    encodeKidsBannerItem,
+} from '../lib/kidsBanner';
+import type { KidsBannerConfig } from '../lib/kidsBanner';
 
 interface RecipeSummary {
     id: string;
@@ -31,6 +37,7 @@ export function SectionForm() {
     const [isActive, setIsActive] = useState(true);
     const [itemIds, setItemIds] = useState<string[]>([]);
     const [titleStyle, setTitleStyle] = useState<TitleStyleConfig>({ ...DEFAULT_TITLE_STYLE });
+    const [kidsBanner, setKidsBanner] = useState<KidsBannerConfig>({ ...DEFAULT_KIDS_BANNER });
 
     const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
@@ -60,6 +67,8 @@ export function SectionForm() {
                         setItemIds(sectionData.item_ids || []);
                         if (sectionData.section_type === 'title') {
                             setTitleStyle(decodeTitleStyleItems(sectionData.item_ids));
+                        } else if (sectionData.section_type === 'kids_banner') {
+                            setKidsBanner(decodeKidsBannerItems(sectionData.item_ids));
                         }
                     }
                 }
@@ -89,7 +98,11 @@ export function SectionForm() {
             const payload = {
                 title: title.trim(),
                 section_type: sectionType,
-                item_ids: sectionType === 'title' ? encodeTitleStyleItem(titleStyle) : itemIds,
+                item_ids: sectionType === 'title'
+                    ? encodeTitleStyleItem(titleStyle)
+                    : sectionType === 'kids_banner'
+                        ? encodeKidsBannerItem(kidsBanner)
+                        : itemIds,
                 order_index: Number(orderIndex) || 0,
                 is_active: isActive,
             };
@@ -201,7 +214,126 @@ export function SectionForm() {
                     />
                 )}
 
-                {sectionType !== 'title' && (
+                {sectionType === 'kids_banner' && (
+                    <div style={{ marginTop: '24px', borderTop: '1px solid #f0f0f0', paddingTop: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        <div>
+                            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#111827' }}>
+                                Configuration de la Bannière Enfants
+                            </h3>
+                            <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6b7280' }}>
+                                Le titre de la section est le titre de la bannière. Les recettes affichées sont celles marquées « Recette Enfants » dans la fiche recette.
+                            </p>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>Badge</label>
+                                <input
+                                    type="text"
+                                    value={kidsBanner.badge}
+                                    onChange={e => setKidsBanner(prev => ({ ...prev, badge: e.target.value }))}
+                                    placeholder="ENFANTS"
+                                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #e5e7eb', fontSize: '13px', boxSizing: 'border-box' }}
+                                />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>Libellé du bouton</label>
+                                <input
+                                    type="text"
+                                    value={kidsBanner.buttonLabel}
+                                    onChange={e => setKidsBanner(prev => ({ ...prev, buttonLabel: e.target.value }))}
+                                    placeholder="Ouvrir"
+                                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #e5e7eb', fontSize: '13px', boxSizing: 'border-box' }}
+                                />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>Couleur de fond</label>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <input
+                                        type="color"
+                                        value={kidsBanner.backgroundColor || '#F5A800'}
+                                        onChange={e => setKidsBanner(prev => ({ ...prev, backgroundColor: e.target.value }))}
+                                        style={{ width: '42px', height: '38px', borderRadius: '8px', border: '1px solid #e5e7eb', padding: '2px', cursor: 'pointer', background: '#fff' }}
+                                    />
+                                    <input
+                                        type="text"
+                                        value={kidsBanner.backgroundColor}
+                                        onChange={e => setKidsBanner(prev => ({ ...prev, backgroundColor: e.target.value }))}
+                                        placeholder="#F5A800"
+                                        style={{ flex: 1, padding: '10px 12px', borderRadius: '10px', border: '1px solid #e5e7eb', fontSize: '13px', boxSizing: 'border-box' }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>Sous-titre</label>
+                            <input
+                                type="text"
+                                value={kidsBanner.subtitle}
+                                onChange={e => setKidsBanner(prev => ({ ...prev, subtitle: e.target.value }))}
+                                placeholder="Des recettes faciles et amusantes pour les petits chefs"
+                                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #e5e7eb', fontSize: '13px', boxSizing: 'border-box' }}
+                            />
+                        </div>
+
+                        <div>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>URL de l'image (optionnel)</label>
+                            <input
+                                type="text"
+                                value={kidsBanner.imageUrl}
+                                onChange={e => setKidsBanner(prev => ({ ...prev, imageUrl: e.target.value }))}
+                                placeholder="https://..."
+                                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #e5e7eb', fontSize: '13px', boxSizing: 'border-box' }}
+                            />
+                        </div>
+
+                        <div>
+                            <div style={{ fontSize: '12px', fontWeight: 700, color: '#6b7280', marginBottom: '8px' }}>Aperçu en direct</div>
+                            <div
+                                style={{
+                                    position: 'relative',
+                                    width: '100%',
+                                    height: '150px',
+                                    borderRadius: '20px',
+                                    overflow: 'hidden',
+                                    backgroundColor: kidsBanner.backgroundColor || '#F5A800',
+                                    backgroundImage: kidsBanner.imageUrl
+                                        ? `linear-gradient(90deg, ${kidsBanner.backgroundColor || '#F5A800'} 0%, ${(kidsBanner.backgroundColor || '#F5A800')}E6 38%, transparent 75%), url(${kidsBanner.imageUrl})`
+                                        : `linear-gradient(90deg, ${kidsBanner.backgroundColor || '#F5A800'} 0%, ${(kidsBanner.backgroundColor || '#F5A800')}CC 100%)`,
+                                    backgroundSize: 'cover',
+                                    backgroundPosition: 'center',
+                                    padding: '18px',
+                                    boxSizing: 'border-box',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    justifyContent: 'space-between',
+                                }}
+                            >
+                                <div>
+                                    {kidsBanner.badge && (
+                                        <span style={{ display: 'inline-block', padding: '3px 9px', borderRadius: '999px', background: 'rgba(255,255,255,0.24)', color: '#fff', fontSize: '10px', fontWeight: 800, letterSpacing: '0.8px', marginBottom: '6px' }}>
+                                            {kidsBanner.badge}
+                                        </span>
+                                    )}
+                                    <div style={{ color: '#fff', fontSize: '20px', fontWeight: 800, lineHeight: 1.15 }}>
+                                        {title || 'Coin des Petits Chefs'}
+                                    </div>
+                                    <div style={{ color: 'rgba(255,255,255,0.92)', fontSize: '13px', marginTop: '4px', maxWidth: '240px' }}>
+                                        {kidsBanner.subtitle || DEFAULT_KIDS_BANNER.subtitle}
+                                    </div>
+                                </div>
+                                <div>
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '7px 14px', borderRadius: '999px', background: '#fff', color: '#1e1e2d', fontSize: '12px', fontWeight: 800 }}>
+                                        {kidsBanner.buttonLabel || 'Ouvrir'} ›
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {sectionType !== 'title' && sectionType !== 'kids_banner' && (
                 <div style={{ marginTop: '24px', borderTop: '1px solid #f0f0f0', paddingTop: '20px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '10px' }}>
                         <div>

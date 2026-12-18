@@ -16,6 +16,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -938,7 +939,7 @@ fun RecipeDetailScreen(
             Text(
                 text = recipe.alias.uppercase(Locale.FRENCH),
                 color = AfroOrange,
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.1.sp
             )
@@ -1086,7 +1087,7 @@ fun RecipeDetailScreen(
                                 )
                             }
                             Spacer(Modifier.height(5.dp))
-                            Text(tr("Portions", "Servings", "Porciones"), color = palette.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Text(tr("Portions", "Servings", "Porciones"), color = palette.muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                         }
 
                         FactDivider(palette.warmBorder)
@@ -1125,7 +1126,7 @@ fun RecipeDetailScreen(
                             Text(
                                 text = "Quantités ajustées pour $servings pers. · Réinitialiser (4)",
                                 color = AfroOrange,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
@@ -1157,7 +1158,7 @@ fun RecipeDetailScreen(
                                 Text(
                                     text = if (checkedCount > 0) "$checkedCount/${recipe.ingredients.size} ${tr("cochés", "checked", "marcados")}" else "${recipe.ingredients.size}",
                                     color = if (checkedCount > 0) AfroOrange else palette.muted,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
@@ -1201,7 +1202,7 @@ fun RecipeDetailScreen(
                                 Text(
                                     text = if (allIngredientsChecked) "Décocher" else "Tout cocher",
                                     color = if (allIngredientsChecked) Color.White else AfroOrange,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1272,7 +1273,7 @@ fun RecipeDetailScreen(
                                 Text(
                                     text = "Mode Diaspora · Alternative d'ingrédients",
                                     color = AfroOrange,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Spacer(Modifier.height(2.dp))
@@ -1732,7 +1733,7 @@ fun RecipeDetailScreen(
                                         Text(
                                             text = "Conseils techniques & accompagnements",
                                             color = palette.muted,
-                                            fontSize = 11.5.sp
+                                            fontSize = 12.5.sp
                                         )
                                     }
                                 }
@@ -1982,8 +1983,14 @@ fun RecipeDetailScreen(
                     )
                 }
 
-                // Generous bottom clearance so the floating bottom dock never overlaps content
-                Spacer(Modifier.height(128.dp))
+                // Dynamic bottom clearance: reserve dock height only when the floating dock is visible
+                val showFloatingDock = !isNoteInputFocused && (checkedCount > 0 || isTimerActive)
+                val bottomClearance by animateDpAsState(
+                    targetValue = if (showFloatingDock) 112.dp else 24.dp,
+                    animationSpec = tween(durationMillis = 200),
+                    label = "recipeBottomClearance"
+                )
+                Spacer(Modifier.height(bottomClearance))
                 Spacer(Modifier.navigationBarsPadding())
             }
         }
@@ -2180,7 +2187,7 @@ fun RecipeDetailScreen(
                                     Text(
                                         text = "$servings pers.",
                                         color = Color.White,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
@@ -2405,7 +2412,7 @@ private fun IngredientSelectableRow(
                             }
                         },
                         color = palette.muted,
-                        fontSize = 11.5.sp
+                        fontSize = 12.5.sp
                     )
                 }
             }
@@ -2436,7 +2443,7 @@ private fun IngredientSelectableRow(
                             Text(
                                 text = "Panier",
                                 color = AfroCrimson,
-                                fontSize = 10.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
@@ -2599,7 +2606,7 @@ private fun PreparationStepCard(
                                         Text(
                                             text = "Minuteur · ${stepDuration.label}",
                                             color = if (isCardActive) Color.White else palette.muted.copy(alpha = 0.6f),
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -2625,7 +2632,7 @@ private fun PreparationStepCard(
                                         Text(
                                             text = "Précédent",
                                             color = if (canGoPrevious) palette.ink else palette.muted.copy(alpha = 0.55f),
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -2649,7 +2656,7 @@ private fun PreparationStepCard(
                                         Text(
                                             text = tr("Reprendre", "Restart", "Reiniciar"),
                                             color = if (isCardActive) palette.ink else palette.muted.copy(alpha = 0.55f),
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -2674,7 +2681,7 @@ private fun PreparationStepCard(
                                     Text(
                                         text = if (isLastStep) "Terminé" else "Suivant",
                                         color = if (canGoNext) Color.White else palette.muted.copy(alpha = 0.55f),
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -2800,7 +2807,7 @@ private fun AdaptiveCartTopButton(
                             Text(
                                 text = "$count",
                                 color = Color.White,
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 lineHeight = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
@@ -2840,7 +2847,7 @@ private fun RecipeFact(
         Text(
             text = label,
             color = palette.muted,
-            fontSize = 11.sp,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium
         )
     }
@@ -2964,7 +2971,7 @@ private fun RecipePhaseLauncherButton(
                         Text(
                             text = "$completedCount/$totalCount",
                             color = Color.White,
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
@@ -2992,7 +2999,7 @@ private fun RecipePhaseLauncherButton(
                 Text(
                     text = subtitle,
                     color = Color.White.copy(alpha = 0.84f),
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -3533,7 +3540,7 @@ private fun PhaseTimerSetupCard(
                     Text(
                         text = label,
                         color = palette.muted,
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }

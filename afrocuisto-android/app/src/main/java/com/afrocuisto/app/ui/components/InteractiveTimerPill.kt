@@ -292,7 +292,7 @@ fun CookingTimerDockCard(
                                     timerState.isRunning -> AfroOrange
                                     else -> mutedColor
                                 },
-                                fontSize = 10.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
@@ -304,7 +304,7 @@ fun CookingTimerDockCard(
                 Text(
                     text = subtitleText,
                     color = mutedColor,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -335,7 +335,7 @@ fun CookingTimerDockCard(
                         Text(
                             text = "+1m",
                             color = inkColor,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
@@ -408,7 +408,7 @@ fun CookingTimerDockCard(
                 Text(
                     text = "Activer « Mises à jour en direct » pour l'écran de verrouillage →",
                     color = AfroOrange,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

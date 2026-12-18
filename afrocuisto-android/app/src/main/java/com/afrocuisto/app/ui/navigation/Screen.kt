@@ -25,6 +25,7 @@ sealed class Screen(val route: String) {
     }
 
     object MealPlanner : Screen("meal_planner")
+    object Kids : Screen("kids")
 }
 
 data class BottomNavItem(

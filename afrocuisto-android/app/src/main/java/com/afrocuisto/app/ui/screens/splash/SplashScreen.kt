@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,10 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -47,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.view.WindowCompat
 import com.afrocuisto.app.R
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -90,15 +92,15 @@ fun SplashScreen(
         onFinished()
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "splashSpinnerTransition")
-    val spinnerAngle = infiniteTransition.animateFloat(
+    val infiniteTransition = rememberInfiniteTransition(label = "splashDotsTransition")
+    val wavePhase by infiniteTransition.animateFloat(
         initialValue = 0f,
-        targetValue = 360f,
+        targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 920, easing = LinearEasing),
+            animation = tween(durationMillis = 900, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "splashSpinnerAngle"
+        label = "splashDotsWavePhase"
     )
 
     BoxWithConstraints(
@@ -112,8 +114,9 @@ fun SplashScreen(
         val logoCorner = logoSize * (72.14677f / 255f)
         val gapLogoToWordmark = widthUnit * 43f
         val gapWordmarkToSpinner = widthUnit * 65f
-        val spinnerSize = widthUnit * 66.84f
-        val spinnerStroke = widthUnit * 11.6667f
+        val dotSize = widthUnit * 26f
+        val dotSpacing = widthUnit * 18f
+        val dotBounceAmplitude = widthUnit * 14f
         val bottomMargin = if (maxWidth >= 600.dp) {
             (maxHeight * 0.10f).coerceIn(52.dp, 110.dp)
         } else {
@@ -182,28 +185,30 @@ fun SplashScreen(
 
             Spacer(modifier = Modifier.height(gapWordmarkToSpinner))
 
-            val density = LocalDensity.current
-            val spinnerStrokePx = remember(spinnerStroke, density) {
-                with(density) { spinnerStroke.toPx() }
-            }
-            val spinnerStyle = remember(spinnerStrokePx) {
-                Stroke(width = spinnerStrokePx, cap = StrokeCap.Round)
-            }
+            val loaderWidth = dotSize * 3 + dotSpacing * 2
+            val loaderHeight = dotSize + dotBounceAmplitude * 2
 
             Canvas(
                 modifier = Modifier
-                    .size(spinnerSize)
-                    .graphicsLayer {
-                        rotationZ = spinnerAngle.value
-                    }
+                    .width(loaderWidth)
+                    .height(loaderHeight)
             ) {
-                drawArc(
-                    color = Color.White,
-                    startAngle = -90f,
-                    sweepAngle = 270f,
-                    useCenter = false,
-                    style = spinnerStyle
-                )
+                val radius = dotSize.toPx() / 2f
+                val spacingPx = dotSpacing.toPx()
+                val amplitudePx = dotBounceAmplitude.toPx()
+                val centerY = size.height / 2f
+                val startX = radius
+
+                for (index in 0..2) {
+                    val phaseOffset = index * 0.95f
+                    val yOffset = -sin((wavePhase - phaseOffset).toDouble()).toFloat() * amplitudePx
+                    val cx = startX + index * (radius * 2f + spacingPx)
+                    drawCircle(
+                        color = Color.White,
+                        radius = radius,
+                        center = Offset(cx, centerY + yOffset)
+                    )
+                }
             }
         }
     }

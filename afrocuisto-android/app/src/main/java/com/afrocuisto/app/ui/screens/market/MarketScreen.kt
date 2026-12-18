@@ -945,7 +945,7 @@ private fun ArchivedMarketContent(
                         Column {
                             Text(
                                 text = "Total archivé",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 color = colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Medium
                             )
@@ -957,7 +957,7 @@ private fun ArchivedMarketContent(
                             )
                             Text(
                                 text = "${archivedItems.size} produit${if (archivedItems.size > 1) "s" else ""} • ${archiveBatches.size} session${if (archiveBatches.size > 1) "s" else ""}",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 color = colorScheme.onSurfaceVariant
                             )
                         }
@@ -1015,7 +1015,7 @@ private fun ArchivedMarketContent(
                         )
                         Text(
                             text = "${batchItems.size} article${if (batchItems.size > 1) "s" else ""} • ${formatMarketAmount(batchTotal, currency)}",
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             color = colorScheme.onSurfaceVariant
                         )
                     }
@@ -1041,7 +1041,7 @@ private fun ArchivedMarketContent(
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = "Tout racheter",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AfroOrange
                             )
@@ -1101,7 +1101,7 @@ private fun MarketBudgetDashboardCard(
                 Column {
                     Text(
                         text = "Budget marché estimé",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFFBDBDBD)
                     )
@@ -1120,7 +1120,7 @@ private fun MarketBudgetDashboardCard(
                 ) {
                     Text(
                         text = "$checkedCount / $totalCount achetés",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = AfroCrimson,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
@@ -1159,7 +1159,7 @@ private fun MarketBudgetDashboardCard(
                 Column {
                     Text(
                         text = "Dans le panier",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         color = Color(0xFFBDBDBD)
                     )
                     Text(
@@ -1173,7 +1173,7 @@ private fun MarketBudgetDashboardCard(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "Produits chiffrés",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         color = Color(0xFFBDBDBD)
                     )
                     Text(
@@ -1187,7 +1187,7 @@ private fun MarketBudgetDashboardCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "Reste à payer",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         color = Color(0xFFBDBDBD)
                     )
                     Text(
@@ -1223,7 +1223,7 @@ private fun MarketSectionLabel(
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = title,
-            fontSize = 11.sp,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.8.sp,
             color = accent
@@ -1386,7 +1386,7 @@ private fun ShoppingItemCard(
                             } else {
                                 "+ Prix"
                             },
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = when {
                                 hasPrice && item.isChecked -> AfroCrimson
@@ -1432,7 +1432,7 @@ private fun ShoppingItemCard(
                     ) {
                         Text(
                             text = item.recipeName,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isDark) colorScheme.onPrimaryContainer else AfroOrange,
                             maxLines = 1,
@@ -1443,7 +1443,7 @@ private fun ShoppingItemCard(
                 } else {
                     Text(
                         text = "Ajout manuel",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
@@ -1479,7 +1479,7 @@ private fun ShoppingItemCard(
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = "Archiver",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AfroCrimson
                                 )
@@ -1569,7 +1569,7 @@ private fun ArchivedItemCard(
                     )
                     Text(
                         text = "${item.quantity} • ${item.category}",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         color = colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1578,7 +1578,7 @@ private fun ArchivedItemCard(
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = item.recipeName,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = AfroOrange,
                             maxLines = 1,
@@ -1627,7 +1627,7 @@ private fun ArchivedItemCard(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Racheter",
-                                fontSize = 10.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AfroOrange
                             )
@@ -1696,7 +1696,7 @@ private fun MarketArchiveActionDock(
                     } else {
                         "Prêts à être archivés"
                     },
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     color = AfroCrimson,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -1974,7 +1974,7 @@ private fun MarketItemEditorSheet(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Montants rapides",
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -2026,7 +2026,7 @@ private fun MarketItemEditorSheet(
                     ) {
                         Text(
                             text = qty,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (selected) colorScheme.surface else colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -2039,7 +2039,7 @@ private fun MarketItemEditorSheet(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Rayon / Catégorie",
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colorScheme.onSurfaceVariant
                 )
@@ -2059,7 +2059,7 @@ private fun MarketItemEditorSheet(
                         ) {
                             Text(
                                 text = cat,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (selected) Color.White else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)

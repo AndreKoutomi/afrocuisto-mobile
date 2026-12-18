@@ -100,8 +100,10 @@ data class StoryAuthorBucket(
 }
 
 fun groupStoriesByAuthor(stories: List<CommunityStory>): List<StoryAuthorBucket> {
-    if (stories.isEmpty()) return emptyList()
-    return stories
+    val now = System.currentTimeMillis()
+    val activeStories = stories.filter { it.isActive(now) }
+    if (activeStories.isEmpty()) return emptyList()
+    return activeStories
         .groupBy { it.authorName.trim().ifBlank { "Gourmet Afro" } }
         .map { (author, items) ->
             StoryAuthorBucket(
@@ -197,7 +199,7 @@ fun FacebookStoriesStrip(
                             Text(
                                 text = "Créer une story",
                                 color = ink,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 13.5.sp,
@@ -409,7 +411,7 @@ fun CreateStorySheet(
                             Text(
                                 text = "Changer la photo",
                                 color = Color.White,
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
@@ -469,7 +471,7 @@ fun CreateStorySheet(
                         ) {
                             Text(
                                 text = recipe.name,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isSel) Color.White else colors.onSurface,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -695,17 +697,29 @@ fun FacebookStoryViewerDialog(
                         }
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            Text(
-                                text = currentBucket.authorName,
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = currentBucket.authorName,
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (currentStory.timeLabel.isNotBlank()) {
+                                    Text(
+                                        text = "• ${currentStory.timeLabel}",
+                                        color = Color.White.copy(alpha = 0.72f),
+                                        fontSize = 12.5.sp
+                                    )
+                                }
+                            }
                             if (!currentStory.recipeName.isNullOrBlank()) {
                                 Text(
                                     text = currentStory.recipeName,
                                     color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     modifier = Modifier.clickable {
                                         currentStory.recipeId?.let {
                                             onDismiss()

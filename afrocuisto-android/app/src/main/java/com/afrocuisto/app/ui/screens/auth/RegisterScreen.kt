@@ -702,7 +702,7 @@ fun RegisterScreen(
                                                     )
                                                     Text(
                                                         text = "Affiche les ingrédients de substitution hors d'Afrique",
-                                                        fontSize = 11.5.sp,
+                                                        fontSize = 12.5.sp,
                                                         color = palette.muted
                                                     )
                                                 }

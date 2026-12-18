@@ -88,6 +88,14 @@ export const APP_SECTION_TYPES: AppSectionTypeSpec[] = [
         color: '#6366f1',
         bg: 'rgba(99, 102, 241, 0.12)',
     },
+    {
+        value: 'kids_banner',
+        label: 'Bannière Enfants',
+        description: 'Bannière qui ouvre la page Enfants (recettes marquées « Enfants »)',
+        icon: Sparkles,
+        color: '#f59e0b',
+        bg: 'rgba(245, 158, 11, 0.12)',
+    },
 ];
 
 export function getAppSectionTypeMeta(type: string): AppSectionTypeSpec {

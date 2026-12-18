@@ -74,8 +74,9 @@ class CommunityRepository(context: Context) {
     val stories: Flow<List<CommunityStory>> = appContext.communityDataStore.data
         .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
         .map { preferences ->
+            val now = System.currentTimeMillis()
             preferences[storiesKey]?.let(::decodeStories)
-                ?.filterNot { it.id == "s1" || it.id == "s2" }
+                ?.filter { it.id != "s1" && it.id != "s2" && it.isActive(now) }
                 ?: emptyList()
         }
 
@@ -184,9 +185,11 @@ class CommunityRepository(context: Context) {
             }
         }
 
-        // Sync stories if community_stories table exists
+        // Sync active 24h stories visible to all users
+        val syncNow = System.currentTimeMillis()
+        val cutoff24hIso = isoUtcAt(syncNow - CommunityStory.STORY_TTL_MILLIS)
         val storiesArr = getJsonArray(
-            "$baseUrl/rest/v1/community_stories?select=*&expires_at=gt.${Uri.encode(nowIsoUtc())}&order=created_at.desc&limit=80",
+            "$baseUrl/rest/v1/community_stories?select=*&expires_at=gt.${Uri.encode(nowIsoUtc())}&created_at=gte.${Uri.encode(cutoff24hIso)}&order=created_at.desc&limit=80",
             anonKey,
             bearer
         )
@@ -196,6 +199,11 @@ class CommunityRepository(context: Context) {
                 val obj = elem as? JsonObject ?: return@mapNotNull null
                 val id = obj.str("id") ?: return@mapNotNull null
                 val local = existingLocal[id]
+                val createdAtIso = obj.str("created_at")
+                val createdMs = parseIsoUtcMillis(createdAtIso) ?: syncNow
+                val maxExpiresMs = createdMs + CommunityStory.STORY_TTL_MILLIS
+                val parsedExpiresMs = parseIsoUtcMillis(obj.str("expires_at")) ?: maxExpiresMs
+                val expiresMs = minOf(parsedExpiresMs, maxExpiresMs)
                 CommunityStory(
                     id = id,
                     authorName = obj.str("author_name") ?: "Gourmet Afro",
@@ -209,9 +217,12 @@ class CommunityRepository(context: Context) {
                     duration = obj.intVal("duration").takeIf { it > 0 } ?: 5,
                     viewsCount = obj.intVal("views_count"),
                     likesCount = obj.intVal("likes_count"),
-                    isLiked = local?.isLiked ?: false
+                    isLiked = local?.isLiked ?: false,
+                    createdAtMillis = createdMs,
+                    expiresAtMillis = expiresMs,
+                    timeLabel = formatRelativeTime(createdAtIso)
                 )
-            }
+            }.filter { it.isActive(syncNow) }
             appContext.communityDataStore.edit { preferences ->
                 preferences[storiesKey] = json.encodeToString(mappedStories)
             }
@@ -497,6 +508,8 @@ class CommunityRepository(context: Context) {
         val cleanRecipeId = recipeId?.trim()?.takeIf(String::isNotBlank)
         val title = cleanCaption ?: "Story culinaire"
 
+        val now = System.currentTimeMillis()
+        val expiresAt = now + CommunityStory.STORY_TTL_MILLIS
         val story = CommunityStory(
             id = newId,
             authorName = cleanName,
@@ -510,7 +523,10 @@ class CommunityRepository(context: Context) {
             duration = 5,
             viewsCount = 0,
             likesCount = 0,
-            isLiked = false
+            isLiked = false,
+            createdAtMillis = now,
+            expiresAtMillis = expiresAt,
+            timeLabel = "À l’instant"
         )
         updateStories { listOf(story) + it }
 
@@ -531,8 +547,13 @@ class CommunityRepository(context: Context) {
                 cleanRecipeName?.let { put("recipe_name", it) }
                 cleanRecipeId?.let { put("recipe_id", it) }
                 put("duration", 5)
+                put("created_at", isoUtcAt(now))
+                put("expires_at", isoUtcAt(expiresAt))
             }.toString()
-            postRequest("$baseUrl/rest/v1/community_stories", anonKey, session.accessToken, payload)
+            val code = postRequest("$baseUrl/rest/v1/community_stories", anonKey, session.accessToken, payload)
+            if (code in 200..299) {
+                refreshFromSupabase()
+            }
         }
     }
 
@@ -591,11 +612,14 @@ class CommunityRepository(context: Context) {
 
     private fun updateStories(transform: (List<CommunityStory>) -> List<CommunityStory>) {
         scope.launch {
+            val now = System.currentTimeMillis()
             appContext.communityDataStore.edit { preferences ->
                 val current = preferences[storiesKey]?.let(::decodeStories)
-                    ?.filterNot { it.id == "s1" || it.id == "s2" }
+                    ?.filter { it.id != "s1" && it.id != "s2" && it.isActive(now) }
                     ?: emptyList()
-                preferences[storiesKey] = json.encodeToString(transform(current))
+                preferences[storiesKey] = json.encodeToString(
+                    transform(current).filter { it.isActive(now) }
+                )
             }
         }
     }
@@ -670,10 +694,26 @@ class CommunityRepository(context: Context) {
         }.toMap()
     }
 
-    private fun nowIsoUtc(): String {
+    private fun nowIsoUtc(): String = isoUtcAt(System.currentTimeMillis())
+
+    private fun isoUtcAt(millis: Long): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
         fmt.timeZone = TimeZone.getTimeZone("UTC")
-        return fmt.format(System.currentTimeMillis())
+        return fmt.format(millis)
+    }
+
+    private fun parseIsoUtcMillis(iso: String?): Long? {
+        if (iso.isNullOrBlank()) return null
+        return runCatching {
+            val clean = iso
+                .replace(Regex("\\.\\d+"), "")
+                .replace("+00:00", "Z")
+                .let { if (it.endsWith("Z")) it else "${it}Z" }
+            val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            fmt.parse(clean)?.time
+        }.getOrNull()
     }
 
     private fun formatRelativeTime(iso: String?): String {

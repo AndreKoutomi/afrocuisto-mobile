@@ -1,11 +1,17 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.os.Build
+import android.os.Bundle
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
@@ -31,6 +37,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -67,8 +74,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -79,15 +87,18 @@ import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.RestaurantMenu
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -122,6 +133,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import com.afrocuisto.app.R
+import com.afrocuisto.app.data.model.AiChefConversationHistory
+import com.afrocuisto.app.ui.theme.AfroOrangeLight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -260,6 +273,7 @@ half4 main(float2 fragCoord) {
 }
 """
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiChefScreen(
     onBack: () -> Unit,
@@ -316,6 +330,11 @@ fun AiChefScreen(
     )
     val timeProvider: () -> Float = remember { { ambientClockState.value } }
 
+    var isDictating by remember { mutableStateOf(false) }
+    var dictationRms by remember { mutableFloatStateOf(0f) }
+    var dictationPrefix by remember { mutableStateOf("") }
+    var speechRecognizerRef by remember { mutableStateOf<SpeechRecognizer?>(null) }
+
     val voiceDictationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -328,6 +347,97 @@ fun AiChefScreen(
                 triggerAiImpulse(0.95f)
                 inputText = if (inputText.isBlank()) spoken else "$inputText $spoken"
             }
+        }
+    }
+
+    fun startInlineDictation() {
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            try {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Dictez vos ingrédients ou votre question...")
+                }
+                voiceDictationLauncher.launch(intent)
+            } catch (_: Throwable) {
+                focusManager.clearFocus()
+                isLiveMode = true
+            }
+            return
+        }
+
+        runCatching { speechRecognizerRef?.destroy() }
+        dictationPrefix = inputText.trim()
+        val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
+        speechRecognizerRef = recognizer
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {
+                isDictating = true
+                triggerAiImpulse(0.6f)
+            }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {
+                dictationRms = ((rmsdB + 2f) / 10f).coerceIn(0f, 1f)
+            }
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onError(error: Int) {
+                isDictating = false
+                dictationRms = 0f
+            }
+            override fun onResults(results: Bundle?) {
+                val spoken = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (!spoken.isNullOrEmpty()) {
+                    inputText = if (dictationPrefix.isBlank()) spoken else "$dictationPrefix $spoken"
+                    triggerAiImpulse(0.95f)
+                }
+                isDictating = false
+                dictationRms = 0f
+            }
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (!partial.isNullOrEmpty()) {
+                    inputText = if (dictationPrefix.isBlank()) partial else "$dictationPrefix $partial"
+                    triggerAiImpulse(0.28f)
+                }
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+
+        val listenIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        isDictating = true
+        recognizer.startListening(listenIntent)
+    }
+
+    fun stopInlineDictation() {
+        runCatching { speechRecognizerRef?.stopListening() }
+        isDictating = false
+        dictationRms = 0f
+    }
+
+    val dictationMicPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            startInlineDictation()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { speechRecognizerRef?.destroy() }
+            speechRecognizerRef = null
         }
     }
 
@@ -433,20 +543,6 @@ fun AiChefScreen(
                                 modifier = Modifier.nexaTitleEmphasis()
                             )
                         }
-
-                        Surface(
-                            shape = CircleShape,
-                            color = AfroOrange.copy(alpha = 0.24f),
-                            border = BorderStroke(0.8.dp, AfroOrange.copy(alpha = 0.55f))
-                        ) {
-                            Text(
-                                text = "IA",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFFCA5A5),
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
-                        }
                     }
                 }
 
@@ -526,6 +622,7 @@ fun AiChefScreen(
                     if (showWelcome) {
                         GeminiWelcomeStage(
                             prompts = CURATED_WELCOME_PROMPTS,
+                            conversationHistory = conversationHistory,
                             titleColor = titleColor,
                             mutedColor = mutedColor,
                             timeProvider = timeProvider,
@@ -549,7 +646,14 @@ fun AiChefScreen(
                                         apiKey = configuredApiKey
                                     )
                                 }
-                            }
+                            },
+                            onRestoreConversation = { conversation ->
+                                afroHaptics.selectionTick()
+                                triggerAiImpulse(0.75f)
+                                repository.restoreConversation(conversation)
+                                scope.launch { listState.scrollToItem(0) }
+                            },
+                            onOpenHistory = { showConversationHistory = true }
                         )
                     } else {
                         LazyColumn(
@@ -604,6 +708,22 @@ fun AiChefScreen(
                     .padding(top = 4.dp, bottom = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                AnimatedVisibility(
+                    visible = isDictating,
+                    enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
+                    exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 2 }
+                ) {
+                    GeminiVoiceDictationPill(
+                        rmsLevel = dictationRms,
+                        timeProvider = timeProvider,
+                        onStop = {
+                            afroHaptics.selectionTick()
+                            stopInlineDictation()
+                        },
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+                }
+
                 GeminiComposerPill(
                     value = inputText,
                     onValueChange = { next ->
@@ -619,6 +739,8 @@ fun AiChefScreen(
                     timeProvider = timeProvider,
                     isFocused = isInputFocused,
                     isGenerating = isGenerating,
+                    isDictating = isDictating,
+                    dictationRms = dictationRms,
                     isDark = obsidianSurface,
                     titleColor = titleColor,
                     mutedColor = mutedColor,
@@ -634,22 +756,18 @@ fun AiChefScreen(
                     },
                     onVoiceDictationClick = {
                         afroHaptics.selectionTick()
-                        try {
-                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                putExtra(
-                                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                                )
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
-                                putExtra(
-                                    RecognizerIntent.EXTRA_PROMPT,
-                                    "Dictez vos ingrédients ou votre question..."
-                                )
+                        if (isDictating) {
+                            stopInlineDictation()
+                        } else {
+                            val hasPerm = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasPerm) {
+                                startInlineDictation()
+                            } else {
+                                dictationMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
-                            voiceDictationLauncher.launch(intent)
-                        } catch (_: Throwable) {
-                            focusManager.clearFocus()
-                            isLiveMode = true
                         }
                     },
                     onSendMessage = {
@@ -710,57 +828,190 @@ fun AiChefScreen(
         }
 
         if (showConversationHistory) {
-            AlertDialog(
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
                 onDismissRequest = { showConversationHistory = false },
-                title = { Text("Historique des conversations", fontWeight = FontWeight.Bold) },
-                text = {
+                sheetState = sheetState,
+                containerColor = Color(0xFF0F1422),
+                contentColor = titleColor,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                dragHandle = {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 12.dp, bottom = 6.dp)
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f))
+                    )
+                }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 22.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF4285F4).copy(alpha = 0.16f))
+                                    .border(1.dp, Color(0xFF4285F4).copy(alpha = 0.35f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.History,
+                                    contentDescription = null,
+                                    tint = Color(0xFF8AB4F8),
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Conversations récentes",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = titleColor
+                                )
+                                Text(
+                                    text = if (conversationHistory.isEmpty()) "Aucune archive"
+                                    else "${conversationHistory.size} discussion${if (conversationHistory.size > 1) "s" else ""}",
+                                    fontSize = 12.sp,
+                                    color = mutedColor
+                                )
+                            }
+                        }
+
+                        IconButton(onClick = { showConversationHistory = false }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Fermer",
+                                tint = mutedColor
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
                     if (conversationHistory.isEmpty()) {
-                        Text("Vos conversations terminées apparaîtront ici. Lancez une nouvelle discussion pour archiver celle-ci.")
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color(0xFF141A29),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_snowflake_animated),
+                                    contentDescription = null,
+                                    tint = Color(0xFF8AB4F8),
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Text(
+                                    text = "Aucun historique pour le moment",
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = titleColor
+                                )
+                                Text(
+                                    text = "Vos discussions archivées apparaîtront ici dès que vous en lancerez une nouvelle.",
+                                    fontSize = 12.5.sp,
+                                    color = mutedColor,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     } else {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 420.dp)
+                                .heightIn(max = 440.dp)
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             conversationHistory.forEach { conversation ->
+                                val exchanges = conversation.messages.count { it.sender == "user" }
+                                val timeText = formatConversationRelativeTime(conversation.updatedAt)
                                 Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color(0xFF141A29),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .afroSpringClickable(pressedScale = 0.98f, haptic = AfroHapticKind.SELECTION) {
                                             repository.restoreConversation(conversation)
                                             showConversationHistory = false
                                             scope.launch { listState.scrollToItem(0) }
-                                        },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFF3F4F7)
+                                        }
                                 ) {
-                                    Column(Modifier.padding(12.dp)) {
-                                        Text(
-                                            conversation.title,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(
-                                            "${conversation.messages.count { it.sender == "user" }} échanges · Ouvrir",
-                                            color = mutedColor,
-                                            fontSize = 12.sp
-                                        )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(AfroOrange.copy(alpha = 0.14f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AutoAwesome,
+                                                contentDescription = null,
+                                                tint = AfroOrangeLight,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = conversation.title,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = titleColor,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                text = "$exchanges échange${if (exchanges > 1) "s" else ""} · $timeText",
+                                                fontSize = 12.sp,
+                                                color = mutedColor
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { repository.deleteConversation(conversation.id) },
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DeleteOutline,
+                                                contentDescription = "Supprimer",
+                                                tint = mutedColor,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showConversationHistory = false }) {
-                        Text("Fermer", color = AfroOrange)
-                    }
                 }
-            )
+            }
         }
     }
 }
@@ -881,17 +1132,20 @@ private val QUICK_FRIDGE_INGREDIENTS = listOf(
 @Composable
 private fun GeminiWelcomeStage(
     prompts: List<WelcomePromptChip>,
+    conversationHistory: List<AiChefConversationHistory>,
     titleColor: Color,
     mutedColor: Color,
     timeProvider: () -> Float,
     onIngredientAdd: (String) -> Unit,
-    onPromptClick: (WelcomePromptChip) -> Unit
+    onPromptClick: (WelcomePromptChip) -> Unit,
+    onRestoreConversation: (AiChefConversationHistory) -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -973,10 +1227,11 @@ private fun GeminiWelcomeStage(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Quick Pantry Ingredient Chips
+        // Quick Pantry Ingredient Chips (true edge-to-edge)
         LazyRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 4.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp),
             flingBehavior = rememberSmoothFlingBehavior()
         ) {
             items(QUICK_FRIDGE_INGREDIENTS) { ing ->
@@ -1004,7 +1259,9 @@ private fun GeminiWelcomeStage(
 
         // 2x2 Bento Inspiration Grid
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             prompts.chunked(2).forEachIndexed { rowIdx, rowChips ->
@@ -1056,7 +1313,7 @@ private fun GeminiWelcomeStage(
                                     )
                                     Text(
                                         text = "Lancer l'idée →",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = mutedColor
                                     )
@@ -1067,6 +1324,130 @@ private fun GeminiWelcomeStage(
                 }
             }
         }
+
+        if (conversationHistory.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        tint = Color(0xFF8AB4F8),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Conversations récentes",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = titleColor
+                    )
+                }
+
+                Text(
+                    text = "Tout voir →",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF8AB4F8),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onOpenHistory() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                flingBehavior = rememberSmoothFlingBehavior()
+            ) {
+                items(conversationHistory.take(8), key = { it.id }) { conversation ->
+                    val exchanges = conversation.messages.count { it.sender == "user" }
+                    val timeText = formatConversationRelativeTime(conversation.updatedAt)
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xFF111624).copy(alpha = 0.94f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.09f)),
+                        modifier = Modifier
+                            .width(215.dp)
+                            .afroSpringClickable(
+                                pressedScale = 0.96f,
+                                haptic = AfroHapticKind.SELECTION
+                            ) { onRestoreConversation(conversation) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFF4285F4).copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = "$exchanges éch.",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF8AB4F8),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Text(
+                                    text = timeText,
+                                    fontSize = 11.5.sp,
+                                    color = mutedColor
+                                )
+                            }
+
+                            Text(
+                                text = conversation.title,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = titleColor,
+                                lineHeight = 18.sp,
+                                minLines = 2,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            Text(
+                                text = "Reprendre →",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AfroOrangeLight
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatConversationRelativeTime(updatedAtMillis: Long): String {
+    if (updatedAtMillis <= 0L) return "Récent"
+    val diffSec = ((System.currentTimeMillis() - updatedAtMillis) / 1000L).coerceAtLeast(0L)
+    return when {
+        diffSec < 60 -> "À l’instant"
+        diffSec < 3600 -> "Il y a ${diffSec / 60} min"
+        diffSec < 86400 -> "Il y a ${diffSec / 3600} h"
+        else -> "Il y a ${diffSec / 86400} j"
     }
 }
 
@@ -1248,7 +1629,7 @@ private fun GeminiMessageItem(
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = "Assistant 100 % Cuisine",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = AfroOrange
                                 )
@@ -1622,7 +2003,7 @@ private fun GeminiOrderedCulinaryContent(
                         }
                         Text(
                             text = block.title.uppercase(),
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 0.75.sp,
                             color = aiAccent
@@ -1669,7 +2050,7 @@ private fun GeminiOrderedCulinaryContent(
                         ) {
                             Text(
                                 text = block.number,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isDark) Color(0xFFFEE2E2) else AfroOrange
                             )
@@ -1745,7 +2126,7 @@ private fun GeminiOrderedCulinaryContent(
                 Spacer(modifier = Modifier.width(7.dp))
                 Text(
                     text = "Rédaction culinaire en direct...",
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     color = mutedColor.copy(alpha = 0.78f)
                 )
             }
@@ -1786,14 +2167,14 @@ private fun GeminiSuggestedRecipeCard(
             ) {
                 Text(
                     text = recipe.region.uppercase(),
-                    fontSize = 10.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp,
                     color = if (isDark) Color(0xFFFF7B72) else AfroOrange
                 )
                 Text(
                     text = "${recipe.totalTime} • ${recipe.difficulty}",
-                    fontSize = 11.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = mutedColor
                 )
@@ -1821,7 +2202,7 @@ private fun GeminiSuggestedRecipeCard(
                         ) {
                             Text(
                                 text = ing.name,
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isDark) Color(0xFFFCA5A5) else AfroOrange,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1879,6 +2260,73 @@ private fun GeminiSuggestedRecipeCard(
  * Live / Send / Stop action pill.
  */
 @Composable
+private fun GeminiVoiceDictationPill(
+    rmsLevel: Float,
+    timeProvider: () -> Float,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val smoothRms by animateFloatAsState(
+        targetValue = rmsLevel.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 90),
+        label = "dictationRmsSmooth"
+    )
+    Surface(
+        shape = CircleShape,
+        color = Color(0xFF131929),
+        border = BorderStroke(1.dp, Color(0xFF4285F4).copy(alpha = 0.45f)),
+        shadowElevation = 6.dp,
+        modifier = modifier.afroSpringClickable(pressedScale = 0.96f, haptic = AfroHapticKind.SELECTION) {
+            onStop()
+        }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Canvas(modifier = Modifier.size(width = 24.dp, height = 18.dp)) {
+                val t = timeProvider()
+                val barWidth = 3.dp.toPx()
+                val gap = (size.width - barWidth * 4) / 3f
+                val colors = listOf(
+                    Color(0xFF4285F4),
+                    Color(0xFF34A853),
+                    Color(0xFFFBBC05),
+                    Color(0xFFEA4335)
+                )
+                for (i in 0..3) {
+                    val wave = 0.35f + 0.65f * abs(sin(t * 5.2f + i * 1.15f))
+                    val amp = (0.28f + 0.72f * smoothRms) * wave
+                    val barH = (size.height * amp).coerceIn(4.dp.toPx(), size.height)
+                    val x = i * (barWidth + gap) + barWidth / 2f
+                    val top = (size.height - barH) / 2f
+                    drawLine(
+                        color = colors[i],
+                        start = Offset(x, top),
+                        end = Offset(x, top + barH),
+                        strokeWidth = barWidth,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+            Text(
+                text = "Écoute en cours…",
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "Terminer",
+                color = Color(0xFF8AB4F8),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
 private fun GeminiComposerPill(
     value: String,
     onValueChange: (String) -> Unit,
@@ -1886,6 +2334,8 @@ private fun GeminiComposerPill(
     timeProvider: () -> Float,
     isFocused: Boolean,
     isGenerating: Boolean,
+    isDictating: Boolean,
+    dictationRms: Float,
     isDark: Boolean,
     titleColor: Color,
     mutedColor: Color,
@@ -1901,6 +2351,7 @@ private fun GeminiComposerPill(
 
     val haloStrength by animateFloatAsState(
         targetValue = when {
+            isDictating -> 1.0f
             isGenerating -> 0.95f
             isFocused || hasText -> 0.80f
             else -> 0.45f
@@ -1953,25 +2404,13 @@ private fun GeminiComposerPill(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 10.dp, end = 10.dp),
+                .padding(start = 18.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = onQuickIngredientClick,
-                modifier = Modifier.size(38.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Ajouter des ingrédients",
-                    tint = titleColor,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 4.dp),
+                    .padding(end = 4.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 if (value.isEmpty()) {
@@ -2002,16 +2441,41 @@ private fun GeminiComposerPill(
                 )
             }
 
-            IconButton(
-                onClick = onVoiceDictationClick,
-                modifier = Modifier.size(36.dp)
+            val micPulseScale by animateFloatAsState(
+                targetValue = if (isDictating) 1f + dictationRms * 0.28f else 1f,
+                animationSpec = tween(90),
+                label = "micPulseScale"
+            )
+            Box(
+                modifier = Modifier.size(38.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Mic,
-                    contentDescription = "Dictée vocale",
-                    tint = titleColor.copy(alpha = 0.85f),
-                    modifier = Modifier.size(21.dp)
-                )
+                if (isDictating) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .graphicsLayer {
+                                scaleX = micPulseScale
+                                scaleY = micPulseScale
+                            }
+                            .clip(CircleShape)
+                            .background(Color(0xFF4285F4).copy(alpha = 0.26f))
+                    )
+                }
+                IconButton(
+                    onClick = onVoiceDictationClick,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (isDictating) Color(0xFF4285F4) else Color.Transparent)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Mic,
+                        contentDescription = if (isDictating) "Arrêter la dictée" else "Dictée vocale",
+                        tint = if (isDictating) Color.White else titleColor.copy(alpha = 0.85f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(6.dp))

@@ -206,7 +206,7 @@ fun CustomBottomNavBar(
                                         Text(
                                             text = if (count > 99) "99+" else "$count",
                                             color = AfroBurgundy,
-                                            fontSize = 9.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             lineHeight = 10.sp
                                         )
@@ -245,7 +245,7 @@ fun CustomBottomNavBar(
                             Text(
                                 text = localizedTitle,
                                 color = labelTextColor,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.5.sp,
                                 lineHeight = 12.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,

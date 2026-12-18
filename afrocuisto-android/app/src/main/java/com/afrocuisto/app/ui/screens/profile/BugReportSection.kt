@@ -300,7 +300,7 @@ internal fun BugReportSubPage(
                 }
                 Text(
                     text = severity.hint,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     color = mutedColor
                 )
             }
@@ -424,7 +424,7 @@ internal fun BugReportSubPage(
                                 )
                                 Text(
                                     text = "Aide l'équipe à identifier le problème plus vite",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     color = mutedColor
                                 )
                             }
@@ -723,7 +723,7 @@ internal fun BugReportSubPage(
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = "${report.category} · ${report.severity} · ${dateFormatter.format(Date(report.createdAtMs))}",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.5.sp,
                                     color = mutedColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -736,7 +736,7 @@ internal fun BugReportSubPage(
                             ) {
                                 Text(
                                     text = report.status,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = AfroOrange,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)

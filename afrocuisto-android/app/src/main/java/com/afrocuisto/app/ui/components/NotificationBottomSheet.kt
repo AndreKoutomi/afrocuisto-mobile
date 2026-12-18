@@ -166,7 +166,7 @@ fun AppNotificationBottomSheet(
                                 Surface(shape = CircleShape, color = AfroOrange) {
                                     Text(
                                         text = "$unreadCount",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.5.sp,
                                         lineHeight = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color.White,
@@ -423,7 +423,7 @@ private fun SwipeableNotificationCard(
                                 }
                                 Text(
                                     text = "Lu",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = NotifEmerald
                                 )
@@ -463,7 +463,7 @@ private fun SwipeableNotificationCard(
                                 }
                                 Text(
                                     text = "Effacer",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = NotifDanger
                                 )
@@ -576,7 +576,7 @@ private fun NewRecipeNotificationCard(
                     Surface(shape = CircleShape, color = AfroOrange) {
                         Text(
                             text = "NOUVEAU PLAT",
-                            fontSize = 9.5.sp,
+                            fontSize = 12.5.sp,
                             lineHeight = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
@@ -594,7 +594,7 @@ private fun NewRecipeNotificationCard(
                         ) {
                             Text(
                                 text = timeText,
-                                fontSize = 10.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -629,7 +629,7 @@ private fun NewRecipeNotificationCard(
                     if (recipe != null) {
                         Text(
                             text = "${recipe.region} • ${recipe.prepTime} • ★ ${recipe.rating}",
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White.copy(alpha = 0.9f)
                         )
@@ -657,13 +657,13 @@ private fun NewRecipeNotificationCard(
                 ) {
                     Text(
                         text = if (notification.isRead) "Lu" else "Nouveau",
-                        fontSize = 10.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (notification.isRead) colorScheme.onSurfaceVariant else NotifEmerald
                     )
                     Text(
                         text = "Découvrir la recette →",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = AfroOrange
                     )
@@ -743,7 +743,7 @@ private fun StandardNotificationCard(
                     ) {
                         Text(
                             text = timeText,
-                            fontSize = 10.5.sp,
+                            fontSize = 12.5.sp,
                             color = colorScheme.onSurfaceVariant
                         )
                         if (!notification.isRead) {
@@ -842,7 +842,7 @@ private fun ActiveRecipeProgressNotifCard(
                 ) {
                     Text(
                         text = progress.phaseStatusLabel(uppercase = true),
-                        fontSize = 10.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (progress.isFinished) NotifEmerald else AfroOrange,
                         letterSpacing = 0.6.sp

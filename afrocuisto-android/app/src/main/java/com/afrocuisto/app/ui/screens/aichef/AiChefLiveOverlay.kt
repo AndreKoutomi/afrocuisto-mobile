@@ -257,17 +257,22 @@ fun AiChefLiveOverlay(
 
     BackHandler(onBack = onClose)
 
-    // Ensure crisp light icons on Android 17 status & gesture navigation bars while Live is active
+    // Ensure crisp light icons on Android 17 status & gesture navigation bars and keep screen awake while Live is active
     DisposableEffect(view) {
         val window = (view.context as? Activity)?.window
         val insetsController = window?.let { WindowCompat.getInsetsController(it, view) }
         val prevLightStatus = insetsController?.isAppearanceLightStatusBars
         val prevLightNav = insetsController?.isAppearanceLightNavigationBars
+        val prevKeepScreenOn = view.keepScreenOn
+        view.keepScreenOn = true
+        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         insetsController?.isAppearanceLightStatusBars = false
         insetsController?.isAppearanceLightNavigationBars = false
 
         onDispose {
             controller.release()
+            view.keepScreenOn = prevKeepScreenOn
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (prevLightStatus != null) {
                 insetsController.isAppearanceLightStatusBars = prevLightStatus
             }
@@ -717,7 +722,7 @@ private fun GoogleGeminiLiveTopBar(
                         Text(
                             text = formattedTimer,
                             color = Color(0xFF9AA0A6),
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
@@ -824,7 +829,7 @@ private fun GeminiLiveVoicePickerSheet(
                     Text(
                         text = badgeLabel,
                         color = GeminiSkyCyan,
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false,
@@ -893,7 +898,7 @@ private fun GeminiLiveVoicePickerSheet(
                                         Text(
                                             text = voice.tagline,
                                             color = Color(0xFF9AA0A6),
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.5.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -958,7 +963,7 @@ private fun GeminiLiveVoicePickerSheet(
                                         "Optionnel : clé Google AI Studio pour gemini-3.8-live"
                                     },
                                     color = Color(0xFF9AA0A6),
-                                    fontSize = 11.5.sp
+                                    fontSize = 12.5.sp
                                 )
                             }
                         }
@@ -1307,7 +1312,7 @@ private fun GeminiLiveRecipeCard(
                 Text(
                     text = "${recipe.region.uppercase()} • ${recipe.totalTime}",
                     color = Color(0xFF8AB4F8),
-                    fontSize = 11.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp
                 )

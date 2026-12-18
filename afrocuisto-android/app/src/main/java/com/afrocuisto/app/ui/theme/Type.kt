@@ -117,8 +117,8 @@ val Typography = Typography(
     bodySmall = TextStyle(
         fontFamily = GoogleSansFlexFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.15.sp
     ),
     labelLarge = TextStyle(
@@ -131,15 +131,15 @@ val Typography = Typography(
     labelMedium = TextStyle(
         fontFamily = GoogleSansFlexFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
         letterSpacing = 0.2.sp
     ),
     labelSmall = TextStyle(
         fontFamily = GoogleSansFlexFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 10.5.sp,
-        lineHeight = 14.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 15.sp,
         letterSpacing = 0.25.sp
     )
 )

@@ -691,7 +691,7 @@ private fun ForgotPasswordBottomSheet(
                 ) {
                     Text(
                         text = "Étape $step / 3",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = AfroOrange,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)

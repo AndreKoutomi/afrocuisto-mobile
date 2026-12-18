@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -67,7 +68,8 @@ class RecipeRepository {
         .build()
 
     private val _recipes = sharedRecipes
-    val recipes: Flow<List<Recipe>> = sharedRecipes.asStateFlow()
+    val recipes: Flow<List<Recipe>> = sharedRecipes.map { list -> list.filterNot { it.isKids } }
+    val kidsRecipes: Flow<List<Recipe>> = sharedRecipes.map { list -> list.filter { it.isKids } }
 
     private val _homeSections = sharedHomeSections
     val homeSections: Flow<List<HomeSection>> = sharedHomeSections.asStateFlow()
@@ -221,7 +223,8 @@ class RecipeRepository {
             style = obj["style"]?.jsonPrimitive?.contentOrNull,
             origineHumaine = obj["origine_humaine"]?.jsonPrimitive?.contentOrNull,
             videoUrl = obj["video_url"]?.jsonPrimitive?.contentOrNull,
-            rating = obj["rating"]?.jsonPrimitive?.doubleOrNull ?: 4.8
+            rating = obj["rating"]?.jsonPrimitive?.doubleOrNull ?: 4.8,
+            isKids = obj["is_kids"]?.jsonPrimitive?.booleanOrNull ?: false
         )
     }
 

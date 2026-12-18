@@ -113,6 +113,7 @@ import coil.imageLoader
 import com.afrocuisto.app.BuildConfig
 import com.afrocuisto.app.R
 import com.afrocuisto.app.data.model.Recipe
+import com.afrocuisto.app.data.model.compactPrepTime
 import com.afrocuisto.app.data.ota.OtaStatus
 import com.afrocuisto.app.data.ota.OtaUiState
 import com.afrocuisto.app.data.ota.OtaUpdateManager
@@ -588,7 +589,7 @@ fun ProfileScreen(
                             }
                             Text(
                                 text = "${masteryRank.title} · ${masteryRank.points} pts",
-                                fontSize = 10.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White.copy(alpha = 0.92f),
                                 maxLines = 1,
@@ -733,7 +734,7 @@ fun ProfileScreen(
                                         )
                                         Text(
                                             text = "Nouvelle mise à jour disponible",
-                                            fontSize = 11.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = AfroOrange
                                         )
@@ -860,7 +861,7 @@ fun ProfileScreen(
                         )
                         Text(
                             text = tr("Basculer entre le mode clair, sombre ou système", "Switch between light, dark or system mode", "Cambiar entre modo claro, oscuro o sistema"),
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             color = palette.muted
                         )
                     }
@@ -900,7 +901,7 @@ fun ProfileScreen(
                                 "Translates the interface while keeping authentic dish names",
                                 "Traduce la interfaz conservando los nombres auténticos de los platos"
                             ),
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             color = palette.muted
                         )
                     }
@@ -967,7 +968,7 @@ fun ProfileScreen(
                             )
                             Text(
                                 text = "Recalcule automatiquement les ingrédients à l'ouverture d'un plat",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 color = palette.muted
                             )
                         }
@@ -1066,7 +1067,7 @@ fun ProfileScreen(
                         Text(
                             text = "Ouvrir l'IA",
                             color = palette.title,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
@@ -1088,7 +1089,7 @@ fun ProfileScreen(
                         )
                         Text(
                             text = GeminiVoiceCatalog.byId(selectedVoiceId).tagline,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             color = palette.muted
                         )
                     }
@@ -1141,7 +1142,7 @@ fun ProfileScreen(
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = voice.tagline,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.5.sp,
                                     color = if (active) palette.card.copy(alpha = 0.78f) else palette.muted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1201,7 +1202,7 @@ fun ProfileScreen(
                                     )
                                     Text(
                                         text = if (timerState.isRunning) "Minuteur en cours · Voir le plat" else "Minuteur en pause",
-                                        fontSize = 11.sp,
+                                        fontSize = 12.5.sp,
                                         color = AfroOrange,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -1260,7 +1261,7 @@ fun ProfileScreen(
                                     !promotedLiveUpdatesEnabled -> "Actives · Activer le chronomètre en direct"
                                     else -> "Chronomètre barre de statut & alertes actifs"
                                 },
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 color = if (notificationsEnabled && promotedLiveUpdatesEnabled) AfroCrimson else AfroOrange,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1274,7 +1275,7 @@ fun ProfileScreen(
                         Text(
                             text = if (notificationsEnabled) "Actif" else "Activer",
                             color = if (notificationsEnabled) AfroCrimson else AfroOrange,
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
@@ -1485,13 +1486,13 @@ fun ProfileScreen(
                         ) {
                             Text(
                                 text = "${OtaUpdateManager.formatBytes(otaState.downloadedBytes)} / ${OtaUpdateManager.formatBytes(otaState.totalBytes)}",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.muted
                             )
                             Text(
                                 text = "${(otaState.progress * 100).toInt()}% • ${OtaUpdateManager.formatSpeed(otaState.speedBytesPerSec)}",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AfroOrange
                             )
@@ -1897,7 +1898,7 @@ private fun AccountDetailsBottomSheet(
                     ) {
                         Text(
                             text = if (authSession.isEmailVerified) "Compte vérifié" else "Compte connecté",
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = AfroCrimson,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -2024,7 +2025,7 @@ private fun AccountInfoDetailRow(
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.Bold,
             color = palette.muted
         )
@@ -2147,7 +2148,7 @@ private fun EditIdentityBottomSheet(
                     }
                     Text(
                         text = "Importée depuis votre galerie",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         color = palette.muted,
                         modifier = Modifier.padding(start = 4.dp)
                     )
@@ -2269,7 +2270,7 @@ private fun ProfileSettingsGroupRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = palette.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(2.dp))
-            Text(subtitle, color = palette.muted, fontSize = 11.5.sp)
+            Text(subtitle, color = palette.muted, fontSize = 12.5.sp)
             badge?.invoke()
         }
         Icon(
@@ -2340,7 +2341,7 @@ private fun ProfileSectionCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         color = palette.muted
                     )
                 }
@@ -2408,7 +2409,7 @@ private fun DashboardMetricCard(
             )
             Text(
                 text = label,
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = palette.muted,
                 maxLines = 1
@@ -2471,7 +2472,7 @@ private fun MiniRecipePreviewCard(
                     Text(
                         text = String.format(Locale.FRENCH, "%.1f", recipe.rating),
                         color = Color.White,
-                        fontSize = 10.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -2486,8 +2487,8 @@ private fun MiniRecipePreviewCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${recipe.region.substringBefore(" &")} · ${recipe.prepTime}",
-                fontSize = 10.5.sp,
+                text = "${recipe.region.substringBefore(" &")} · ${recipe.compactPrepTime("15 min")}",
+                fontSize = 12.5.sp,
                 color = palette.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -2618,7 +2619,7 @@ private fun ProfileToggleRow(
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     lineHeight = 16.sp,
                     color = palette.muted
                 )
@@ -2671,7 +2672,7 @@ private fun ActionMaintenanceRow(
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.5.sp,
                     color = palette.muted
                 )
             }
@@ -2690,7 +2691,7 @@ private fun ActionMaintenanceRow(
             Text(
                 text = actionLabel,
                 color = if (actionEnabled) palette.title else palette.muted,
-                fontSize = 11.5.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
             )
@@ -2888,7 +2889,7 @@ private fun OtaUpdateBottomSheet(
                                 Text(
                                     text = "v${rel.versionName}",
                                     color = AfroOrange,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
@@ -2942,13 +2943,13 @@ private fun OtaUpdateBottomSheet(
                         ) {
                             Text(
                                 text = "${OtaUpdateManager.formatBytes(otaState.downloadedBytes)} / ${OtaUpdateManager.formatBytes(otaState.totalBytes)}",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.muted
                             )
                             Text(
                                 text = "${(otaState.progress * 100).toInt()}% • ${OtaUpdateManager.formatSpeed(otaState.speedBytesPerSec)}",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = AfroOrange
                             )

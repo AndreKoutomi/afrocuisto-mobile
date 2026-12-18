@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
 import com.afrocuisto.app.data.model.Recipe
+import com.afrocuisto.app.data.model.compactPrepTime
 import com.afrocuisto.app.ui.components.AfroWindowWidthClass
 import com.afrocuisto.app.ui.components.ProductLikeButton
 import com.afrocuisto.app.ui.components.rememberAfroWindowWidthClass
@@ -189,7 +190,7 @@ fun HomeDailyMenuSection(
                         recipe.region.takeIf { it.isNotBlank() },
                         recipe.category.takeIf { it.isNotBlank() }
                     ).joinToString(" • ").ifBlank { "Sélection du jour" },
-                    totalMinutesLabel = recipe.prepTime.ifBlank { "20 min" },
+                    totalMinutesLabel = recipe.compactPrepTime("20 min"),
                     servingsLabel = "4 pers."
                 )
             }
@@ -254,7 +255,7 @@ fun HomeDailyMenuSection(
                 Text(
                     text = todayLabel,
                     color = AfroOrange,
-                    fontSize = 11.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
@@ -492,7 +493,7 @@ private fun DailyMenuCard(
                                 Text(
                                     text = "${menu.totalMinutesLabel} • ${menu.servingsLabel}",
                                     color = Color.White,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -522,7 +523,7 @@ private fun DailyMenuCard(
                             Text(
                                 text = menu.badge,
                                 color = Color.White,
-                                fontSize = 9.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -547,8 +548,8 @@ private fun DailyMenuCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = menu.subtitle,
-                            fontSize = 12.5.sp,
-                            lineHeight = 17.5.sp,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.5.sp,
                             color = subtitleColor,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -628,7 +629,7 @@ private fun DailyMenuCard(
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = "Également au menu aujourd'hui",
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = subtitleColor
                             )
@@ -663,15 +664,15 @@ private fun DailyMenuCard(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = companion.name,
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = titleColor,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
-                                                    text = companion.prepTime.ifBlank { "20 min" },
-                                                    fontSize = 10.sp,
+                                                    text = companion.compactPrepTime("20 min"),
+                                                    fontSize = 12.5.sp,
                                                     color = subtitleColor,
                                                     maxLines = 1
                                                 )
@@ -864,7 +865,7 @@ fun HomeTerroirAtlasSection(
                             Text(
                                 text = "$count ${if (count > 1) "plats" else "plat"}",
                                 color = Color.White,
-                                fontSize = 10.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
@@ -887,8 +888,8 @@ fun HomeTerroirAtlasSection(
                             Text(
                                 text = terroir.tagline,
                                 color = Color.White.copy(alpha = 0.86f),
-                                fontSize = 10.5.sp,
-                                lineHeight = 13.5.sp,
+                                fontSize = 12.sp,
+                                lineHeight = 15.5.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -950,15 +951,15 @@ fun HomeTerroirAtlasSection(
                                     Text(
                                         text = recipe.name,
                                         modifier = Modifier.nexaTitleEmphasis(),
-                                        fontSize = 13.5.sp,
+                                        fontSize = 14.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = titleColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${recipe.prepTime} • ${recipe.difficulty} • ★ ${String.format(Locale.FRANCE, "%.1f", recipe.rating)}",
-                                        fontSize = 11.sp,
+                                        text = "${recipe.compactPrepTime("15 min")} • ${recipe.difficulty} • ★ ${String.format(Locale.FRANCE, "%.1f", recipe.rating)}",
+                                        fontSize = 12.sp,
                                         color = subtitleColor
                                     )
                                 }
@@ -1100,9 +1101,9 @@ fun HomeExpressRecipesSection(
                                 color = AfroOrange.copy(alpha = if (isDark) 0.22f else 0.12f)
                             ) {
                                 Text(
-                                    text = "${recipe.prepTime} • ${recipe.difficulty}",
+                                    text = "${recipe.compactPrepTime("15 min")} • ${recipe.difficulty}",
                                     color = AfroOrange,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
@@ -1123,7 +1124,7 @@ fun HomeExpressRecipesSection(
 
                             Text(
                                 text = recipe.region,
-                                fontSize = 11.sp,
+                                fontSize = 12.5.sp,
                                 color = subtitleColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1292,7 +1293,7 @@ fun HomeChefSecretsSection(
                                     Text(
                                         text = secret.tag,
                                         color = AfroOrangeLight,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 0.8.sp,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -1310,9 +1311,9 @@ fun HomeChefSecretsSection(
                                 Text(
                                     text = secret.title,
                                     color = Color.White,
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    lineHeight = 19.sp,
+                                    lineHeight = 20.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1320,8 +1321,8 @@ fun HomeChefSecretsSection(
                                 Text(
                                     text = secret.preview,
                                     color = Color.White.copy(alpha = 0.78f),
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 15.sp,
+                                    fontSize = 12.5.sp,
+                                    lineHeight = 16.5.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1359,7 +1360,7 @@ fun HomeChefSecretsSection(
                     Text(
                         text = secret.tag,
                         color = AfroOrange,
-                        fontSize = 10.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.8.sp,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1541,7 +1542,7 @@ fun HomeWeeklyChallengeSection(
                         Column {
                             Text(
                                 text = "DÉFI DE LA SEMAINE",
-                                fontSize = 10.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp,
                                 color = AfroOrange
@@ -1596,13 +1597,13 @@ fun HomeWeeklyChallengeSection(
                 ) {
                     Text(
                         text = "$participantCount cuisiniers participent",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = titleColor
                     )
                     Text(
                         text = "Objectif : 200 plats",
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
                         color = subtitleColor
                     )
                 }
@@ -1736,7 +1737,7 @@ fun HomeWeeklyChallengeSection(
                     )
                     Text(
                         text = "Poudre Kankan, fleurs d'hibiscus, huile rouge & liste de courses",
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         color = subtitleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

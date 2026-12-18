@@ -37,5 +37,15 @@ data class Recipe(
     val style: String? = null,
     val origineHumaine: String? = null,
     val videoUrl: String? = null,
-    val rating: Double = 4.8
+    val rating: Double = 4.8,
+    val isKids: Boolean = false
 )
+
+fun Recipe.compactPrepTime(fallback: String = "15 min"): String =
+    prepTime
+        .substringBefore("(")
+        .substringBefore("+")
+        .substringBefore("·")
+        .substringBefore("/")
+        .trim()
+        .ifBlank { prepTime.trim().ifBlank { fallback } }

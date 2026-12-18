@@ -215,7 +215,7 @@ fun RecipeCookingVideoSection(
                                 )
                                 Text(
                                     text = "Fermer",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
                                 )
@@ -284,7 +284,7 @@ fun RecipeCookingVideoSection(
                             )
                             Text(
                                 text = "${tr("Cuisson", "Cook time", "Cocción")} : ${recipe.cookTime}",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 color = Color.White.copy(alpha = 0.85f)
                             )
                         }
@@ -752,7 +752,7 @@ fun RecipeRatingAndNoteSection(
                     ) {
                         Text(
                             text = "$rating/5 ★",
-                            fontSize = 11.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = ExtraEmerald,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -821,7 +821,7 @@ fun RecipeRatingAndNoteSection(
                                 Surface(shape = CircleShape, color = ExtraEmerald.copy(alpha = 0.14f)) {
                                     Text(
                                         text = "Enregistré ✓",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = ExtraEmerald,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -832,7 +832,7 @@ fun RecipeRatingAndNoteSection(
                                 Surface(shape = CircleShape, color = lockedSurfaceGrey) {
                                     Text(
                                         text = "Déjà noté",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = lockedContentGrey,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -1272,7 +1272,7 @@ private fun SuggestionDishCard(
                         )
                         Text(
                             text = "${item.rating}",
-                            fontSize = 10.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White
                         )
@@ -1288,7 +1288,7 @@ private fun SuggestionDishCard(
             ) {
                 Text(
                     text = item.name,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
                     maxLines = 1,
@@ -1298,7 +1298,7 @@ private fun SuggestionDishCard(
                 if (cleanRegion.isNotBlank()) {
                     Text(
                         text = cleanRegion,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color.White.copy(alpha = 0.84f),
                         maxLines = 1,
@@ -1329,7 +1329,7 @@ private fun SuggestionDishCard(
                                 )
                                 Text(
                                     text = shortPrepTime,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     maxLines = 1
@@ -1345,7 +1345,7 @@ private fun SuggestionDishCard(
                         ) {
                             Text(
                                 text = item.difficulty,
-                                fontSize = 10.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White.copy(alpha = 0.92f),
                                 maxLines = 1,

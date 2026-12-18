@@ -133,6 +133,7 @@ import com.afrocuisto.app.ui.i18n.tr
 import com.afrocuisto.app.ui.i18n.translateCategory
 import com.afrocuisto.app.ui.i18n.translateDifficulty
 import com.afrocuisto.app.data.model.Recipe
+import com.afrocuisto.app.data.model.compactPrepTime
 import com.afrocuisto.app.data.repository.AppNotificationCenter
 import com.afrocuisto.app.data.repository.HomeSection
 import com.afrocuisto.app.data.repository.RecipeProgressRepository
@@ -170,6 +171,7 @@ fun HomeScreen(
     onNavigateToRecipes: () -> Unit,
     onNavigateToMarket: () -> Unit = {},
     onNavigateToCommunity: () -> Unit = {},
+    onNavigateToKids: () -> Unit = {},
     carouselAutoScroll: Boolean = true,
     avatarUrl: String = "",
     repository: RecipeRepository = remember { RecipeRepository() },
@@ -181,6 +183,7 @@ fun HomeScreen(
     val searchFocusRequester = remember { FocusRequester() }
 
     val recipes by repository.recipes.collectAsState(initial = emptyList())
+    val kidsRecipes by repository.kidsRecipes.collectAsState(initial = emptyList())
     val homeSections by repository.homeSections.collectAsState(initial = emptyList())
     val favoriteIds by repository.favoriteIds.collectAsState(initial = emptySet())
     val notifications by AppNotificationCenter.notifications.collectAsState()
@@ -641,6 +644,16 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.height(22.dp))
+                        }
+
+                        "kids_banner" -> {
+                            HomeKidsBanner(
+                                title = section.title.ifBlank { "Coin des Petits Chefs" },
+                                config = remember(section) { parseKidsBannerConfig(section) },
+                                fallbackImage = kidsRecipes.firstOrNull()?.image,
+                                onOpen = onNavigateToKids
+                            )
                             Spacer(modifier = Modifier.height(22.dp))
                         }
 
@@ -1272,7 +1285,7 @@ private fun PortraitDishCarouselCard(
                 Text(
                     text = descriptionText,
                     color = Color.White.copy(alpha = 0.95f),
-                    fontSize = 10.5.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 13.sp,
                     maxLines = 3,
@@ -1635,10 +1648,10 @@ fun SunRecipeCard(
             // ExtraBold Recipe Title (1 line max)
             Text(
                 text = recipe.name,
-                fontSize = 13.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = titleColor,
-                lineHeight = 16.5.sp,
+                lineHeight = 19.sp,
                 minLines = 1,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1649,8 +1662,8 @@ fun SunRecipeCard(
             // 2-Line Max Recipe Description
             Text(
                 text = descriptionText,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.Normal,
                 color = bodyColor,
                 minLines = 2,
@@ -1669,15 +1682,15 @@ fun SunRecipeCard(
                     painter = painterResource(id = R.drawable.ic_solar_clipboard_list_linear),
                     contentDescription = null,
                     tint = titleColor,
-                    modifier = Modifier.size(13.dp)
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = originText,
-                    fontSize = 10.sp,
+                    fontSize = 12.5.sp,
                     color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Normal
+                    fontWeight = FontWeight.Medium
                 )
             }
 
@@ -1691,7 +1704,7 @@ fun SunRecipeCard(
                 ProductCardMetricPill(
                     backgroundColor = AfroOrange,
                     iconRes = R.drawable.ic_solar_stopwatch_linear,
-                    label = recipe.prepTime.ifBlank { "15 min" },
+                    label = recipe.compactPrepTime("15 min"),
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 ProductCardMetricPill(
@@ -1712,12 +1725,12 @@ private fun ProductCardMetricPill(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.height(24.dp),
+        modifier = modifier.height(26.dp),
         shape = CircleShape,
         color = backgroundColor
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
+            modifier = Modifier.padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -1725,12 +1738,12 @@ private fun ProductCardMetricPill(
                 painter = painterResource(id = iconRes),
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(11.dp)
+                modifier = Modifier.size(12.dp)
             )
             Text(
                 text = label,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
+                fontSize = 12.5.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 1,

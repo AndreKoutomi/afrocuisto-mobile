@@ -172,7 +172,7 @@ fun CategoryRecipesScreen(
                         Text(
                             text = "${categoryRecipes.size} ${if (categoryRecipes.size > 1) "recettes" else "recette"}",
                             color = Color.White,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
