@@ -914,13 +914,14 @@ fun RecipeDetailScreen(
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     ) {
                         Surface(
                             onClick = { showRatingModal = true },
                             shape = ExpressivePillShape,
                             color = palette.sheet.copy(alpha = 0.94f),
-                            shadowElevation = 4.dp
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.weight(1f, fill = false)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -969,7 +970,9 @@ fun RecipeDetailScreen(
                                     text = translateDifficulty(recipe.difficulty, currentLang),
                                     color = Color.White,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
