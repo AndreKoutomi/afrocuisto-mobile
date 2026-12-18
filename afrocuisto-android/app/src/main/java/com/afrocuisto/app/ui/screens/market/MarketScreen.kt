@@ -110,7 +110,7 @@ import com.afrocuisto.app.ui.components.afroStaggeredEntrance
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
 import com.afrocuisto.app.ui.i18n.tr
-import com.afrocuisto.app.ui.theme.AccentEmerald
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import kotlinx.coroutines.delay
@@ -346,8 +346,8 @@ fun MarketScreen(
                 archiveBannerMessage?.let { msg ->
                     Surface(
                         shape = MarketRadius28,
-                        color = AccentEmerald.copy(alpha = if (isDark) 0.22f else 0.12f),
-                        border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.35f)),
+                        color = AfroCrimson.copy(alpha = if (isDark) 0.22f else 0.12f),
+                        border = BorderStroke(1.dp, AfroCrimson.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 4.dp)
@@ -366,7 +366,7 @@ fun MarketScreen(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_solar_check_circle_linear),
                                     contentDescription = null,
-                                    tint = AccentEmerald,
+                                    tint = AfroCrimson,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -381,7 +381,7 @@ fun MarketScreen(
                                 text = "Voir",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AccentEmerald,
+                                color = AfroCrimson,
                                 modifier = Modifier
                                     .clip(MarketRadius28)
                                     .clickable {
@@ -798,7 +798,7 @@ private fun ActiveMarketContent(
                     item(key = "header_checked") {
                         MarketSectionLabel(
                             title = "DANS LE PANIER (${checkedSection.size})",
-                            accent = AccentEmerald,
+                            accent = AfroCrimson,
                             modifier = Modifier.padding(top = 6.dp)
                         )
                     }
@@ -931,13 +931,13 @@ private fun ArchivedMarketContent(
                             modifier = Modifier
                                 .size(46.dp)
                                 .clip(MarketRadius28)
-                                .background(AccentEmerald.copy(alpha = 0.14f)),
+                                .background(AfroCrimson.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_archive_linear),
                                 contentDescription = null,
-                                tint = AccentEmerald,
+                                tint = AfroCrimson,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -1116,13 +1116,13 @@ private fun MarketBudgetDashboardCard(
 
                 Surface(
                     shape = MarketRadius28,
-                    color = AccentEmerald.copy(alpha = 0.13f)
+                    color = AfroCrimson.copy(alpha = 0.13f)
                 ) {
                     Text(
                         text = "$checkedCount / $totalCount achetés",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentEmerald,
+                        color = AfroCrimson,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                     )
                 }
@@ -1144,7 +1144,7 @@ private fun MarketBudgetDashboardCard(
                         .clip(MarketRadius28)
                         .background(
                             Brush.horizontalGradient(
-                                listOf(AfroOrange, AccentEmerald)
+                                listOf(AfroOrange, AfroCrimson)
                             )
                         )
                 )
@@ -1166,7 +1166,7 @@ private fun MarketBudgetDashboardCard(
                         text = formatMarketAmount(checkedTotal, currency),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AccentEmerald
+                        color = AfroCrimson
                     )
                 }
 
@@ -1254,7 +1254,7 @@ private fun ShoppingItemCard(
         label = "itemBg"
     )
     val checkBg by animateColorAsState(
-        targetValue = if (item.isChecked) AccentEmerald else Color.Transparent,
+        targetValue = if (item.isChecked) AfroCrimson else Color.Transparent,
         label = "checkBg"
     )
     val checkPopScale by animateFloatAsState(
@@ -1274,7 +1274,7 @@ private fun ShoppingItemCard(
         colors = CardDefaults.cardColors(containerColor = cardBgColor),
         border = BorderStroke(
             width = 1.dp,
-            color = if (item.isChecked) AccentEmerald.copy(alpha = 0.34f) else borderColor
+            color = if (item.isChecked) AfroCrimson.copy(alpha = 0.34f) else borderColor
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -1357,7 +1357,7 @@ private fun ShoppingItemCard(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = when {
-                        hasPrice && item.isChecked -> AccentEmerald.copy(alpha = 0.14f)
+                        hasPrice && item.isChecked -> AfroCrimson.copy(alpha = 0.14f)
                         hasPrice -> AfroOrange.copy(alpha = if (isDark) 0.22f else 0.10f)
                         isDark -> colorScheme.surfaceContainerHigh
                         else -> Color(0xFFF6F4F5)
@@ -1365,7 +1365,7 @@ private fun ShoppingItemCard(
                     border = BorderStroke(
                         width = 1.dp,
                         color = when {
-                            hasPrice && item.isChecked -> AccentEmerald.copy(alpha = 0.28f)
+                            hasPrice && item.isChecked -> AfroCrimson.copy(alpha = 0.28f)
                             hasPrice -> AfroOrange.copy(alpha = 0.25f)
                             else -> colorScheme.outline.copy(alpha = 0.55f)
                         }
@@ -1389,7 +1389,7 @@ private fun ShoppingItemCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = when {
-                                hasPrice && item.isChecked -> AccentEmerald
+                                hasPrice && item.isChecked -> AfroCrimson
                                 hasPrice -> if (isDark) colorScheme.onPrimaryContainer else AfroOrange
                                 else -> colorScheme.onSurfaceVariant
                             }
@@ -1400,7 +1400,7 @@ private fun ShoppingItemCard(
                                 painter = painterResource(id = R.drawable.ic_solar_pen_linear),
                                 contentDescription = "Modifier le montant",
                                 tint = when {
-                                    item.isChecked -> AccentEmerald
+                                    item.isChecked -> AfroCrimson
                                     isDark -> colorScheme.onPrimaryContainer
                                     else -> AfroOrange
                                 },
@@ -1458,8 +1458,8 @@ private fun ShoppingItemCard(
                     androidx.compose.animation.AnimatedVisibility(visible = item.isChecked) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = AccentEmerald.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.25f)),
+                            color = AfroCrimson.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, AfroCrimson.copy(alpha = 0.25f)),
                             modifier = Modifier.afroSpringClickable(
                                 pressedScale = 0.92f,
                                 haptic = AfroHapticKind.SUCCESS,
@@ -1473,7 +1473,7 @@ private fun ShoppingItemCard(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_solar_archive_linear),
                                     contentDescription = "Archiver cet achat",
-                                    tint = AccentEmerald,
+                                    tint = AfroCrimson,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -1481,7 +1481,7 @@ private fun ShoppingItemCard(
                                     text = "Archiver",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AccentEmerald
+                                    color = AfroCrimson
                                 )
                             }
                         }
@@ -1545,13 +1545,13 @@ private fun ArchivedItemCard(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(MarketRadius28)
-                        .background(AccentEmerald.copy(alpha = 0.14f)),
+                        .background(AfroCrimson.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_check_linear),
                         contentDescription = null,
-                        tint = AccentEmerald,
+                        tint = AfroCrimson,
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -1697,7 +1697,7 @@ private fun MarketArchiveActionDock(
                         "Prêts à être archivés"
                     },
                     fontSize = 11.5.sp,
-                    color = AccentEmerald,
+                    color = AfroCrimson,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -1729,7 +1729,7 @@ private fun MarketArchiveActionDock(
                     onClick = onArchiveChecked,
                     shape = MarketRadius28,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentEmerald,
+                        containerColor = AfroCrimson,
                         contentColor = Color.White
                     ),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)

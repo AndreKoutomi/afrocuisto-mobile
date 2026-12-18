@@ -107,7 +107,7 @@ fun AfrocuistoTheme(
             typography = Typography,
             shapes = ExpressiveShapes
         ) {
-            ProvideTextStyle(value = TextStyle(fontFamily = NexaFontFamily)) {
+            ProvideTextStyle(value = TextStyle(fontFamily = GoogleSansFlexFontFamily)) {
                 content()
             }
         }

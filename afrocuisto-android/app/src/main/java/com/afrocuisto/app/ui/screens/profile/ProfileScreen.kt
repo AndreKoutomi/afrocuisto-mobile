@@ -138,7 +138,7 @@ import com.afrocuisto.app.ui.i18n.tr
 import com.afrocuisto.app.ui.i18n.translateThemeLabel
 import com.afrocuisto.app.ui.screens.aichef.GeminiVoiceCatalog
 import com.afrocuisto.app.ui.screens.aichef.GeminiVoicePreferences
-import com.afrocuisto.app.ui.theme.AccentEmerald
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.NexaFontFamily
@@ -469,8 +469,8 @@ fun ProfileScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
-                    color = AccentEmerald.copy(alpha = if (isDark) 0.18f else 0.12f),
-                    border = BorderStroke(1.dp, AccentEmerald.copy(alpha = 0.45f))
+                    color = AfroCrimson.copy(alpha = if (isDark) 0.18f else 0.12f),
+                    border = BorderStroke(1.dp, AfroCrimson.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -480,7 +480,7 @@ fun ProfileScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_solar_check_linear),
                             contentDescription = null,
-                            tint = AccentEmerald,
+                            tint = AfroCrimson,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -1261,7 +1261,7 @@ fun ProfileScreen(
                                     else -> "Chronomètre barre de statut & alertes actifs"
                                 },
                                 fontSize = 11.5.sp,
-                                color = if (notificationsEnabled && promotedLiveUpdatesEnabled) AccentEmerald else AfroOrange,
+                                color = if (notificationsEnabled && promotedLiveUpdatesEnabled) AfroCrimson else AfroOrange,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1269,11 +1269,11 @@ fun ProfileScreen(
 
                     Surface(
                         shape = ExpressivePillShape,
-                        color = if (notificationsEnabled) AccentEmerald.copy(alpha = 0.14f) else AfroOrange.copy(alpha = 0.14f)
+                        color = if (notificationsEnabled) AfroCrimson.copy(alpha = 0.14f) else AfroOrange.copy(alpha = 0.14f)
                     ) {
                         Text(
                             text = if (notificationsEnabled) "Actif" else "Activer",
-                            color = if (notificationsEnabled) AccentEmerald else AfroOrange,
+                            color = if (notificationsEnabled) AfroCrimson else AfroOrange,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -1475,7 +1475,7 @@ fun ProfileScreen(
                                     .fillMaxWidth(animatedOtaProgress)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(28.dp))
-                                    .background(Brush.horizontalGradient(listOf(AfroOrange, AccentEmerald)))
+                                    .background(Brush.horizontalGradient(listOf(AfroOrange, AfroCrimson)))
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -1537,7 +1537,7 @@ fun ProfileScreen(
                                     }
                                 },
                                 shape = RoundedCornerShape(28.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = AfroCrimson, contentColor = Color.White),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
                                 Text("Installer maintenant", fontWeight = FontWeight.Bold)
@@ -1890,7 +1890,7 @@ private fun AccountDetailsBottomSheet(
                     Surface(
                         shape = ExpressivePillShape,
                         color = if (authSession.isAuthenticated) {
-                            AccentEmerald.copy(alpha = 0.14f)
+                            AfroCrimson.copy(alpha = 0.14f)
                         } else {
                             AfroOrange.copy(alpha = 0.14f)
                         }
@@ -1899,7 +1899,7 @@ private fun AccountDetailsBottomSheet(
                             text = if (authSession.isEmailVerified) "Compte vérifié" else "Compte connecté",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = AccentEmerald,
+                            color = AfroCrimson,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
@@ -2873,7 +2873,7 @@ private fun OtaUpdateBottomSheet(
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = when (otaState.status) {
-                                OtaStatus.UP_TO_DATE, OtaStatus.READY_TO_INSTALL -> AccentEmerald
+                                OtaStatus.UP_TO_DATE, OtaStatus.READY_TO_INSTALL -> AfroCrimson
                                 OtaStatus.UPDATE_AVAILABLE, OtaStatus.DOWNLOADING -> AfroOrange
                                 OtaStatus.ERROR -> Color(0xFFEF4444)
                                 else -> palette.title
@@ -2931,7 +2931,7 @@ private fun OtaUpdateBottomSheet(
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(28.dp))
                                     .background(
-                                        Brush.horizontalGradient(listOf(AfroOrange, AccentEmerald))
+                                        Brush.horizontalGradient(listOf(AfroOrange, AfroCrimson))
                                     )
                             )
                         }
@@ -2995,7 +2995,7 @@ private fun OtaUpdateBottomSheet(
                         onClick = onInstall,
                         shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = AccentEmerald,
+                            containerColor = AfroCrimson,
                             contentColor = Color.White
                         ),
                         modifier = Modifier

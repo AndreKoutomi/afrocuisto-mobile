@@ -614,8 +614,8 @@ fun AiModeLiquidPortalOverlay(
 
             val fullW = size.width
             val fullH = size.height
-            val defaultW = fullW * 0.88f
-            val defaultH = 68.dp.toPx()
+            val defaultW = minOf(fullW * 0.56f, 228.dp.toPx())
+            val defaultH = 58.dp.toPx()
             val startW = anchorRect?.takeIf { it.width > 0f && it.height > 0f }?.width ?: defaultW
             val startH = anchorRect?.takeIf { it.width > 0f && it.height > 0f }?.height ?: defaultH
             val startLeft = anchorRect?.takeIf { it.width > 0f && it.height > 0f }?.left
@@ -623,13 +623,14 @@ fun AiModeLiquidPortalOverlay(
             val startTop = anchorRect?.takeIf { it.width > 0f && it.height > 0f }?.top
                 ?: (fullH * 0.74f)
 
-            val wT = widthEase.transform((p * 1.08f).coerceIn(0f, 1f))
+            val wT = widthEase.transform((p * 1.04f).coerceIn(0f, 1f))
             val hT = liquidEase.transform(p)
             val curW = lerp(startW, fullW, wT).coerceIn(1f, fullW)
             val curH = lerp(startH, fullH, hT).coerceIn(1f, fullH)
             val curLeft = lerp(startLeft, 0f, wT)
             val curTop = lerp(startTop, 0f, hT)
             val curR = lerp(startH * 0.5f, 0f, (p * 1.12f).coerceIn(0f, 1f))
+                .coerceAtMost(minOf(curW, curH) * 0.5f)
 
             drawIntoCanvas { canvas ->
                 // Dark obsidian portal fill expanding from pill rect to fullscreen
@@ -698,9 +699,9 @@ fun AiModeLiquidPortalOverlay(
                     val p = progressProvider().coerceIn(0f, 1f)
                     val labelFade = (1f - (p / 0.34f)).coerceIn(0f, 1f)
                     alpha = labelFade
-                    val startCenterY = anchorRect?.takeIf { it.height > 0f }?.center?.y
+                    val anchorCenterY = anchorRect?.takeIf { it.height > 0f }?.center?.y
                         ?: fallbackTopOffset.toPx()
-                    val curY = lerp(startCenterY - size.height * 0.5f, size.height * 0.12f, p)
+                    val curY = lerp(anchorCenterY - size.height * 0.5f, size.height * 0.12f, p)
                     translationY = curY
                     val s = 1f + p * 0.16f
                     scaleX = s
@@ -711,13 +712,13 @@ fun AiModeLiquidPortalOverlay(
                 painter = painterResource(id = R.drawable.ic_snowflake_animated),
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = pillLabel,
                 color = Color.White,
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.3).sp
             )

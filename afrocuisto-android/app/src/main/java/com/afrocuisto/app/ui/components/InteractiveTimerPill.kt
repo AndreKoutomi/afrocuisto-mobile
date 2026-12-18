@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.R
 import com.afrocuisto.app.service.CookingTimerService
 import com.afrocuisto.app.service.TimerState
-import com.afrocuisto.app.ui.theme.AccentEmerald
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.NexaFontFamily
@@ -126,7 +126,7 @@ fun CookingTimerDockCard(
 
     val surfaceColor = if (isDark) Color(0xFF1E1C1A) else Color(0xFFFFFFFF)
     val borderColor = when {
-        timerState.isCompleted -> AccentEmerald.copy(alpha = 0.55f)
+        timerState.isCompleted -> AfroCrimson.copy(alpha = 0.55f)
         timerState.isRunning -> AfroOrange.copy(alpha = if (isDark) 0.45f else 0.30f)
         else -> if (isDark) Color(0xFF322E2A) else Color(0xFFE6E1D8)
     }
@@ -151,7 +151,7 @@ fun CookingTimerDockCard(
         label = "liveDotAlpha"
     )
 
-    val accentColor = if (timerState.isCompleted) AccentEmerald else AfroOrange
+    val accentColor = if (timerState.isCompleted) AfroCrimson else AfroOrange
 
     var canPostPromoted by remember {
         mutableStateOf(
@@ -227,7 +227,7 @@ fun CookingTimerDockCard(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = "Terminé",
-                        tint = AccentEmerald,
+                        tint = AfroCrimson,
                         modifier = Modifier.size(18.dp)
                     )
                 } else {
@@ -262,7 +262,7 @@ fun CookingTimerDockCard(
                     Surface(
                         shape = ExpressivePillShape,
                         color = when {
-                            timerState.isCompleted -> AccentEmerald.copy(alpha = 0.14f)
+                            timerState.isCompleted -> AfroCrimson.copy(alpha = 0.14f)
                             timerState.isRunning -> AfroOrange.copy(alpha = 0.12f)
                             else -> neutralBtnBg
                         }
@@ -288,7 +288,7 @@ fun CookingTimerDockCard(
                                     else -> "Pause"
                                 },
                                 color = when {
-                                    timerState.isCompleted -> AccentEmerald
+                                    timerState.isCompleted -> AfroCrimson
                                     timerState.isRunning -> AfroOrange
                                     else -> mutedColor
                                 },

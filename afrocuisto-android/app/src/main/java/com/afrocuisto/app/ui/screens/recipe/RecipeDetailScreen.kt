@@ -161,7 +161,7 @@ import com.afrocuisto.app.ui.i18n.tr
 import com.afrocuisto.app.ui.i18n.trLang
 import com.afrocuisto.app.ui.i18n.translateCategory
 import com.afrocuisto.app.ui.i18n.translateDifficulty
-import com.afrocuisto.app.ui.theme.AccentEmerald
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.DifficultyEasy
 import com.afrocuisto.app.ui.theme.DifficultyHard
@@ -201,8 +201,8 @@ private fun rememberRecipePalette(isDark: Boolean): RecipeDetailPalette {
                 ink = Color(0xFFF7F5F0),
                 secondary = Color(0xFFC8C2BA),
                 muted = Color(0xFF8E8880),
-                emeraldSoft = Color(0xFF10281F),
-                emeraldBorder = Color(0xFF1E4D3B)
+                emeraldSoft = Color(0xFF2D0A0D),
+                emeraldBorder = Color(0xFF6B181F)
             )
         } else {
             RecipeDetailPalette(
@@ -214,8 +214,8 @@ private fun rememberRecipePalette(isDark: Boolean): RecipeDetailPalette {
                 ink = Color(0xFF19221D),
                 secondary = Color(0xFF4F5A53),
                 muted = Color(0xFF7B847E),
-                emeraldSoft = Color(0xFFECFDF5),
-                emeraldBorder = Color(0xFFA7F3D0)
+                emeraldSoft = Color(0xFFFCECE8),
+                emeraldBorder = Color(0xFFF5D5CE)
             )
         }
     }
@@ -356,6 +356,26 @@ fun RecipeDetailScreen(
         )
     }
     val splitSteps = remember(recipe.steps) { splitRecipeSteps(recipe.steps) }
+    var startedPhases by remember(recipe.id) {
+        mutableStateOf(
+            buildSet {
+                if (savedProgress != null && !savedProgress.isFinished) {
+                    val prepIdx = splitSteps.prepSteps.map { s -> s.originalIndex }
+                    val cookIdx = splitSteps.cookSteps.map { s -> s.originalIndex }
+                    if (savedProgress.completedStepIndices.any { it in prepIdx } ||
+                        (savedProgress.activePhase == RECIPE_PHASE_PREPARATION && savedProgress.activeStep > 0)
+                    ) {
+                        add(RecipeStepsPhase.PREPARATION)
+                    }
+                    if (savedProgress.completedStepIndices.any { it in cookIdx } ||
+                        savedProgress.activePhase == RECIPE_PHASE_COOKING
+                    ) {
+                        add(RecipeStepsPhase.COOKING)
+                    }
+                }
+            }
+        )
+    }
 
     val openStepsPhase: (RecipeStepsPhase) -> Unit = { targetPhase ->
         activeStepsPhase = targetPhase
@@ -365,11 +385,14 @@ fun RecipeDetailScreen(
         } else {
             splitSteps.cookSteps
         }
-        val nextInPhase = targetSteps.firstOrNull { it.originalIndex !in completedSteps }?.originalIndex
-            ?: targetSteps.firstOrNull()?.originalIndex
-        if (nextInPhase != null) {
-            activeStep = nextInPhase
-            expandedStep = nextInPhase
+        val isStarted = targetPhase in startedPhases || targetSteps.any { it.originalIndex in completedSteps }
+        if (isStarted) {
+            val nextInPhase = targetSteps.firstOrNull { it.originalIndex !in completedSteps }?.originalIndex
+                ?: targetSteps.firstOrNull()?.originalIndex
+            if (nextInPhase != null) {
+                activeStep = nextInPhase
+                expandedStep = nextInPhase
+            }
         }
     }
 
@@ -387,13 +410,14 @@ fun RecipeDetailScreen(
         }
     }
 
-    // Persist preparation/cooking progress whenever user checks ingredients, advances steps, or switches phase
+    // Persist preparation/cooking progress whenever user checks ingredients, starts a phase, advances steps, or switches phase
     LaunchedEffect(
         recipe.id,
         servings,
         checkedIngredients,
         activeStep,
         completedSteps,
+        startedPhases,
         activeStepsPhase,
         lastOpenedStepsPhase,
         splitSteps
@@ -411,10 +435,8 @@ fun RecipeDetailScreen(
                 else -> ""
             }
         }
-        val hasProgress = activeStepsPhase != null ||
-            checkedIngredients.isNotEmpty() ||
-            completedSteps.isNotEmpty() ||
-            activeStep > 0
+        val hasStartedAnyPhase = startedPhases.isNotEmpty() || completedSteps.isNotEmpty()
+        val hasProgress = hasStartedAnyPhase || checkedIngredients.isNotEmpty()
         val currentSaved = RecipeProgressRepository.getProgress(recipe.id)
         if (!hasProgress) {
             if (currentSaved != null) {
@@ -1384,7 +1406,7 @@ fun RecipeDetailScreen(
                                     modifier = Modifier
                                         .size(24.dp)
                                         .clip(CircleShape)
-                                        .background(AccentEmerald),
+                                        .background(AfroCrimson),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -1407,7 +1429,7 @@ fun RecipeDetailScreen(
 
                             Surface(
                                 shape = ExpressivePillShape,
-                                color = AccentEmerald,
+                                color = AfroCrimson,
                                 modifier = Modifier
                                     .clip(ExpressivePillShape)
                                     .clickable { onNavigateToMarket() }
@@ -1490,13 +1512,13 @@ fun RecipeDetailScreen(
                                         Icon(
                                             painter = painterResource(id = R.drawable.ic_solar_bag_bold),
                                             contentDescription = null,
-                                            tint = AccentEmerald,
+                                            tint = AfroCrimson,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = "Tous les ingrédients sont au panier · Ouvrir Mon marché",
-                                            color = AccentEmerald,
+                                            color = AfroCrimson,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
                                         )
@@ -1757,7 +1779,7 @@ fun RecipeDetailScreen(
                                     Spacer(Modifier.height(12.dp))
                                     Text(
                                         text = "Atouts nutritionnels",
-                                        color = AccentEmerald,
+                                        color = AfroCrimson,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -1866,12 +1888,6 @@ fun RecipeDetailScreen(
                     }
                     Column(modifier = Modifier.weight(0.55f)) {
                         preparationStepsSection()
-                        Spacer(Modifier.height(24.dp))
-                        RecipeRatingAndNoteSection(
-                            recipe = recipe,
-                            isDark = isDark,
-                            onInputFocusChanged = { isNoteInputFocused = it }
-                        )
                     }
                 }
 
@@ -1937,13 +1953,6 @@ fun RecipeDetailScreen(
                     )
 
                     Spacer(Modifier.height(24.dp))
-                    RecipeRatingAndNoteSection(
-                        recipe = recipe,
-                        isDark = isDark,
-                        onInputFocusChanged = { isNoteInputFocused = it }
-                    )
-
-                    Spacer(Modifier.height(24.dp))
                 }
             }
 
@@ -1959,6 +1968,19 @@ fun RecipeDetailScreen(
                     horizontalPadding = if (isTablet) 28.dp else 22.dp,
                     onRecipeClick = onNavigateToRecipeDetail
                 )
+
+                Spacer(Modifier.height(24.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = if (isTablet) 28.dp else 22.dp)
+                ) {
+                    RecipeRatingAndNoteSection(
+                        recipe = recipe,
+                        isDark = isDark,
+                        onInputFocusChanged = { isNoteInputFocused = it }
+                    )
+                }
 
                 // Generous bottom clearance so the floating bottom dock never overlaps content
                 Spacer(Modifier.height(128.dp))
@@ -2203,12 +2225,14 @@ fun RecipeDetailScreen(
             val canSwitchToCooking = phase == RecipeStepsPhase.PREPARATION && splitSteps.cookSteps.isNotEmpty()
             val isPrep = phase == RecipeStepsPhase.PREPARATION
             val phaseTimerMinutes = if (isPrep) customPrepTimerMinutes else customTimerMinutes
+            val isPhaseStarted = phase in startedPhases || phaseSteps.any { it.originalIndex in completedSteps }
             RecipeStepsPhasePage(
                 phase = phase,
                 recipeName = recipe.name,
                 phaseTime = if (isPrep) recipe.prepTime else recipe.cookTime,
                 steps = phaseSteps,
                 completedSteps = completedSteps,
+                isPhaseStarted = isPhaseStarted,
                 hasCookingPhase = canSwitchToCooking,
                 timerMinutes = phaseTimerMinutes,
                 isTimerActive = isTimerActive,
@@ -2217,6 +2241,14 @@ fun RecipeDetailScreen(
                 isDark = isDark,
                 palette = palette,
                 onBack = { activeStepsPhase = null },
+                onStartPhase = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    startedPhases = startedPhases + phase
+                    phaseSteps.firstOrNull()?.originalIndex?.let { first ->
+                        activeStep = first
+                        expandedStep = first
+                    }
+                },
                 onSwitchToCooking = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     openStepsPhase(RecipeStepsPhase.COOKING)
@@ -2278,9 +2310,10 @@ fun RecipeDetailScreen(
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     val phaseIndices = phaseSteps.map { it.originalIndex }.toSet()
                     completedSteps = completedSteps - phaseIndices
+                    startedPhases = startedPhases - phase
                     phaseSteps.firstOrNull()?.originalIndex?.let { first ->
                         activeStep = first
-                        expandedStep = first
+                        expandedStep = null
                     }
                 }
             )
@@ -2387,7 +2420,7 @@ private fun IngredientSelectableRow(
                 if (isInCart && !isChecked) {
                     Surface(
                         shape = ExpressivePillShape,
-                        color = AccentEmerald.copy(alpha = 0.14f)
+                        color = AfroCrimson.copy(alpha = 0.14f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -2396,13 +2429,13 @@ private fun IngredientSelectableRow(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_bag_bold),
                                 contentDescription = "Déjà au panier",
-                                tint = AccentEmerald,
+                                tint = AfroCrimson,
                                 modifier = Modifier.size(11.dp)
                             )
                             Spacer(Modifier.width(3.dp))
                             Text(
                                 text = "Panier",
-                                color = AccentEmerald,
+                                color = AfroCrimson,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -2446,7 +2479,8 @@ private fun PreparationStepCard(
     onToggleExpand: () -> Unit,
     onPreviousStep: () -> Unit,
     onNextStep: () -> Unit,
-    onStartStepTimer: (ParsedDuration) -> Unit
+    onStartStepTimer: (ParsedDuration) -> Unit,
+    onRestartPhase: (() -> Unit)? = null
 ) {
     val isCardActive = isActive && !isCompleted
     val canGoPrevious = isCardActive && stepIndex > 0
@@ -2596,13 +2630,37 @@ private fun PreparationStepCard(
                                         )
                                     }
                                 }
+                            } else if (onRestartPhase != null) {
+                                Surface(
+                                    shape = ExpressivePillShape,
+                                    color = if (isCardActive) palette.sheet else palette.sheet.copy(alpha = 0.45f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isCardActive) palette.border else palette.border.copy(alpha = 0.5f)
+                                    ),
+                                    modifier = Modifier
+                                        .clip(ExpressivePillShape)
+                                        .clickable(enabled = isCardActive, onClick = onRestartPhase)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = tr("Reprendre", "Restart", "Reiniciar"),
+                                            color = if (isCardActive) palette.ink else palette.muted.copy(alpha = 0.55f),
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
 
                             Surface(
                                 shape = ExpressivePillShape,
                                 color = when {
                                     !canGoNext -> palette.muted.copy(alpha = 0.2f)
-                                    isLastStep -> AccentEmerald
+                                    isLastStep -> AfroCrimson
                                     else -> AfroOrange
                                 },
                                 modifier = Modifier
@@ -2857,7 +2915,7 @@ private fun RecipePhaseLauncherButton(
 ) {
     val allDone = totalCount > 0 && completedCount >= totalCount
     val containerColor by animateColorAsState(
-        targetValue = if (allDone) AccentEmerald else AfroOrange,
+        targetValue = if (allDone) AfroCrimson else AfroOrange,
         animationSpec = tween(250),
         label = "phaseButtonBg"
     )
@@ -2951,6 +3009,7 @@ private fun RecipeStepsPhasePage(
     phaseTime: String,
     steps: List<IndexedRecipeStep>,
     completedSteps: Set<Int>,
+    isPhaseStarted: Boolean,
     hasCookingPhase: Boolean,
     timerMinutes: Int,
     isTimerActive: Boolean,
@@ -2959,6 +3018,7 @@ private fun RecipeStepsPhasePage(
     isDark: Boolean,
     palette: RecipeDetailPalette,
     onBack: () -> Unit,
+    onStartPhase: () -> Unit,
     onSwitchToCooking: () -> Unit,
     onAdjustTimerMinutes: (Int) -> Unit,
     onStartPhaseTimer: (Int) -> Unit,
@@ -2979,8 +3039,8 @@ private fun RecipeStepsPhasePage(
     }
     val completedInPhase = steps.count { it.originalIndex in completedSteps }
     val allDone = steps.isNotEmpty() && completedInPhase == steps.size
-    val phaseActivePos = remember(steps, completedSteps) {
-        steps.indexOfFirst { it.originalIndex !in completedSteps }
+    val phaseActivePos = remember(steps, completedSteps, isPhaseStarted) {
+        if (!isPhaseStarted) -1 else steps.indexOfFirst { it.originalIndex !in completedSteps }
     }
     var localExpandedPos by remember(phase, recipeName) {
         mutableStateOf(phaseActivePos.takeIf { it >= 0 })
@@ -3056,7 +3116,7 @@ private fun RecipeStepsPhasePage(
                 if (steps.isNotEmpty()) {
                     Surface(
                         shape = ExpressivePillShape,
-                        color = if (allDone) AccentEmerald else AfroOrange
+                        color = if (allDone) AfroCrimson else AfroOrange
                     ) {
                         Text(
                             text = "$completedInPhase / ${steps.size}",
@@ -3083,7 +3143,7 @@ private fun RecipeStepsPhasePage(
                             .fillMaxWidth(animatedProgress)
                             .height(5.dp)
                             .clip(CircleShape)
-                            .background(if (allDone) AccentEmerald else AfroOrange)
+                            .background(if (allDone) AfroCrimson else AfroOrange)
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -3141,6 +3201,39 @@ private fun RecipeStepsPhasePage(
                         }
                     }
                 } else {
+                    AnimatedVisibility(
+                        visible = !isPhaseStarted && !allDone,
+                        enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+                    ) {
+                        Button(
+                            onClick = onStartPhase,
+                            shape = RoundedCornerShape(22.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AfroOrange,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 4.dp)
+                                .height(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = tr("Démarrer", "Start", "Iniciar"),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
+
                     steps.forEachIndexed { posInPhase, stepItem ->
                         val origIdx = stepItem.originalIndex
                         val isCompleted = origIdx in completedSteps
@@ -3165,7 +3258,8 @@ private fun RecipeStepsPhasePage(
                             onNextStep = { onNextStep(posInPhase) },
                             onStartStepTimer = { duration ->
                                 onStartStepTimer(posInPhase + 1, duration)
-                            }
+                            },
+                            onRestartPhase = if (posInPhase == 0) onResetPhase else null
                         )
                     }
 

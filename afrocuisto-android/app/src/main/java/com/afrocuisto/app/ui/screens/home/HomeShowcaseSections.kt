@@ -88,7 +88,9 @@ import com.afrocuisto.app.ui.components.AfroWindowWidthClass
 import com.afrocuisto.app.ui.components.ProductLikeButton
 import com.afrocuisto.app.ui.components.rememberAfroWindowWidthClass
 import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrangeLight
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import com.afrocuisto.app.ui.theme.nexaTitleEmphasis
@@ -1635,7 +1637,7 @@ fun HomeWeeklyChallengeSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     val ctaBg by animateColorAsState(
-                        targetValue = if (hasJoinedChallenge) Color(0xFF10B981) else AfroOrange,
+                        targetValue = if (hasJoinedChallenge) AfroCrimson else AfroOrange,
                         animationSpec = tween(250),
                         label = "challengeCtaBg"
                     )

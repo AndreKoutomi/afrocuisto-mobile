@@ -12,16 +12,19 @@ import android.webkit.WebViewClient
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -52,6 +55,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
@@ -77,6 +82,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -120,7 +126,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 
-private val ExtraEmerald = Color(0xFF10B981)
+private val ExtraEmerald = Color(0xFFA30006)
 
 @Composable
 fun RecipeCookingVideoSection(
@@ -528,12 +534,16 @@ fun RecipeRatingAndNoteSection(
     var note by remember(recipe.id, recipeSignature) {
         mutableStateOf(if (wasRecipeUpdatedSinceLastRating) "" else savedNote)
     }
+    var hasSavedReview by remember(recipe.id, recipeSignature) {
+        mutableStateOf(isAlreadyRatedForCurrentVersion)
+    }
     var submissionState by remember(recipe.id, recipeSignature) {
         mutableStateOf(
             if (isAlreadyRatedForCurrentVersion) ReviewSubmissionState.LOCKED
             else ReviewSubmissionState.EDITABLE
         )
     }
+    var isExpanded by remember(recipe.id) { mutableStateOf(false) }
 
     val submitBringIntoViewRequester = remember { BringIntoViewRequester() }
     var isFieldFocused by remember { mutableStateOf(false) }
@@ -642,7 +652,7 @@ fun RecipeRatingAndNoteSection(
                 else if (isDark) Color(0xFF2E2A27) else AfroOrange.copy(alpha = 0.35f)
             }
             ReviewSubmissionState.SUCCESS -> ExtraEmerald
-            ReviewSubmissionState.LOCKED -> lockedSurfaceGrey
+            ReviewSubmissionState.LOCKED -> AfroOrange.copy(alpha = 0.14f)
         },
         animationSpec = tween(durationMillis = 320),
         label = "recipeSubmitButtonBg"
@@ -654,7 +664,7 @@ fun RecipeRatingAndNoteSection(
                 else if (isDark) lockedContentGrey else Color.White.copy(alpha = 0.9f)
             }
             ReviewSubmissionState.SUCCESS -> Color.White
-            ReviewSubmissionState.LOCKED -> lockedContentGrey
+            ReviewSubmissionState.LOCKED -> AfroOrange
         },
         animationSpec = tween(durationMillis = 320),
         label = "recipeSubmitButtonContent"
@@ -664,74 +674,179 @@ fun RecipeRatingAndNoteSection(
         wasRecipeUpdatedSinceLastRating && isInteractive ->
             tr("La recette a évolué · Donnez votre nouvel avis", "Recipe updated · Share your new review", "La receta cambió · Deja tu nueva opinión")
         isLocked ->
-            tr("Avis enregistré · Modifiable uniquement si la recette change", "Review saved · Editable only if the recipe changes", "Reseña guardada · Editable solo si la receta cambia")
+            tr("Avis enregistré · Touchez Modifier pour le mettre à jour", "Review saved · Tap Edit to update it", "Reseña guardada · Toca Editar para actualizarla")
         else ->
             tr("Notez « ${recipe.name} » et gardez vos astuces", "Rate \"${recipe.name}\" and save your tips", "Califica \"${recipe.name}\" y guarda tus consejos")
     }
 
+    val expandChevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "reviewExpandChevron"
+    )
+
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = cardBg,
+            border = BorderStroke(
+                1.dp,
+                if (isExpanded) AfroOrange.copy(alpha = 0.45f) else borderColor
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .clickable {
+                    haptics.selectionTick()
+                    isExpanded = !isExpanded
+                }
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tr("Votre note & avis", "Your rating & review", "Tu calificación y opinión"),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = ink
-                )
-                Text(
-                    text = subtitleText,
-                    fontSize = 12.sp,
-                    color = if (wasRecipeUpdatedSinceLastRating && isInteractive) AfroOrange else muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            AnimatedContent(
-                targetState = submissionState,
-                transitionSpec = {
-                    (fadeIn(tween(220)) + scaleIn(initialScale = 0.9f)).togetherWith(
-                        fadeOut(tween(160)) + scaleOut(targetScale = 0.9f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(AfroOrange.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = AfroOrange,
+                        modifier = Modifier.size(20.dp)
                     )
-                },
-                label = "recipeReviewStatusPill"
-            ) { state ->
-                when (state) {
-                    ReviewSubmissionState.SUCCESS -> {
-                        Surface(shape = CircleShape, color = ExtraEmerald.copy(alpha = 0.14f)) {
-                            Text(
-                                text = "Enregistré ✓",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = ExtraEmerald,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    ReviewSubmissionState.LOCKED -> {
-                        Surface(shape = CircleShape, color = lockedSurfaceGrey) {
-                            Text(
-                                text = "Déjà noté",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = lockedContentGrey,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    ReviewSubmissionState.EDITABLE -> {
-                        Spacer(Modifier.width(1.dp))
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("Votre note & avis", "Your rating & review", "Tu calificación y opinión"),
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ink
+                    )
+                    Text(
+                        text = if (hasSavedReview && rating > 0) {
+                            tr("Votre avis : $rating/5 · Touchez pour voir ou modifier", "Your review: $rating/5 · Tap to view or edit", "Tu opinión: $rating/5 · Toca para ver o editar")
+                        } else {
+                            tr("Donner une note et un avis sur la recette", "Rate and review this recipe", "Califica y opina sobre la receta")
+                        },
+                        fontSize = 12.sp,
+                        color = if (hasSavedReview) AfroOrange else muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (hasSavedReview && rating > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = ExtraEmerald.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = "$rating/5 ★",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ExtraEmerald,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
                     }
                 }
+
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = if (isExpanded) {
+                        tr("Réduire", "Collapse", "Contraer")
+                    } else {
+                        tr("Déplier", "Expand", "Expandir")
+                    },
+                    tint = ink,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .rotate(expandChevronRotation)
+                )
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically(
+                animationSpec = spring(
+                    dampingRatio = 0.84f,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) + fadeIn(tween(200)),
+            exit = shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = 0.9f,
+                    stiffness = Spring.StiffnessMedium
+                )
+            ) + fadeOut(tween(150))
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = subtitleText,
+                        fontSize = 12.sp,
+                        color = if (wasRecipeUpdatedSinceLastRating && isInteractive) AfroOrange else muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    AnimatedContent(
+                        targetState = submissionState,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + scaleIn(initialScale = 0.9f)).togetherWith(
+                                fadeOut(tween(160)) + scaleOut(targetScale = 0.9f)
+                            )
+                        },
+                        label = "recipeReviewStatusPill"
+                    ) { state ->
+                        when (state) {
+                            ReviewSubmissionState.SUCCESS -> {
+                                Surface(shape = CircleShape, color = ExtraEmerald.copy(alpha = 0.14f)) {
+                                    Text(
+                                        text = "Enregistré ✓",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ExtraEmerald,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            ReviewSubmissionState.LOCKED -> {
+                                Surface(shape = CircleShape, color = lockedSurfaceGrey) {
+                                    Text(
+                                        text = "Déjà noté",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = lockedContentGrey,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            ReviewSubmissionState.EDITABLE -> {
+                                Spacer(Modifier.width(1.dp))
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
 
         Surface(
             shape = RoundedCornerShape(28.dp),
@@ -849,6 +964,11 @@ fun RecipeRatingAndNoteSection(
 
                 Button(
                     onClick = {
+                        if (isLocked) {
+                            haptics.selectionTick()
+                            submissionState = ReviewSubmissionState.EDITABLE
+                            return@Button
+                        }
                         if (!isInteractive || rating <= 0) return@Button
                         val trimmedNote = note.trim()
                         note = trimmedNote
@@ -862,9 +982,10 @@ fun RecipeRatingAndNoteSection(
                             .putString("rated_signature_${recipe.id}", recipeSignature)
                             .putLong("rated_at_${recipe.id}", System.currentTimeMillis())
                             .apply()
+                        hasSavedReview = true
                         submissionState = ReviewSubmissionState.SUCCESS
                     },
-                    enabled = isInteractive && rating > 0,
+                    enabled = isLocked || (isInteractive && rating > 0),
                     shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = buttonContainerColor,
@@ -893,7 +1014,11 @@ fun RecipeRatingAndNoteSection(
                             when (state) {
                                 ReviewSubmissionState.EDITABLE -> {
                                     Text(
-                                        text = tr("Enregistrer ma note", "Save my rating", "Guardar mi calificación"),
+                                        text = if (hasSavedReview) {
+                                            tr("Mettre à jour mon avis", "Update my review", "Actualizar mi opinión")
+                                        } else {
+                                            tr("Enregistrer ma note", "Save my rating", "Guardar mi calificación")
+                                        },
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = buttonContentColor
@@ -915,13 +1040,13 @@ fun RecipeRatingAndNoteSection(
                                 }
                                 ReviewSubmissionState.LOCKED -> {
                                     Icon(
-                                        imageVector = Icons.Filled.Check,
+                                        imageVector = Icons.Filled.Edit,
                                         contentDescription = null,
                                         tint = buttonContentColor,
                                         modifier = Modifier.size(17.dp)
                                     )
                                     Text(
-                                        text = tr("Avis déjà enregistré", "Review already saved", "Opinión ya guardada"),
+                                        text = tr("Modifier mon avis", "Edit my review", "Editar mi opinión"),
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = buttonContentColor
@@ -937,6 +1062,8 @@ fun RecipeRatingAndNoteSection(
                         .height(12.dp)
                         .bringIntoViewRequester(submitBringIntoViewRequester)
                 )
+            }
+        }
             }
         }
     }

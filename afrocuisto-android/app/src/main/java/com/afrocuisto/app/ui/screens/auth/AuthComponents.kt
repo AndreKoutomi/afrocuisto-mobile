@@ -82,7 +82,7 @@ import com.afrocuisto.app.data.repository.PasswordStrength
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.afroSpringClickable
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
-import com.afrocuisto.app.ui.theme.AccentEmerald
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.AfroOrangeLight
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
@@ -369,7 +369,7 @@ fun AfroAuthTextField(
         targetValue = when {
             hasError -> LikeRed
             isFocused -> AfroOrange
-            isValid -> AccentEmerald.copy(alpha = 0.72f)
+            isValid -> AfroCrimson.copy(alpha = 0.72f)
             else -> palette.border
         },
         animationSpec = tween(180),
@@ -379,7 +379,7 @@ fun AfroAuthTextField(
         targetValue = when {
             hasError -> LikeRed
             isFocused -> AfroOrange
-            isValid -> AccentEmerald
+            isValid -> AfroCrimson
             else -> palette.muted
         },
         animationSpec = tween(180),
@@ -468,7 +468,7 @@ fun AfroAuthTextField(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_check_circle_linear),
                         contentDescription = "Format valide",
-                        tint = AccentEmerald,
+                        tint = AfroCrimson,
                         modifier = Modifier
                             .padding(end = if (isPassword) 4.dp else 0.dp)
                             .size(18.dp)
@@ -546,7 +546,7 @@ fun PasswordStrengthIndicator(
             targetValue = when (strength) {
                 PasswordStrength.WEAK -> LikeRed
                 PasswordStrength.MEDIUM -> StarGold
-                PasswordStrength.STRONG -> AccentEmerald
+                PasswordStrength.STRONG -> AfroCrimson
                 PasswordStrength.EMPTY -> palette.border
             },
             animationSpec = tween(220),
@@ -622,8 +622,8 @@ private fun SecurityCriterionPill(
 ) {
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = if (met) AccentEmerald.copy(alpha = 0.14f) else palette.subtleSurface,
-        border = BorderStroke(1.dp, if (met) AccentEmerald.copy(alpha = 0.45f) else palette.border)
+        color = if (met) AfroCrimson.copy(alpha = 0.14f) else palette.subtleSurface,
+        border = BorderStroke(1.dp, if (met) AfroCrimson.copy(alpha = 0.45f) else palette.border)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -633,14 +633,14 @@ private fun SecurityCriterionPill(
             Icon(
                 painter = painterResource(id = R.drawable.ic_solar_check_linear),
                 contentDescription = null,
-                tint = if (met) AccentEmerald else palette.muted,
+                tint = if (met) AfroCrimson else palette.muted,
                 modifier = Modifier.size(11.dp)
             )
             Text(
                 text = label,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (met) AccentEmerald else palette.muted
+                color = if (met) AfroCrimson else palette.muted
             )
         }
     }
@@ -657,7 +657,7 @@ fun AuthFeedbackBanner(
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut()
     ) {
-        val accent = if (isError) LikeRed else AccentEmerald
+        val accent = if (isError) LikeRed else AfroCrimson
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = accent.copy(alpha = 0.11f),

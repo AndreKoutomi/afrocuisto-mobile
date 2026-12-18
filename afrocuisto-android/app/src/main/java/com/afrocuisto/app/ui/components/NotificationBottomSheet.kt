@@ -86,7 +86,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val NotifEmerald = Color(0xFF10B981)
+private val NotifEmerald = Color(0xFFA30006)
 private val NotifDanger = Color(0xFFEF4444)
 
 @OptIn(ExperimentalMaterial3Api::class)

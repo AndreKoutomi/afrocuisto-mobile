@@ -76,7 +76,7 @@ import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.components.rememberIsTablet
 import com.afrocuisto.app.ui.components.rememberKeyboardDismisser
 import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
-import com.afrocuisto.app.ui.theme.AccentEmerald
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
@@ -822,13 +822,13 @@ private fun EmailConfirmationCard(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(AccentEmerald.copy(alpha = 0.14f)),
+                    .background(AfroCrimson.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_solar_check_circle_linear),
                     contentDescription = null,
-                    tint = AccentEmerald,
+                    tint = AfroCrimson,
                     modifier = Modifier.size(32.dp)
                 )
             }

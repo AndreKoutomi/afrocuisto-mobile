@@ -865,9 +865,7 @@ fun HomeScreen(
                                 onNavigateToAiChef()
                             }
                         },
-                        modifier = Modifier
-                            .then(if (isTablet) Modifier.widthIn(max = 720.dp) else Modifier)
-                            .padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp)
                     )
                 }
             }
@@ -1384,16 +1382,16 @@ private fun Home1FridgeBanner(
     AiModeBorderGlowPill(
         onClick = { onClickWithBounds(pillBounds) },
         modifier = modifier
-            .fillMaxWidth()
-            .height(68.dp)
+            .widthIn(min = 208.dp, max = 268.dp)
+            .height(58.dp)
             .onGloballyPositioned { coords ->
                 pillBounds = coords.boundsInRoot()
             }
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp),
+                .fillMaxHeight()
+                .padding(horizontal = 26.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1402,18 +1400,18 @@ private fun Home1FridgeBanner(
                 contentDescription = "Ouvrir Frigo Magique",
                 tint = Color.White,
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(22.dp)
                     .graphicsLayer {
                         rotationZ = snowflakeRotation
                         scaleX = snowflakeScale
                         scaleY = snowflakeScale
                     }
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = tr("Frigo Magique", "Magic Fridge", "Nevera Mágica"),
                 color = Color.White,
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.3).sp,
                 maxLines = 1,

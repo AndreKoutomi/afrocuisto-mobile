@@ -73,7 +73,7 @@ import com.afrocuisto.app.data.repository.UserPreferencesState
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.components.rememberKeyboardDismisser
 import com.afrocuisto.app.ui.i18n.tr
-import com.afrocuisto.app.ui.theme.AccentEmerald
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import kotlinx.coroutines.delay
@@ -513,7 +513,7 @@ internal fun BugReportSubPage(
             // Submit Button
             val buttonBg by animateColorAsState(
                 targetValue = when {
-                    submitSuccess -> AccentEmerald
+                    submitSuccess -> AfroCrimson
                     isSubmitting || isEncodingScreenshot -> AfroOrange.copy(alpha = 0.6f)
                     else -> AfroOrange
                 },

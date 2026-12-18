@@ -166,7 +166,7 @@ object RecipeProgressRepository {
 
         activeRecipeId = sp.getString(KEY_ACTIVE_RECIPE_ID, null)
         _progressMap.value = loadedMap
-        refreshActiveProgress(notifyNative = true)
+        refreshActiveProgress(notifyNative = false)
     }
 
     fun getProgress(recipeId: String): RecipePreparationProgress? = _progressMap.value[recipeId]
