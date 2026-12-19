@@ -485,6 +485,37 @@ export function BackupsPage() {
                             </label>
                         </div>
 
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px 12px', borderRadius: '10px', background: 'var(--surface-muted)', border: '1px solid var(--border)', fontSize: '12px', color: 'var(--text-muted)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                                <span>Dernier passage cron : <strong style={{ color: 'var(--text-main)' }}>{formatDate(configDraft.lastCheckedAt)}</strong></span>
+                                <span>Dernière auto réussie : <strong style={{ color: 'var(--text-main)' }}>{formatDate(configDraft.lastAutoRunAt)}</strong></span>
+                            </div>
+                            {configDraft.lastAutoStatus && (
+                                <div>
+                                    Statut :{' '}
+                                    <strong style={{
+                                        color: configDraft.lastAutoStatus === 'error'
+                                            ? 'var(--danger)'
+                                            : configDraft.lastAutoStatus === 'ok'
+                                                ? 'var(--success)'
+                                                : 'var(--text-main)',
+                                    }}>
+                                        {configDraft.lastAutoStatus === 'ok'
+                                            ? 'Succès'
+                                            : configDraft.lastAutoStatus === 'skipped_unchanged'
+                                                ? 'Ignorée (données inchangées)'
+                                                : 'Erreur'}
+                                    </strong>
+                                    {configDraft.lastError ? ` — ${configDraft.lastError}` : ''}
+                                </div>
+                            )}
+                            {(configDraft.frequency === '6h' || configDraft.frequency === '12h') && (
+                                <div style={{ color: 'var(--warning, #d97706)' }}>
+                                    Note : le cron Vercel configuré (<code>0 3 * * *</code>) s’exécute 1×/jour à 03:00 UTC.
+                                </div>
+                            )}
+                        </div>
+
                         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                             <button
                                 type="button"

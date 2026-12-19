@@ -91,6 +91,8 @@ const FREQUENCY_MS: Record<BackupFrequency, number> = {
   monthly: 30 * 24 * 60 * 60 * 1000,
 };
 
+const CRON_JITTER_GRACE_MS = 45 * 60 * 1000;
+
 function computeNextAutoRun(frequency: BackupFrequency, fromMs = Date.now()): string {
   const interval = FREQUENCY_MS[frequency] ?? FREQUENCY_MS.daily;
   return new Date(fromMs + interval).toISOString();
@@ -218,7 +220,7 @@ async function loadConfig(supabaseUrl: string, serviceRoleKey: string): Promise<
         : [...BACKUP_TABLES],
   };
   if (merged.autoEnabled && !merged.nextAutoRunAt) {
-    merged.nextAutoRunAt = computeNextAutoRun(merged.frequency);
+    merged.nextAutoRunAt = new Date().toISOString();
   }
   return merged;
 }
@@ -477,7 +479,9 @@ async function authorizeBackupRequest(request: Request): Promise<
 > {
   const cronSecret = (process.env.CRON_SECRET || '').trim();
   const authHeader = (request.headers.get('authorization') || '').trim();
-  const isVercelCron = request.headers.get('x-vercel-cron') === '1';
+  const hasVercelCronHeader =
+    request.headers.get('x-vercel-cron') === '1' ||
+    Boolean((request.headers.get('x-vercel-cron-schedule') || '').trim());
 
   const config = getSupabaseServerConfig();
   if (!config) {
@@ -487,7 +491,11 @@ async function authorizeBackupRequest(request: Request): Promise<
     };
   }
 
-  if ((cronSecret && authHeader === `Bearer ${cronSecret}`) || (isVercelCron && !request.headers.get('x-admin-auth'))) {
+  const isCronAuthorized =
+    (Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`) ||
+    (!cronSecret && hasVercelCronHeader && !request.headers.get('x-admin-auth'));
+
+  if (isCronAuthorized) {
     return {
       ok: true,
       mode: 'cron',
@@ -523,18 +531,39 @@ export async function GET(request: Request): Promise<Response> {
       if (!config.autoEnabled) {
         return Response.json({ ran: false, reason: 'Sauvegarde automatique désactivée.' });
       }
-      const due = !config.nextAutoRunAt || Date.now() >= new Date(config.nextAutoRunAt).getTime();
+      const nextDueMs = config.nextAutoRunAt ? new Date(config.nextAutoRunAt).getTime() : 0;
+      const due =
+        !config.nextAutoRunAt ||
+        Number.isNaN(nextDueMs) ||
+        Date.now() + CRON_JITTER_GRACE_MS >= nextDueMs;
       if (!due) {
+        const checkedConfig: BackupConfig = {
+          ...config,
+          lastCheckedAt: new Date().toISOString(),
+        };
+        await writeStorageJson(auth.supabaseUrl, auth.serviceRoleKey, CONFIG_PATH, checkedConfig).catch(() => undefined);
         return Response.json({ ran: false, nextAutoRunAt: config.nextAutoRunAt, reason: 'Pas encore due.' });
       }
-      const res = await executeBackupSnapshot({
-        supabaseUrl: auth.supabaseUrl,
-        serviceRoleKey: auth.serviceRoleKey,
-        trigger: 'auto',
-        createdBy: auth.actor,
-        note: `Sauvegarde auto (${config.frequency})`,
-      });
-      return Response.json({ ran: !res.skipped, ...res });
+      try {
+        const res = await executeBackupSnapshot({
+          supabaseUrl: auth.supabaseUrl,
+          serviceRoleKey: auth.serviceRoleKey,
+          trigger: 'auto',
+          createdBy: auth.actor,
+          note: `Sauvegarde auto (${config.frequency})`,
+        });
+        return Response.json({ ran: !res.skipped, ...res });
+      } catch (cronErr: unknown) {
+        const errMsg = cronErr instanceof Error ? cronErr.message : 'Erreur lors de la sauvegarde automatique.';
+        const erroredConfig: BackupConfig = {
+          ...config,
+          lastCheckedAt: new Date().toISOString(),
+          lastAutoStatus: 'error',
+          lastError: errMsg,
+        };
+        await writeStorageJson(auth.supabaseUrl, auth.serviceRoleKey, CONFIG_PATH, erroredConfig).catch(() => undefined);
+        return Response.json({ ran: false, error: errMsg }, { status: 500 });
+      }
     }
 
     if (action === 'download') {
@@ -632,6 +661,13 @@ export async function POST(request: Request): Promise<Response> {
           ? patch.includedTables.filter((t) => (BACKUP_TABLES as readonly string[]).includes(t))
           : current.includedTables;
 
+      const lastAutoMs = current.lastAutoRunAt ? new Date(current.lastAutoRunAt).getTime() : NaN;
+      const nextAutoRunAt = !nextAutoEnabled
+        ? null
+        : Number.isFinite(lastAutoMs)
+          ? computeNextAutoRun(nextFrequency, lastAutoMs)
+          : new Date().toISOString();
+
       const updated: BackupConfig = {
         ...current,
         autoEnabled: nextAutoEnabled,
@@ -645,7 +681,7 @@ export async function POST(request: Request): Promise<Response> {
         smartSkipUnchanged:
           typeof patch.smartSkipUnchanged === 'boolean' ? patch.smartSkipUnchanged : current.smartSkipUnchanged,
         includedTables: nextTables,
-        nextAutoRunAt: nextAutoEnabled ? computeNextAutoRun(nextFrequency) : null,
+        nextAutoRunAt,
       };
       await writeStorageJson(auth.supabaseUrl, auth.serviceRoleKey, CONFIG_PATH, updated);
       return Response.json({ config: updated });
