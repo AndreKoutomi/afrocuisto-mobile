@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import androidx.annotation.DrawableRes
@@ -239,7 +241,7 @@ fun MealPlannerScreen(
                     ) {
                         Text(
                             text = tr("Aujourd'hui", "Today", "Hoy"),
-                            color = AfroOrange,
+                            color = afroReadableAccent(),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -250,7 +252,7 @@ fun MealPlannerScreen(
                 Surface(
                     shape = CircleShape,
                     color = if (showInfoPopover) AfroBurgundy else cardBg,
-                    border = BorderStroke(1.dp, if (showInfoPopover) AfroBurgundy else AfroBurgundy.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, if (showInfoPopover) AfroBurgundy else afroReadableAccent().copy(alpha = 0.35f)),
                     modifier = Modifier
                         .size(40.dp)
                         .afroSpringClickable(haptic = AfroHapticKind.SELECTION) {
@@ -261,7 +263,7 @@ fun MealPlannerScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_solar_info_circle_linear),
                             contentDescription = tr("Astuces", "Tips", "Consejos"),
-                            tint = if (showInfoPopover) Color.White else AfroBurgundy,
+                            tint = if (showInfoPopover) Color.White else afroReadableAccent(),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -476,8 +478,8 @@ fun MealPlannerScreen(
                         if (selectedDayMeals.isNotEmpty()) {
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = Color(0xFFEF4444).copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.28f)),
+                                color = if (isDark) colorScheme.surfaceVariant else Color(0xFFEF4444).copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, if (isDark) colorScheme.outline else Color(0xFFEF4444).copy(alpha = 0.28f)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(42.dp)
@@ -495,7 +497,7 @@ fun MealPlannerScreen(
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_solar_trash_linear),
                                         contentDescription = null,
-                                        tint = Color(0xFFEF4444),
+                                        tint = if (isDark) afroReadableAccent() else Color(0xFFEF4444),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -503,7 +505,7 @@ fun MealPlannerScreen(
                                         text = tr("Vider la liste", "Clear list", "Vaciar lista"),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFEF4444),
+                                        color = if (isDark) afroReadableAccent() else Color(0xFFEF4444),
                                         maxLines = 1
                                     )
                                 }
@@ -571,7 +573,7 @@ fun MealPlannerScreen(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_solar_calendar_linear),
                                     contentDescription = null,
-                                    tint = AfroOrange,
+                                    tint = afroReadableAccent(),
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -703,7 +705,7 @@ fun MealPlannerScreen(
                                     Icon(
                                         painter = painterResource(id = R.drawable.ic_solar_info_circle_linear),
                                         contentDescription = null,
-                                        tint = AfroOrange,
+                                        tint = afroReadableAccent(),
                                         modifier = Modifier.size(17.dp)
                                     )
                                 }
@@ -968,7 +970,7 @@ private fun PlannerTipRow(
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = null,
-                tint = AfroOrange,
+                tint = afroReadableAccent(),
                 modifier = Modifier.size(15.dp)
             )
         }
@@ -1023,7 +1025,7 @@ private fun CalendarVerticalPillDayCell(
     val textColor by animateColorAsState(
         targetValue = when {
             isSelected -> Color.White
-            isToday || hasMeals -> AfroCrimson
+            isToday || hasMeals -> afroReadableAccent()
             else -> titleColor
         },
         animationSpec = tween(220),
@@ -1398,7 +1400,7 @@ private fun AddMealRecipeBottomSheet(
                                     Icon(
                                         painter = painterResource(id = spec.iconRes),
                                         contentDescription = null,
-                                        tint = if (active) Color.White else AfroOrange,
+                                        tint = if (active) Color.White else afroReadableAccent(),
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
@@ -1469,7 +1471,7 @@ private fun AddMealRecipeBottomSheet(
                                             "${recipe.category} • ${recipe.prepTime}"
                                         },
                                         fontSize = 12.5.sp,
-                                        color = if (alreadyPlanned) AfroOrange else mutedColor,
+                                        color = if (alreadyPlanned) afroReadableAccent() else mutedColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1483,7 +1485,7 @@ private fun AddMealRecipeBottomSheet(
                                         }
                                     ),
                                     contentDescription = if (alreadyPlanned) "Déjà planifié" else "Ajouter",
-                                    tint = if (alreadyPlanned) mutedColor else AfroOrange,
+                                    tint = if (alreadyPlanned) mutedColor else afroReadableAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }

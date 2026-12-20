@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.navigation
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -128,6 +130,8 @@ fun NavGraph(
     onExternalRecipeConsumed: () -> Unit = {},
     externalOAuthUri: Uri? = null,
     onExternalOAuthConsumed: () -> Unit = {},
+    externalOpenUpdates: Boolean = false,
+    onExternalOpenUpdatesConsumed: () -> Unit = {},
     onForceDarkSystemBarsChange: (Boolean) -> Unit = {},
     onReadyForPermissions: () -> Unit = {}
 ) {
@@ -378,6 +382,7 @@ fun NavGraph(
     val skipInitialSplash = remember {
         !externalRecipeId.isNullOrBlank() ||
             externalOAuthUri != null ||
+            externalOpenUpdates ||
             CookingTimerService.timerState.value.isActive
     }
     val initialStartDestination = remember {
@@ -393,6 +398,15 @@ fun NavGraph(
     LaunchedEffect(showSplash) {
         if (!showSplash) {
             onReadyForPermissions()
+        }
+    }
+
+    LaunchedEffect(externalOpenUpdates, mountMainScaffold) {
+        if (externalOpenUpdates && mountMainScaffold) {
+            navController.navigate(Screen.Profile.route) {
+                launchSingleTop = true
+            }
+            onExternalOpenUpdatesConsumed()
         }
     }
 
@@ -1027,7 +1041,7 @@ private fun FavoriteAddedToast(
             )
             Text(
                 text = tr("Voir", "View", "Ver"),
-                color = AfroOrange,
+                color = afroReadableAccent(),
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1

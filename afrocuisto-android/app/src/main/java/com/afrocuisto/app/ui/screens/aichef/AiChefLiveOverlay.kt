@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import android.Manifest
 import android.app.Activity
 import android.graphics.Paint
@@ -1301,7 +1303,7 @@ private fun GeminiLiveRecipeCard(
                 Icon(
                     imageVector = Icons.Rounded.RestaurantMenu,
                     contentDescription = null,
-                    tint = AfroOrange,
+                    tint = afroReadableAccent(),
                     modifier = Modifier.size(21.dp)
                 )
             }

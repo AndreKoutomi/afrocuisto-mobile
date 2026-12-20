@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.auth
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -550,7 +552,7 @@ fun RegisterScreen(
                                         text = "Se connecter",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = AfroOrange,
+                                        color = afroReadableAccent(),
                                         modifier = Modifier
                                             .clip(ExpressivePillShape)
                                             .afroSpringClickable(
@@ -828,7 +830,7 @@ private fun EmailConfirmationCard(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_solar_check_circle_linear),
                     contentDescription = null,
-                    tint = AfroCrimson,
+                    tint = afroReadableAccent(),
                     modifier = Modifier.size(32.dp)
                 )
             }

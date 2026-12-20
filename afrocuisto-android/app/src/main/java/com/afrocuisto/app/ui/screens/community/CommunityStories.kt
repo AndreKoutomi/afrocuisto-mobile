@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import android.net.Uri
@@ -428,7 +430,7 @@ fun CreateStorySheet(
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
                             contentDescription = null,
-                            tint = AfroOrange,
+                            tint = afroReadableAccent(),
                             modifier = Modifier.size(36.dp)
                         )
                         Spacer(Modifier.height(8.dp))
@@ -454,7 +456,7 @@ fun CreateStorySheet(
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AfroOrange,
+                    focusedBorderColor = afroReadableAccent(),
                     unfocusedBorderColor = colors.outline
                 ),
                 modifier = Modifier.fillMaxWidth()

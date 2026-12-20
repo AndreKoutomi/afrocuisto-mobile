@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -1614,7 +1616,7 @@ private fun GeminiMessageItem(
                                 Icon(
                                     imageVector = Icons.Rounded.RestaurantMenu,
                                     contentDescription = null,
-                                    tint = AfroOrange,
+                                    tint = afroReadableAccent(),
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -1622,7 +1624,7 @@ private fun GeminiMessageItem(
                                     text = "Assistant 100 % Cuisine",
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AfroOrange
+                                    color = afroReadableAccent()
                                 )
                             }
                         }
@@ -1935,7 +1937,7 @@ private fun GeminiOrderedCulinaryContent(
     mutedColor: Color,
     isDark: Boolean
 ) {
-    val aiAccent = if (isDark) Color(0xFFFF7B72) else AfroOrange
+    val aiAccent = if (isDark) afroReadableAccent() else AfroOrange
     val blocks = remember(markdown) { parseCulinaryBlocks(markdown) }
     val pulseTransition = rememberInfiniteTransition(label = "streamCaret")
     val caretAlpha by pulseTransition.animateFloat(
@@ -2043,7 +2045,7 @@ private fun GeminiOrderedCulinaryContent(
                                 text = block.number,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color(0xFFFEE2E2) else AfroOrange
+                                color = if (isDark) Color(0xFFFEE2E2) else afroReadableAccent()
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
@@ -2161,7 +2163,7 @@ private fun GeminiSuggestedRecipeCard(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.9.sp,
-                    color = if (isDark) Color(0xFFFF7B72) else AfroOrange
+                    color = if (isDark) Color(0xFFFF7B72) else afroReadableAccent()
                 )
                 Text(
                     text = "${recipe.totalTime} • ${recipe.difficulty}",
@@ -2195,7 +2197,7 @@ private fun GeminiSuggestedRecipeCard(
                                 text = ing.name,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) Color(0xFFFCA5A5) else AfroOrange,
+                                color = if (isDark) Color(0xFFFCA5A5) else afroReadableAccent(),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }

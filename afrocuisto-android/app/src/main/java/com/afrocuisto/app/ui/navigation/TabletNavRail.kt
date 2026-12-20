@@ -47,6 +47,7 @@ import com.afrocuisto.app.R
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.i18n.tr
 import com.afrocuisto.app.ui.theme.AfroOrange
+import com.afrocuisto.app.ui.theme.afroReadableAccent
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 
 /**
@@ -68,7 +69,7 @@ fun TabletFloatingNavBar(
     val surfaceColor = if (isDark) colorScheme.surface.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.97f)
     val borderColor = if (isDark) colorScheme.outline.copy(alpha = 0.7f) else Color(0xFFE5E7EB)
     val inactiveColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF475569)
-    val activePillBg = AfroOrange.copy(alpha = if (isDark) 0.18f else 0.12f)
+    val activePillBg = if (isDark) Color.White.copy(alpha = 0.14f) else AfroOrange.copy(alpha = 0.12f)
 
     Box(
         modifier = modifier
@@ -93,7 +94,7 @@ fun TabletFloatingNavBar(
                     val interactionSource = remember { MutableInteractionSource() }
                     val isPressed by interactionSource.collectIsPressedAsState()
                     val itemColor by animateColorAsState(
-                        targetValue = if (selected) AfroOrange else inactiveColor,
+                        targetValue = if (selected) afroReadableAccent() else inactiveColor,
                         label = "tabletPillItemColor"
                     )
                     val pressScale by animateFloatAsState(

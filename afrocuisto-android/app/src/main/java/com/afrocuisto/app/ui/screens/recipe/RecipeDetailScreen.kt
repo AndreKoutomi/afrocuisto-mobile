@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import androidx.compose.material3.AlertDialog
@@ -1013,7 +1015,7 @@ fun RecipeDetailScreen(
         if (!recipe.alias.isNullOrBlank()) {
             Text(
                 text = recipe.alias.uppercase(Locale.FRENCH),
-                color = AfroOrange,
+                color = afroReadableAccent(),
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.1.sp
@@ -1073,7 +1075,7 @@ fun RecipeDetailScreen(
                         } else {
                             tr("Lire l'histoire du plat", "Read the dish story", "Leer la historia del plato")
                         },
-                        color = AfroOrange,
+                        color = afroReadableAccent(),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1204,7 +1206,7 @@ fun RecipeDetailScreen(
                         ) {
                             Text(
                                 text = "Quantités ajustées pour $servings pers. · Réinitialiser (4)",
-                                color = AfroOrange,
+                                color = afroReadableAccent(),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -1236,7 +1238,7 @@ fun RecipeDetailScreen(
                             ) {
                                 Text(
                                     text = if (checkedCount > 0) "$checkedCount/${recipe.ingredients.size} ${tr("cochés", "checked", "marcados")}" else "${recipe.ingredients.size}",
-                                    color = if (checkedCount > 0) AfroOrange else palette.muted,
+                                    color = if (checkedCount > 0) afroReadableAccent() else palette.muted,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -1274,7 +1276,7 @@ fun RecipeDetailScreen(
                                 Spacer(Modifier.width(5.dp))
                                 Text(
                                     text = if (allIngredientsChecked) "Décocher" else "Tout cocher",
-                                    color = if (allIngredientsChecked) Color.White else AfroOrange,
+                                    color = if (allIngredientsChecked) Color.White else afroReadableAccent(),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1336,7 +1338,7 @@ fun RecipeDetailScreen(
                             Icon(
                                 imageVector = Icons.Default.TipsAndUpdates,
                                 contentDescription = null,
-                                tint = AfroOrange,
+                                tint = afroReadableAccent(),
                                 modifier = Modifier
                                     .padding(top = 2.dp)
                                     .size(17.dp)
@@ -1345,7 +1347,7 @@ fun RecipeDetailScreen(
                             Column {
                                 Text(
                                     text = "Mode Diaspora · Alternative d'ingrédients",
-                                    color = AfroOrange,
+                                    color = afroReadableAccent(),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -1586,13 +1588,13 @@ fun RecipeDetailScreen(
                                         Icon(
                                             painter = painterResource(id = R.drawable.ic_solar_bag_bold),
                                             contentDescription = null,
-                                            tint = AfroCrimson,
+                                            tint = afroReadableAccent(),
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = "Tous les ingrédients sont au panier · Ouvrir Mon marché",
-                                            color = AfroCrimson,
+                                            color = afroReadableAccent(),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
                                         )
@@ -1621,13 +1623,13 @@ fun RecipeDetailScreen(
                                         Icon(
                                             painter = painterResource(id = R.drawable.ic_solar_bag_linear),
                                             contentDescription = null,
-                                            tint = AfroOrange,
+                                            tint = afroReadableAccent(),
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = "Ajouter les ${missingIngredientIndices.size} ingrédients manquants au panier",
-                                            color = AfroOrange,
+                                            color = afroReadableAccent(),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.5.sp
                                         )
@@ -1656,13 +1658,13 @@ fun RecipeDetailScreen(
                                         Icon(
                                             painter = painterResource(id = R.drawable.ic_solar_bag_linear),
                                             contentDescription = null,
-                                            tint = AfroOrange,
+                                            tint = afroReadableAccent(),
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = "Ajouter tous les ingrédients (${recipe.ingredients.size}) au panier",
-                                            color = AfroOrange,
+                                            color = afroReadableAccent(),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.5.sp
                                         )
@@ -1781,7 +1783,7 @@ fun RecipeDetailScreen(
                                         Icon(
                                             imageVector = Icons.Default.TipsAndUpdates,
                                             contentDescription = null,
-                                            tint = AfroOrange,
+                                            tint = afroReadableAccent(),
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -1826,7 +1828,7 @@ fun RecipeDetailScreen(
                                     Spacer(Modifier.height(12.dp))
                                     Text(
                                         text = "Alternative Diaspora",
-                                        color = AfroOrange,
+                                        color = afroReadableAccent(),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -1843,7 +1845,7 @@ fun RecipeDetailScreen(
                                     Spacer(Modifier.height(12.dp))
                                     Text(
                                         text = "Atouts nutritionnels",
-                                        color = AfroCrimson,
+                                        color = afroReadableAccent(),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -2494,13 +2496,13 @@ private fun IngredientSelectableRow(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_bag_bold),
                                 contentDescription = "Déjà au panier",
-                                tint = AfroCrimson,
+                                tint = afroReadableAccent(),
                                 modifier = Modifier.size(11.dp)
                             )
                             Spacer(Modifier.width(3.dp))
                             Text(
                                 text = "Panier",
-                                color = AfroCrimson,
+                                color = afroReadableAccent(),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -2516,7 +2518,7 @@ private fun IngredientSelectableRow(
                     ) {
                         Text(
                             text = scaledQuantity,
-                            color = if (isChecked) AfroOrange else palette.ink,
+                            color = if (isChecked) afroReadableAccent() else palette.ink,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier
@@ -2607,7 +2609,7 @@ private fun PreparationStepCard(
                     } else {
                         Text(
                             text = "${stepIndex + 1}",
-                            color = if (isCardActive) Color.White else AfroOrange,
+                            color = if (isCardActive) Color.White else afroReadableAccent(),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -2773,7 +2775,7 @@ private fun StepperCircleButton(
             Icon(
                 imageVector = icon,
                 contentDescription = description,
-                tint = if (enabled) AfroOrange else palette.muted,
+                tint = if (enabled) afroReadableAccent() else palette.muted,
                 modifier = Modifier.size(15.dp)
             )
         }
@@ -2839,7 +2841,7 @@ private fun AdaptiveCartTopButton(
                     id = if (pendingCount > 0) R.drawable.ic_solar_bag_bold else R.drawable.ic_solar_bag_linear
                 ),
                 contentDescription = "Voir le panier",
-                tint = if (pendingCount > 0 && collapseProgress > 0.5f) AfroOrange else iconTint,
+                tint = if (pendingCount > 0 && collapseProgress > 0.5f) afroReadableAccent() else iconTint,
                 modifier = Modifier.size(19.dp)
             )
             if (pendingCount > 0) {
@@ -2890,7 +2892,7 @@ private fun RecipeFact(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = AfroOrange,
+            tint = afroReadableAccent(),
             modifier = Modifier.size(19.dp)
         )
         Spacer(Modifier.height(6.dp))
@@ -3242,7 +3244,7 @@ private fun RecipeStepsPhasePage(
                                     }
                                 ),
                                 contentDescription = null,
-                                tint = AfroOrange,
+                                tint = afroReadableAccent(),
                                 modifier = Modifier.size(32.dp)
                             )
                             Text(
@@ -3526,7 +3528,7 @@ private fun PhaseTimerSetupCard(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
                         contentDescription = null,
-                        tint = AfroOrange,
+                        tint = afroReadableAccent(),
                         modifier = Modifier.size(19.dp)
                     )
                 }

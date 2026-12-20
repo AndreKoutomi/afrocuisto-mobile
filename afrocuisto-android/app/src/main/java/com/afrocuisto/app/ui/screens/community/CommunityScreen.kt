@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import android.content.Intent
@@ -312,7 +314,7 @@ fun CommunityScreen(
                             fontSize = 12.sp
                         )
                     }
-                    Text("RÉCENT", color = AfroOrange, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Text("RÉCENT", color = afroReadableAccent(), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                 }
             }
 
@@ -498,7 +500,7 @@ private fun PostComposerPrompt(
             Icon(
                 painter = painterResource(id = R.drawable.ic_solar_gallery_linear),
                 contentDescription = "Ajouter une photo",
-                tint = AfroOrange,
+                tint = afroReadableAccent(),
                 modifier = Modifier.size(21.dp)
             )
         }
@@ -639,7 +641,7 @@ private fun CommunityPostCard(
                             id = if (post.isBookmarked) R.drawable.ic_solar_bookmark_bold else R.drawable.ic_solar_bookmark_linear
                         ),
                         contentDescription = if (post.isBookmarked) "Retirer des enregistrés" else "Enregistrer",
-                        tint = if (post.isBookmarked) AfroOrange else secondary,
+                        tint = if (post.isBookmarked) afroReadableAccent() else secondary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -690,15 +692,15 @@ private fun RecipeLinkCard(post: CommunityPost, subtle: Color, onClick: () -> Un
             Icon(
                 painter = painterResource(id = R.drawable.ic_solar_cat_fork_knife_outline),
                 contentDescription = null,
-                tint = AfroOrange,
+                tint = afroReadableAccent(),
                 modifier = Modifier.size(19.dp)
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("RECETTE À DÉCOUVRIR", color = AfroOrange, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("RECETTE À DÉCOUVRIR", color = afroReadableAccent(), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                 Text(post.recipeName.orEmpty(), color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (post.recipeId != null) Text("Voir", color = AfroOrange, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+            if (post.recipeId != null) Text("Voir", color = afroReadableAccent(), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -731,7 +733,7 @@ private fun ReactionButton(
             Text(reaction.emoji, fontSize = 14.sp)
             if (count > 0) {
                 Spacer(Modifier.width(4.dp))
-                Text(count.toString(), color = if (selected) AfroOrange else secondary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text(count.toString(), color = if (selected) afroReadableAccent() else secondary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -802,7 +804,7 @@ private fun CreatePostSheet(
                 minLines = 4,
                 maxLines = 6,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AfroOrange,
+                    focusedBorderColor = afroReadableAccent(),
                     unfocusedBorderColor = colors.outline.copy(alpha = 0.45f)
                 )
             )
@@ -819,7 +821,7 @@ private fun CreatePostSheet(
                                 border = BorderStroke(1.dp, if (selected) AfroOrange else colors.outline.copy(alpha = 0.2f)),
                                 modifier = Modifier.clip(CommunityRadius28).clickable { selectedRecipe = if (selected) null else recipe }
                             ) {
-                                Text(recipe.name, color = if (selected) AfroOrange else ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), maxLines = 1)
+                                Text(recipe.name, color = if (selected) afroReadableAccent() else ink, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), maxLines = 1)
                             }
                         }
                     }
@@ -850,7 +852,7 @@ private fun CreatePostSheet(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_solar_gallery_linear),
                             contentDescription = null,
-                            tint = AfroOrange,
+                            tint = afroReadableAccent(),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
@@ -952,7 +954,7 @@ private fun CommentsSheet(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_send_linear),
                         contentDescription = "Envoyer",
-                        tint = if (draft.isNotBlank()) AfroOrange else colors.onSurfaceVariant,
+                        tint = if (draft.isNotBlank()) afroReadableAccent() else colors.onSurfaceVariant,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -989,7 +991,7 @@ private fun CommentRow(comment: PostComment, isDark: Boolean, onLike: () -> Unit
                         id = if (comment.isLiked) R.drawable.ic_solar_heart_liked else R.drawable.ic_solar_heart_linear
                     ),
                     contentDescription = "Aimer le commentaire",
-                    tint = if (comment.isLiked) AfroOrange else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (comment.isLiked) afroReadableAccent() else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -1027,7 +1029,7 @@ private fun EmptyCommunityState(
                         id = if (filter == "saved") R.drawable.ic_solar_bookmark_linear else R.drawable.ic_solar_users_linear
                     ),
                     contentDescription = null,
-                    tint = AfroOrange,
+                    tint = afroReadableAccent(),
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -1037,7 +1039,7 @@ private fun EmptyCommunityState(
             Text("Partagez une recette, une question ou une petite victoire en cuisine.", color = secondary, fontSize = 12.sp)
             Spacer(Modifier.height(14.dp))
             TextButton(onClick = if (filter == "all") onCreate else onClearSearch) {
-                AutoFitButtonText(if (filter == "all") "Créer une publication" else "Voir tout le fil", color = AfroOrange, fontWeight = FontWeight.Bold)
+                AutoFitButtonText(if (filter == "all") "Créer une publication" else "Voir tout le fil", color = afroReadableAccent(), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1161,7 +1163,7 @@ private fun FullScreenPostImageDialog(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_solar_cat_fork_knife_outline),
                             contentDescription = null,
-                            tint = AfroOrange,
+                            tint = afroReadableAccent(),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(8.dp))

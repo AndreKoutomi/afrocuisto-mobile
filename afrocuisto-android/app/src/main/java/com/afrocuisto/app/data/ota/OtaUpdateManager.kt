@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.afrocuisto.app.BuildConfig
 import com.afrocuisto.app.data.network.NetworkMonitor
+import com.afrocuisto.app.service.AppUpdateNotificationManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -252,6 +253,11 @@ class OtaUpdateManager(private val context: Context) {
                                 message = "Mise à jour ${release.versionName} prête à être installée (${formatBytes(fileSize)})"
                             )
                         }
+                        AppUpdateNotificationManager.showUpdateAvailable(
+                            context = appContext,
+                            release = release,
+                            isReadyToInstall = true
+                        )
                     } else {
                         _state.update {
                             it.copy(
@@ -263,9 +269,15 @@ class OtaUpdateManager(private val context: Context) {
                                 message = "La version ${release.versionName} est prête à être téléchargée."
                             )
                         }
+                        AppUpdateNotificationManager.showUpdateAvailable(
+                            context = appContext,
+                            release = release,
+                            isReadyToInstall = false
+                        )
                     }
                 } else {
                     clearPersistedDownload(deleteFiles = true)
+                    AppUpdateNotificationManager.cancel(appContext)
                     _state.update {
                         it.copy(
                             status = OtaStatus.UP_TO_DATE,

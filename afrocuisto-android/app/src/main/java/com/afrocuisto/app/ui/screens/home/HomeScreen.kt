@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.home
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -338,7 +340,7 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Rechercher",
-                            tint = if (isSearchFocused) AfroOrange else placeholderColor,
+                            tint = if (isSearchFocused) afroReadableAccent() else placeholderColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -698,7 +700,7 @@ fun HomeScreen(
                                         text = tr("Tout voir", "See all", "Ver todo"),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = AfroOrange,
+                                        color = afroReadableAccent(),
                                         modifier = Modifier.afroSpringClickable(
                                             pressedScale = 0.90f,
                                             haptic = AfroHapticKind.NONE
@@ -768,7 +770,7 @@ fun HomeScreen(
                         text = tr("Tout voir", "See all", "Ver todo"),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AfroOrange,
+                        color = afroReadableAccent(),
                         modifier = Modifier.afroSpringClickable(
                             pressedScale = 0.90f,
                             haptic = AfroHapticKind.NONE

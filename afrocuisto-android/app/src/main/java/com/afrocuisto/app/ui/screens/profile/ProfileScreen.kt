@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.profile
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import android.app.NotificationManager
@@ -14,7 +16,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,7 +40,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -100,8 +100,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,8 +112,6 @@ import coil.compose.AsyncImage
 import coil.imageLoader
 import com.afrocuisto.app.BuildConfig
 import com.afrocuisto.app.R
-import com.afrocuisto.app.data.model.Recipe
-import com.afrocuisto.app.data.model.compactPrepTime
 import com.afrocuisto.app.data.ota.OtaStatus
 import com.afrocuisto.app.data.ota.OtaUiState
 import com.afrocuisto.app.data.ota.OtaUpdateManager
@@ -124,15 +120,11 @@ import com.afrocuisto.app.data.repository.AppThemeMode
 import com.afrocuisto.app.data.repository.AuthRepository
 import com.afrocuisto.app.data.repository.AuthSessionState
 import com.afrocuisto.app.data.repository.BugReportRepository
-import com.afrocuisto.app.data.repository.CulinaryLevel
-import com.afrocuisto.app.data.repository.MeasurementMode
 import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.data.repository.ShoppingRepository
-import com.afrocuisto.app.data.repository.SpiceTolerance
 import com.afrocuisto.app.data.repository.UserPreferencesRepository
 import com.afrocuisto.app.data.repository.UserPreferencesState
 import com.afrocuisto.app.service.CookingTimerService
-import com.afrocuisto.app.ui.components.RecipeImageOrSkeleton
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.components.rememberKeyboardDismisser
 import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
@@ -145,7 +137,6 @@ import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.NexaFontFamily
-import com.afrocuisto.app.ui.theme.StarGold
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import com.afrocuisto.app.ui.theme.nexaTitleEmphasis
 import kotlinx.coroutines.Dispatchers
@@ -285,7 +276,6 @@ fun ProfileScreen(
     val otaManager = remember { OtaUpdateManager.getInstance(context.applicationContext) }
     val otaState by otaManager.state.collectAsState()
     var showOtaUpdateSheet by remember { mutableStateOf(false) }
-    var showPrivacySheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (otaState.status == OtaStatus.IDLE) {
@@ -296,15 +286,10 @@ fun ProfileScreen(
     val userPrefs by prefsRepo.preferencesFlow.collectAsState(initial = UserPreferencesState())
     val selectedVoiceId by voicePrefs.selectedVoiceId.collectAsState(initial = GeminiVoiceCatalog.voices.first().id)
 
-    val recipes by recipeRepository.recipes.collectAsState(initial = emptyList())
     val favoriteIds by recipeRepository.favoriteIds.collectAsState(initial = emptySet())
     val shoppingItems by shoppingRepository.items.collectAsState()
     val timerState by CookingTimerService.timerState.collectAsState()
 
-    val cookedRecipes = remember(recipes, userPrefs.cookedRecipeIds) {
-        recipes.filter { it.id in userPrefs.cookedRecipeIds }
-    }
-    val pendingMarketCount = remember(shoppingItems) { shoppingItems.count { !it.isChecked } }
     val checkedMarketCount = remember(shoppingItems) { shoppingItems.count { it.isChecked } }
 
     val masteryRank = remember(favoriteIds.size, userPrefs.cookedRecipeIds.size, shoppingItems.size) {
@@ -361,7 +346,6 @@ fun ProfileScreen(
 
     var showEditIdentitySheet by remember { mutableStateOf(false) }
     var showAccountInfoSheet by remember { mutableStateOf(false) }
-    var showCookedHistorySheet by remember { mutableStateOf(false) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
     var showSignOutConfirmDialog by remember { mutableStateOf(false) }
     var selectedSettingsGroup by remember { mutableStateOf<String?>(null) }
@@ -369,12 +353,6 @@ fun ProfileScreen(
 
     LaunchedEffect(selectedSettingsGroup) {
         dismissKeyboard()
-    }
-
-    LaunchedEffect(Unit) {
-        if (otaState.status == OtaStatus.IDLE) {
-            otaManager.checkForUpdates(coroutineScope)
-        }
     }
 
     LaunchedEffect(showOtaUpdateSheet) {
@@ -483,7 +461,7 @@ fun ProfileScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_solar_check_linear),
                             contentDescription = null,
-                            tint = AfroCrimson,
+                            tint = afroReadableAccent(),
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -609,7 +587,6 @@ fun ProfileScreen(
                 }
             }
 
-            if (selectedSettingsGroup == null) {
                 ProfileSectionCard(
                     title = tr("Paramètres", "Settings", "Ajustes"),
                     subtitle = tr("Vos réglages regroupés par thème", "Your settings grouped by topic", "Tus ajustes agrupados por tema"),
@@ -735,10 +712,10 @@ fun ProfileScreen(
                                                 .background(AfroOrange)
                                         )
                                         Text(
-                                            text = "Nouvelle mise à jour disponible",
-                                            fontSize = 12.5.sp,
+                                            text = tr("Mise à jour", "Update", "Actualización"),
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = AfroOrange
+                                            color = afroReadableAccent()
                                         )
                                     }
                                 }
@@ -752,29 +729,51 @@ fun ProfileScreen(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color(0xFFEF4444).copy(alpha = 0.08f),
-                    border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .clickable {
-                            afroHaptics.navigationTap()
-                            showSignOutConfirmDialog = true
+                if (authSession.isAuthenticated) {
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = Color(0xFFEF4444).copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .clickable {
+                                afroHaptics.navigationTap()
+                                showSignOutConfirmDialog = true
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = tr("Déconnexion", "Sign out", "Cerrar sesión"),
+                                color = Color(0xFFEF4444),
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = tr("Déconnexion", "Sign out", "Cerrar sesión"),
-                            color = Color(0xFFEF4444),
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.ExtraBold
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            afroHaptics.navigationTap()
+                            onNavigateToLogin()
+                        },
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AfroOrange,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                    ) {
+                        AutoFitButtonText(
+                            text = tr("Se connecter / Créer un compte", "Sign in / Create account", "Iniciar sesión / Crear cuenta"),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.5.sp
                         )
                     }
                 }
-            }
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -788,7 +787,6 @@ fun ProfileScreen(
                 "storage" -> tr("Données & stockage", "Data & storage", "Datos y almacenamiento")
                 "privacy" -> tr("Confidentialité & à propos", "Privacy & about", "Privacidad y acerca de")
                 "bug_report" -> tr("Support", "Support", "Soporte")
-                "updates" -> tr("Mises à jour de l'application", "App updates", "Actualizaciones de la app")
                 else -> tr("Paramètres", "Settings", "Ajustes")
             }
             val subScrollState = rememberScrollState()
@@ -1190,7 +1188,7 @@ fun ProfileScreen(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
                                     contentDescription = null,
-                                    tint = AfroOrange,
+                                    tint = afroReadableAccent(),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Column {
@@ -1205,7 +1203,7 @@ fun ProfileScreen(
                                     Text(
                                         text = if (timerState.isRunning) "Minuteur en cours · Voir le plat" else "Minuteur en pause",
                                         fontSize = 12.5.sp,
-                                        color = AfroOrange,
+                                        color = afroReadableAccent(),
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -1213,7 +1211,7 @@ fun ProfileScreen(
 
                             Text(
                                 text = "Arrêter",
-                                color = AfroOrange,
+                                color = afroReadableAccent(),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier
@@ -1264,7 +1262,11 @@ fun ProfileScreen(
                                     else -> "Chronomètre barre de statut & alertes actifs"
                                 },
                                 fontSize = 12.5.sp,
-                                color = if (notificationsEnabled && promotedLiveUpdatesEnabled) AfroCrimson else AfroOrange,
+                                color = if (notificationsEnabled && promotedLiveUpdatesEnabled) {
+                                    Color(0xFF10B981)
+                                } else {
+                                    afroReadableAccent()
+                                },
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1272,11 +1274,11 @@ fun ProfileScreen(
 
                     Surface(
                         shape = ExpressivePillShape,
-                        color = if (notificationsEnabled) AfroCrimson.copy(alpha = 0.14f) else AfroOrange.copy(alpha = 0.14f)
+                        color = if (notificationsEnabled) Color(0xFF10B981).copy(alpha = 0.14f) else AfroOrange.copy(alpha = 0.14f)
                     ) {
                         Text(
                             text = if (notificationsEnabled) "Actif" else "Activer",
-                            color = if (notificationsEnabled) AfroCrimson else AfroOrange,
+                            color = if (notificationsEnabled) Color(0xFF10B981) else afroReadableAccent(),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -1426,147 +1428,6 @@ fun ProfileScreen(
                 )
             }
 
-            if (activeGroup == "updates") {
-                val animatedOtaProgress by animateFloatAsState(
-                    targetValue = otaState.progress,
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    label = "otaPageProgress"
-                )
-                ProfileSectionCard(
-                    title = "Version installée : ${otaState.currentVersionName}",
-                    subtitle = when (otaState.status) {
-                        OtaStatus.IDLE -> "Prêt à vérifier"
-                        OtaStatus.CHECKING -> "Recherche en cours..."
-                        OtaStatus.UP_TO_DATE -> "Votre application est à jour"
-                        OtaStatus.UPDATE_AVAILABLE -> "Nouvelle mise à jour disponible"
-                        OtaStatus.DOWNLOADING -> "Téléchargement en cours"
-                        OtaStatus.READY_TO_INSTALL -> "Prête à installer"
-                        OtaStatus.ERROR -> "Connexion impossible"
-                    },
-                    palette = palette
-                ) {
-                    Text(
-                        text = otaState.message,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = palette.body
-                    )
-
-                    otaState.availableRelease?.let { rel ->
-                        if (rel.releaseNotes.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = rel.releaseNotes,
-                                fontSize = 12.5.sp,
-                                lineHeight = 18.sp,
-                                color = palette.muted
-                            )
-                        }
-                    }
-
-                    if (otaState.status == OtaStatus.DOWNLOADING) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(palette.segmentedTrack)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(animatedOtaProgress)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(28.dp))
-                                    .background(Brush.horizontalGradient(listOf(AfroOrange, AfroCrimson)))
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${OtaUpdateManager.formatBytes(otaState.downloadedBytes)} / ${OtaUpdateManager.formatBytes(otaState.totalBytes)}",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.muted
-                            )
-                            Text(
-                                text = "${(otaState.progress * 100).toInt()}% • ${OtaUpdateManager.formatSpeed(otaState.speedBytesPerSec)}",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AfroOrange
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    when (otaState.status) {
-                        OtaStatus.UPDATE_AVAILABLE -> {
-                            Button(
-                                onClick = {
-                                    afroHaptics.actionSuccess()
-                                    otaManager.startHighSpeedDownload(coroutineScope)
-                                },
-                                shape = RoundedCornerShape(28.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AfroOrange, contentColor = Color.White),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
-                            ) {
-                                AutoFitButtonText("Télécharger la mise à jour", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        OtaStatus.DOWNLOADING -> {
-                            Button(
-                                onClick = {
-                                    afroHaptics.navigationTap()
-                                    otaManager.cancelDownload()
-                                },
-                                shape = RoundedCornerShape(28.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = palette.subtleSurface, contentColor = palette.title),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
-                            ) {
-                                AutoFitButtonText("Annuler le téléchargement", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        OtaStatus.READY_TO_INSTALL -> {
-                            Button(
-                                onClick = {
-                                    afroHaptics.actionSuccess()
-                                    val launched = otaManager.launchInstall(context)
-                                    if (!launched) {
-                                        statusBannerMessage = "Autorisez l'installation d'applications pour finaliser la mise à jour"
-                                    }
-                                },
-                                shape = RoundedCornerShape(28.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AfroCrimson, contentColor = Color.White),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
-                            ) {
-                                AutoFitButtonText("Installer maintenant", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        else -> {
-                            Button(
-                                onClick = {
-                                    afroHaptics.navigationTap()
-                                    otaManager.checkForUpdates(coroutineScope)
-                                },
-                                enabled = otaState.status != OtaStatus.CHECKING,
-                                shape = RoundedCornerShape(28.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AfroOrange, contentColor = Color.White),
-                                modifier = Modifier.fillMaxWidth().height(48.dp)
-                            ) {
-                                AutoFitButtonText(
-                                    text = if (otaState.status == OtaStatus.CHECKING) "Vérification en cours..." else "Vérifier les mises à jour",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             Spacer(modifier = Modifier.height(24.dp))
                 }
             }
@@ -1576,13 +1437,6 @@ fun ProfileScreen(
     // =========================================================================
     // MODALS & DIALOGS
     // =========================================================================
-
-    if (showPrivacySheet) {
-        PrivacyAndAboutBottomSheet(
-            palette = palette,
-            onDismiss = { showPrivacySheet = false }
-        )
-    }
 
     if (showOtaUpdateSheet) {
         OtaUpdateBottomSheet(
@@ -1655,98 +1509,6 @@ fun ProfileScreen(
         )
     }
 
-    if (showCookedHistorySheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showCookedHistorySheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = palette.card,
-            scrimColor = Color(0xFF0F172A).copy(alpha = 0.45f)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 22.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = "Plats cuisinés (${cookedRecipes.size})",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = palette.title
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Terminez toutes les étapes d'une fiche recette pour l'ajouter automatiquement ici.",
-                    fontSize = 12.5.sp,
-                    color = palette.muted
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (cookedRecipes.isEmpty()) {
-                    Text(
-                        text = "Aucun plat terminé pour le moment.",
-                        color = palette.muted,
-                        fontSize = 13.5.sp,
-                        modifier = Modifier.padding(vertical = 20.dp)
-                    )
-                } else {
-                    cookedRecipes.forEach { recipe ->
-                        Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            color = palette.subtleSurface,
-                            border = BorderStroke(1.dp, palette.border),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 10.dp)
-                                .clip(RoundedCornerShape(28.dp))
-                                .clickable {
-                                    showCookedHistorySheet = false
-                                    onNavigateToRecipeDetail(recipe.id)
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AsyncImage(
-                                    model = recipe.image,
-                                    contentDescription = recipe.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(28.dp))
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = recipe.name,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.sp,
-                                        color = palette.title,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${recipe.region} · ${recipe.cookTime}",
-                                        fontSize = 12.sp,
-                                        color = palette.muted
-                                    )
-                                }
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_solar_alt_arrow_right_linear),
-                                    contentDescription = null,
-                                    tint = palette.muted,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-            }
-        }
-    }
-
     if (showResetConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showResetConfirmDialog = false },
@@ -1762,7 +1524,7 @@ fun ProfileScreen(
             },
             text = {
                 Text(
-                    text = "Vos portions par défaut (4 pers.), thème, tolérance au piment et préférences de recette reviendront aux valeurs initiales. Vos favoris et votre panier sont conservés.",
+                    text = "Vos portions par défaut (4 pers.), thème, rotation du carrousel, vibration du minuteur et préférences de recette reviendront aux valeurs initiales. Vos favoris et votre panier sont conservés.",
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                     color = palette.muted
@@ -1783,7 +1545,7 @@ fun ProfileScreen(
                         }
                     }
                 ) {
-                    AutoFitButtonText("Confirmer", color = AfroOrange, fontWeight = FontWeight.ExtraBold)
+                    AutoFitButtonText("Confirmer", color = afroReadableAccent(), fontWeight = FontWeight.ExtraBold)
                 }
             }
         )
@@ -1899,10 +1661,14 @@ private fun AccountDetailsBottomSheet(
                         }
                     ) {
                         Text(
-                            text = if (authSession.isEmailVerified) "Compte vérifié" else "Compte connecté",
+                            text = when {
+                                !authSession.isAuthenticated -> "Mode local"
+                                authSession.isEmailVerified -> "Compte vérifié"
+                                else -> "Compte connecté"
+                            },
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = AfroCrimson,
+                            color = afroReadableAccent(),
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
@@ -1930,7 +1696,7 @@ private fun AccountDetailsBottomSheet(
                     HorizontalDivider(color = palette.border)
                     AccountInfoDetailRow(
                         label = "Adresse e-mail",
-                        value = authSession.email.ifBlank { "Compte connecté" },
+                        value = if (authSession.isAuthenticated) authSession.email.ifBlank { "—" } else "Non connecté",
                         palette = palette
                     )
                     HorizontalDivider(color = palette.border)
@@ -2108,9 +1874,7 @@ private fun EditIdentityBottomSheet(
                         .padding(3.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    val hasUserPhoto = draftAvatar.isNotBlank() &&
-                        draftAvatar !in UserPreferencesRepository.AVATAR_PRESETS
-                    if (hasUserPhoto || draftAvatar.isNotBlank()) {
+                    if (draftAvatar.isNotBlank()) {
                         AsyncImage(
                             model = draftAvatar,
                             contentDescription = "Photo de profil de $draftName",
@@ -2131,7 +1895,7 @@ private fun EditIdentityBottomSheet(
                                 text = draftName.trim().take(1).uppercase().ifBlank { "A" },
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = AfroOrange
+                                color = afroReadableAccent()
                             )
                         }
                     }
@@ -2144,7 +1908,7 @@ private fun EditIdentityBottomSheet(
                     ) {
                         AutoFitButtonText(
                             text = "Choisir une photo personnelle",
-                            color = AfroOrange,
+                            color = afroReadableAccent(),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -2167,7 +1931,7 @@ private fun EditIdentityBottomSheet(
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AfroOrange,
+                    focusedBorderColor = afroReadableAccent(),
                     unfocusedBorderColor = palette.border
                 ),
                 modifier = Modifier.fillMaxWidth()
@@ -2219,7 +1983,7 @@ private fun EditIdentityBottomSheet(
                 maxLines = 3,
                 shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AfroOrange,
+                    focusedBorderColor = afroReadableAccent(),
                     unfocusedBorderColor = palette.border
                 ),
                 modifier = Modifier.fillMaxWidth()
@@ -2285,29 +2049,6 @@ private fun ProfileSettingsGroupRow(
 }
 
 @Composable
-private fun ProfileSettingsGroupHeader(
-    title: String,
-    palette: ProfilePalette,
-    onBack: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_solar_arrow_left_linear),
-                contentDescription = "Retour aux paramètres",
-                tint = palette.title,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Text(title, color = palette.title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-    }
-}
-
-@Composable
 private fun ProfileSectionCard(
     title: String,
     subtitle: String,
@@ -2355,146 +2096,6 @@ private fun ProfileSectionCard(
 
             Spacer(modifier = Modifier.height(16.dp))
             content()
-        }
-    }
-}
-
-@Composable
-private fun DashboardMetricCard(
-    label: String,
-    value: String,
-    @DrawableRes iconRes: Int,
-    palette: ProfilePalette,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.card),
-        border = BorderStroke(1.dp, palette.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = modifier.height(104.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(palette.subtleSurface)
-                    .border(1.dp, palette.border, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = iconRes),
-                    contentDescription = null,
-                    tint = palette.title,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = value,
-                style = TextStyle(
-                    fontFamily = NexaFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = palette.title
-            )
-            Text(
-                text = label,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.muted,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun MiniRecipePreviewCard(
-    recipe: Recipe,
-    palette: ProfilePalette,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = palette.subtleSurface,
-        border = BorderStroke(1.dp, palette.border),
-        modifier = Modifier
-            .width(154.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Column(modifier = Modifier.padding(8.dp)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(86.dp)
-                    .clip(RoundedCornerShape(28.dp))
-            ) {
-                RecipeImageOrSkeleton(
-                    model = recipe.image,
-                    contentDescription = recipe.name,
-                    contentScale = ContentScale.Crop,
-                    iconSize = 24.dp,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
-                            )
-                        )
-                )
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_star_linear),
-                        contentDescription = null,
-                        tint = StarGold,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = String.format(Locale.FRENCH, "%.1f", recipe.rating),
-                        color = Color.White,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(7.dp))
-            Text(
-                text = recipe.name,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = palette.title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "${recipe.region.substringBefore(" &")} · ${recipe.compactPrepTime("15 min")}",
-                fontSize = 12.5.sp,
-                color = palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -2829,7 +2430,7 @@ private fun OtaUpdateBottomSheet(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_cloud_download_linear),
                         contentDescription = null,
-                        tint = AfroOrange,
+                        tint = afroReadableAccent(),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -2890,7 +2491,7 @@ private fun OtaUpdateBottomSheet(
                             ) {
                                 Text(
                                     text = "v${rel.versionName}",
-                                    color = AfroOrange,
+                                    color = afroReadableAccent(),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -2953,7 +2554,7 @@ private fun OtaUpdateBottomSheet(
                                 text = "${(otaState.progress * 100).toInt()}% • ${OtaUpdateManager.formatSpeed(otaState.speedBytesPerSec)}",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AfroOrange
+                                color = afroReadableAccent()
                             )
                         }
                     }
@@ -3038,151 +2639,3 @@ private fun OtaUpdateBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PrivacyAndAboutBottomSheet(
-    palette: ProfilePalette,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = palette.card,
-        scrimColor = Color(0xFF0F172A).copy(alpha = 0.45f)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(palette.subtleSurface)
-                        .border(1.dp, palette.border, RoundedCornerShape(28.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_shield_check_linear),
-                        contentDescription = null,
-                        tint = palette.title,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                Column {
-                    Text(
-                        text = "Confidentialité & à propos",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = palette.title
-                    )
-                    Text(
-                        text = "AfroCuisto ${BuildConfig.VERSION_NAME}",
-                        fontSize = 12.sp,
-                        color = palette.muted
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = palette.subtleSurface,
-                border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Protection de vos données",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.title
-                    )
-                    Text(
-                        text = "Vos recettes favorites, votre panier de marché, vos préférences culinaires et votre photo de profil sont enregistrés localement sur votre appareil. AfroCuisto ne revend aucune donnée personnelle et n'effectue aucun pistage publicitaire.",
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                        color = palette.body
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = palette.subtleSurface,
-                border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Permissions utilisées",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.title
-                    )
-                    Text(
-                        text = "• Microphone : activé uniquement lors de la dictée vocale ou du mode vocal en direct.\n• Notifications : minuteur de cuisson et alertes en direct.\n• Galerie photo : import de votre photo de profil ou de vos plats.\n• Mises à jour : téléchargement et installation des nouveautés de l'application.",
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        color = palette.body
-                    )
-                }
-            }
-
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = palette.subtleSurface,
-                border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "Mentions & conditions",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.title
-                    )
-                    Text(
-                        text = "AfroCuisto — Compagnon culinaire dédié aux cuisines d'Afrique de l'Ouest et du monde. Les suggestions nutritionnelles et temps de cuisson sont fournis à titre indicatif.",
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = palette.muted
-                    )
-                }
-            }
-
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AfroOrange,
-                    contentColor = Color.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                AutoFitButtonText("Compris", fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}

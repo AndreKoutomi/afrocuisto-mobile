@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.profile
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import android.net.Uri
@@ -151,11 +153,11 @@ internal fun BugReportSubPage(
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = titleColor,
         unfocusedTextColor = titleColor,
-        focusedBorderColor = AfroOrange,
+        focusedBorderColor = afroReadableAccent(),
         unfocusedBorderColor = borderColor,
         focusedContainerColor = subtleSurfaceColor,
         unfocusedContainerColor = subtleSurfaceColor,
-        focusedLabelColor = AfroOrange,
+        focusedLabelColor = afroReadableAccent(),
         unfocusedLabelColor = mutedColor
     )
 
@@ -413,7 +415,7 @@ internal fun BugReportSubPage(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_solar_gallery_linear),
                                     contentDescription = null,
-                                    tint = AfroOrange,
+                                    tint = afroReadableAccent(),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -457,7 +459,7 @@ internal fun BugReportSubPage(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     CircularProgressIndicator(
-                                        color = AfroOrange,
+                                        color = afroReadableAccent(),
                                         modifier = Modifier.size(28.dp),
                                         strokeWidth = 2.5.dp
                                     )
@@ -740,7 +742,7 @@ internal fun BugReportSubPage(
                                     text = report.status,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = AfroOrange,
+                                    color = afroReadableAccent(),
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                 )
                             }

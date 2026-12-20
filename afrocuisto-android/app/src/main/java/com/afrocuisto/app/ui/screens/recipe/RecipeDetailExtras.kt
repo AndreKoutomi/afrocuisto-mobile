@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import android.annotation.SuppressLint
@@ -628,7 +630,7 @@ private fun InAppYouTubePlayer(
 
         if (!isReady) {
             CircularProgressIndicator(
-                color = AfroOrange,
+                color = afroReadableAccent(),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(36.dp)
@@ -797,7 +799,7 @@ private fun InAppNativeVideoPlayer(
         )
         if (isBuffering) {
             CircularProgressIndicator(
-                color = AfroOrange,
+                color = afroReadableAccent(),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(34.dp)
@@ -1111,7 +1113,7 @@ fun RecipeRatingAndNoteSection(
                     Icon(
                         imageVector = Icons.Filled.Star,
                         contentDescription = null,
-                        tint = AfroOrange,
+                        tint = afroReadableAccent(),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1130,7 +1132,7 @@ fun RecipeRatingAndNoteSection(
                             tr("Donner une note et un avis sur la recette", "Rate and review this recipe", "Califica y opina sobre la receta")
                         },
                         fontSize = 12.sp,
-                        color = if (hasSavedReview) AfroOrange else muted,
+                        color = if (hasSavedReview) afroReadableAccent() else muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1327,7 +1329,7 @@ fun RecipeRatingAndNoteSection(
                         focusedTextColor = ink,
                         unfocusedTextColor = ink,
                         disabledTextColor = disabledFieldText,
-                        focusedBorderColor = AfroOrange,
+                        focusedBorderColor = afroReadableAccent(),
                         unfocusedBorderColor = borderColor,
                         disabledBorderColor = disabledFieldBorder,
                         focusedContainerColor = normalFieldBg,

@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.components
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -154,7 +156,7 @@ fun EditorialSearchBar(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (isFocused) AfroOrange else placeholderColor,
+                    tint = if (isFocused) afroReadableAccent() else placeholderColor,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))

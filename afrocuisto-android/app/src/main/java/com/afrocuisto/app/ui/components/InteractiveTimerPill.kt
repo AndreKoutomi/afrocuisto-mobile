@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.components
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import android.os.Build
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
@@ -227,14 +229,14 @@ fun CookingTimerDockCard(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = "Terminé",
-                        tint = AfroCrimson,
+                        tint = afroReadableAccent(),
                         modifier = Modifier.size(18.dp)
                     )
                 } else {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
                         contentDescription = "Minuteur",
-                        tint = if (timerState.isRunning) AfroOrange else mutedColor,
+                        tint = if (timerState.isRunning) afroReadableAccent() else mutedColor,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -407,7 +409,7 @@ fun CookingTimerDockCard(
             ) {
                 Text(
                     text = "Activer « Mises à jour en direct » pour l'écran de verrouillage →",
-                    color = AfroOrange,
+                    color = afroReadableAccent(),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

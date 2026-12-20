@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.auth
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -359,7 +361,7 @@ fun LoginScreen(
                                 text = "Mot de passe oublié ?",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AfroOrange,
+                                color = afroReadableAccent(),
                                 modifier = Modifier
                                     .clip(ExpressivePillShape)
                                     .afroSpringClickable(
@@ -693,7 +695,7 @@ private fun ForgotPasswordBottomSheet(
                         text = "Étape $step / 3",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = AfroOrange,
+                        color = afroReadableAccent(),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
@@ -861,7 +863,7 @@ private fun ForgotPasswordBottomSheet(
                                     },
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (resendCooldownSec > 0) palette.muted else AfroOrange,
+                                    color = if (resendCooldownSec > 0) palette.muted else afroReadableAccent(),
                                     modifier = Modifier
                                         .clip(ExpressivePillShape)
                                         .clickable(enabled = resendCooldownSec == 0 && !isWorking) {

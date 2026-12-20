@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.market
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import androidx.compose.animation.AnimatedContent
@@ -239,7 +241,7 @@ fun MarketScreen(
                                 text = if (showArchivesInList) "$count archivés" else "$count à acheter",
                                 fontSize = 12.sp,
                                 lineHeight = 14.sp,
-                                color = AfroOrange,
+                                color = afroReadableAccent(),
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
@@ -313,7 +315,7 @@ fun MarketScreen(
                         Surface(
                             shape = CircleShape,
                             color = if (selected) {
-                                if (isDark) AfroOrange else Color(0xFF1E1E2D)
+                                if (isDark) afroReadableAccent() else Color(0xFF1E1E2D)
                             } else {
                                 if (isDark) colorScheme.surface else Color.White
                             },
@@ -332,7 +334,7 @@ fun MarketScreen(
                                 fontSize = 12.sp,
                                 lineHeight = 14.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) Color.White else colorScheme.onSurfaceVariant,
+                                color = if (selected) { if (isDark) Color(0xFF141215) else Color.White } else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
@@ -368,7 +370,7 @@ fun MarketScreen(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_solar_check_circle_linear),
                                     contentDescription = null,
-                                    tint = AfroCrimson,
+                                    tint = afroReadableAccent(),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -383,7 +385,7 @@ fun MarketScreen(
                                 text = "Voir",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AfroCrimson,
+                                color = afroReadableAccent(),
                                 modifier = Modifier
                                     .clip(MarketRadius28)
                                     .clickable {
@@ -674,7 +676,7 @@ private fun ActiveMarketContent(
                     Surface(
                         shape = MarketRadius28,
                         color = if (selected) {
-                            if (isDark) AfroOrange else Color(0xFF1E1E2D)
+                            if (isDark) afroReadableAccent() else Color(0xFF1E1E2D)
                         } else {
                             if (isDark) colorScheme.surface else Color.White
                         },
@@ -721,7 +723,7 @@ private fun ActiveMarketContent(
                     item(key = "header_pending") {
                         MarketSectionLabel(
                             title = "À ACHETER (${pendingSection.size})",
-                            accent = AfroOrange
+                            accent = afroReadableAccent()
                         )
                     }
                 }
@@ -800,7 +802,7 @@ private fun ActiveMarketContent(
                     item(key = "header_checked") {
                         MarketSectionLabel(
                             title = "DANS LE PANIER (${checkedSection.size})",
-                            accent = AfroCrimson,
+                            accent = afroReadableAccent(),
                             modifier = Modifier.padding(top = 6.dp)
                         )
                     }
@@ -939,7 +941,7 @@ private fun ArchivedMarketContent(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_archive_linear),
                                 contentDescription = null,
-                                tint = AfroCrimson,
+                                tint = afroReadableAccent(),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -967,7 +969,7 @@ private fun ArchivedMarketContent(
 
                     Surface(
                         shape = MarketRadius28,
-                        color = Color(0xFFEF4444).copy(alpha = 0.12f),
+                        color = if (isDark) colorScheme.surfaceVariant else Color(0xFFEF4444).copy(alpha = 0.12f),
                         modifier = Modifier.afroSpringClickable(
                             pressedScale = 0.92f,
                             haptic = AfroHapticKind.DESTRUCTIVE,
@@ -981,7 +983,7 @@ private fun ArchivedMarketContent(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_trash_linear),
                                 contentDescription = "Vider les archives",
-                                tint = Color(0xFFEF4444),
+                                tint = if (isDark) afroReadableAccent() else Color(0xFFEF4444),
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -989,7 +991,7 @@ private fun ArchivedMarketContent(
                                 text = "Vider",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFEF4444)
+                                color = if (isDark) afroReadableAccent() else Color(0xFFEF4444)
                             )
                         }
                     }
@@ -1037,7 +1039,7 @@ private fun ArchivedMarketContent(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_restart_linear),
                                 contentDescription = "Tout racheter",
-                                tint = AfroOrange,
+                                tint = afroReadableAccent(),
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
@@ -1045,7 +1047,7 @@ private fun ArchivedMarketContent(
                                 text = "Tout racheter",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AfroOrange
+                                color = afroReadableAccent()
                             )
                         }
                     }
@@ -1124,7 +1126,7 @@ private fun MarketBudgetDashboardCard(
                         text = "$checkedCount / $totalCount achetés",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AfroCrimson,
+                        color = afroReadableAccent(),
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                     )
                 }
@@ -1168,7 +1170,7 @@ private fun MarketBudgetDashboardCard(
                         text = formatMarketAmount(checkedTotal, currency),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AfroCrimson
+                        color = afroReadableAccent()
                     )
                 }
 
@@ -1196,7 +1198,7 @@ private fun MarketBudgetDashboardCard(
                         text = formatMarketAmount(remainingTotal, currency),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = AfroOrange
+                        color = afroReadableAccent()
                     )
                 }
             }
@@ -1359,7 +1361,7 @@ private fun ShoppingItemCard(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = when {
-                        hasPrice && item.isChecked -> AfroCrimson.copy(alpha = 0.14f)
+                        hasPrice && item.isChecked -> afroReadableAccent().copy(alpha = 0.14f)
                         hasPrice -> AfroOrange.copy(alpha = if (isDark) 0.22f else 0.10f)
                         isDark -> colorScheme.surfaceContainerHigh
                         else -> Color(0xFFF6F4F5)
@@ -1367,7 +1369,7 @@ private fun ShoppingItemCard(
                     border = BorderStroke(
                         width = 1.dp,
                         color = when {
-                            hasPrice && item.isChecked -> AfroCrimson.copy(alpha = 0.28f)
+                            hasPrice && item.isChecked -> afroReadableAccent().copy(alpha = 0.28f)
                             hasPrice -> AfroOrange.copy(alpha = 0.25f)
                             else -> colorScheme.outline.copy(alpha = 0.55f)
                         }
@@ -1391,7 +1393,7 @@ private fun ShoppingItemCard(
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = when {
-                                hasPrice && item.isChecked -> AfroCrimson
+                                hasPrice && item.isChecked -> afroReadableAccent()
                                 hasPrice -> if (isDark) colorScheme.onPrimaryContainer else AfroOrange
                                 else -> colorScheme.onSurfaceVariant
                             }
@@ -1402,7 +1404,7 @@ private fun ShoppingItemCard(
                                 painter = painterResource(id = R.drawable.ic_solar_pen_linear),
                                 contentDescription = "Modifier le montant",
                                 tint = when {
-                                    item.isChecked -> AfroCrimson
+                                    item.isChecked -> afroReadableAccent()
                                     isDark -> colorScheme.onPrimaryContainer
                                     else -> AfroOrange
                                 },
@@ -1436,7 +1438,7 @@ private fun ShoppingItemCard(
                             text = item.recipeName,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) colorScheme.onPrimaryContainer else AfroOrange,
+                            color = if (isDark) colorScheme.onPrimaryContainer else afroReadableAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1475,7 +1477,7 @@ private fun ShoppingItemCard(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_solar_archive_linear),
                                     contentDescription = "Archiver cet achat",
-                                    tint = AfroCrimson,
+                                    tint = afroReadableAccent(),
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -1483,7 +1485,7 @@ private fun ShoppingItemCard(
                                     text = "Archiver",
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AfroCrimson
+                                    color = afroReadableAccent()
                                 )
                             }
                         }
@@ -1553,7 +1555,7 @@ private fun ArchivedItemCard(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_check_linear),
                         contentDescription = null,
-                        tint = AfroCrimson,
+                        tint = afroReadableAccent(),
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -1582,7 +1584,7 @@ private fun ArchivedItemCard(
                             text = item.recipeName,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = AfroOrange,
+                            color = afroReadableAccent(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1623,7 +1625,7 @@ private fun ArchivedItemCard(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_solar_restart_linear),
                                 contentDescription = "Remettre au panier",
-                                tint = AfroOrange,
+                                tint = afroReadableAccent(),
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -1631,7 +1633,7 @@ private fun ArchivedItemCard(
                                 text = "Racheter",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AfroOrange
+                                color = afroReadableAccent()
                             )
                         }
                     }
@@ -1699,7 +1701,7 @@ private fun MarketArchiveActionDock(
                         "Prêts à être archivés"
                     },
                     fontSize = 12.5.sp,
-                    color = AfroCrimson,
+                    color = afroReadableAccent(),
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -1779,7 +1781,7 @@ private fun MarketEmptyState(
                 Icon(
                     painter = painterResource(id = icon),
                     contentDescription = null,
-                    tint = AfroOrange,
+                    tint = afroReadableAccent(),
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -1930,8 +1932,8 @@ private fun MarketItemEditorSheet(
                 singleLine = true,
                 shape = MarketRadius28,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = AfroOrange,
-                    cursorColor = AfroOrange
+                    focusedBorderColor = afroReadableAccent(),
+                    cursorColor = afroReadableAccent()
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1951,8 +1953,8 @@ private fun MarketItemEditorSheet(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = MarketRadius28,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AfroOrange,
-                        cursorColor = AfroOrange
+                        focusedBorderColor = afroReadableAccent(),
+                        cursorColor = afroReadableAccent()
                     ),
                     modifier = Modifier.weight(1f)
                 )
@@ -1965,8 +1967,8 @@ private fun MarketItemEditorSheet(
                     singleLine = true,
                     shape = MarketRadius28,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AfroOrange,
-                        cursorColor = AfroOrange
+                        focusedBorderColor = afroReadableAccent(),
+                        cursorColor = afroReadableAccent()
                     ),
                     modifier = Modifier.weight(0.9f)
                 )
@@ -2003,7 +2005,7 @@ private fun MarketItemEditorSheet(
                                 text = formatMarketAmount(amt, currency),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = AfroOrange,
+                                color = afroReadableAccent(),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -2063,7 +2065,7 @@ private fun MarketItemEditorSheet(
                                 text = cat,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) Color.White else colorScheme.onSurfaceVariant,
+                                color = if (selected) { if (isDark) Color(0xFF141215) else Color.White } else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }

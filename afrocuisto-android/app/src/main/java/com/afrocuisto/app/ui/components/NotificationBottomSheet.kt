@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.components
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
 import androidx.compose.animation.AnimatedVisibility
@@ -195,7 +197,7 @@ fun AppNotificationBottomSheet(
                             text = "Tout lire",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AfroOrange
+                            color = afroReadableAccent()
                         )
                     }
                 }
@@ -667,7 +669,7 @@ private fun NewRecipeNotificationCard(
                         text = "Découvrir la recette →",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = AfroOrange
+                        color = afroReadableAccent()
                     )
                 }
             }
@@ -832,7 +834,7 @@ private fun ActiveRecipeProgressNotifCard(
                                 }
                             ),
                             contentDescription = null,
-                            tint = AfroOrange,
+                            tint = afroReadableAccent(),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -846,7 +848,7 @@ private fun ActiveRecipeProgressNotifCard(
                         text = progress.phaseStatusLabel(uppercase = true),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (progress.isFinished) NotifEmerald else AfroOrange,
+                        color = if (progress.isFinished) NotifEmerald else afroReadableAccent(),
                         letterSpacing = 0.6.sp
                     )
                     Text(
@@ -928,7 +930,7 @@ private fun ActiveRecipeProgressNotifCard(
                             text = if (progress.phaseStepIndex >= progress.phaseTotalSteps - 1) "Terminer" else "Étape suivante",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = AfroOrange
+                            color = afroReadableAccent()
                         )
                     }
                 }

@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.home
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -255,7 +257,7 @@ fun HomeDailyMenuSection(
             ) {
                 Text(
                     text = todayLabel,
-                    color = AfroOrange,
+                    color = afroReadableAccent(),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -488,7 +490,7 @@ private fun DailyMenuCard(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
                                     contentDescription = null,
-                                    tint = AfroOrange,
+                                    tint = afroReadableAccent(),
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
@@ -610,7 +612,7 @@ private fun DailyMenuCard(
                                     Icon(
                                         imageVector = Icons.Rounded.AutoAwesome,
                                         contentDescription = null,
-                                        tint = AfroOrange,
+                                        tint = afroReadableAccent(),
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))
@@ -790,7 +792,7 @@ fun HomeTerroirAtlasSection(
                     text = "Fermer",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = AfroOrange,
+                    color = afroReadableAccent(),
                     modifier = Modifier.clickable { selectedTerroirId = null }
                 )
             }
@@ -920,7 +922,7 @@ fun HomeTerroirAtlasSection(
                             text = "Spécialités • ${terroir.name}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = terroir.accent
+                            color = if (isDark) afroReadableAccent() else terroir.accent
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         matchingRecipes.forEachIndexed { idx, recipe ->
@@ -1035,7 +1037,7 @@ fun HomeExpressRecipesSection(
                 text = "Voir tout",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = AfroOrange,
+                color = afroReadableAccent(),
                 modifier = Modifier.clickable(onClick = onNavigateToRecipes)
             )
         }
@@ -1103,7 +1105,7 @@ fun HomeExpressRecipesSection(
                             ) {
                                 Text(
                                     text = "${recipe.compactPrepTime("15 min")} • ${recipe.difficulty}",
-                                    color = AfroOrange,
+                                    color = afroReadableAccent(),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -1360,7 +1362,7 @@ fun HomeChefSecretsSection(
                 ) {
                     Text(
                         text = secret.tag,
-                        color = AfroOrange,
+                        color = afroReadableAccent(),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.8.sp,
@@ -1402,7 +1404,7 @@ fun HomeChefSecretsSection(
                         Icon(
                             imageVector = Icons.Rounded.SwapHoriz,
                             contentDescription = null,
-                            tint = AfroOrange,
+                            tint = afroReadableAccent(),
                             modifier = Modifier
                                 .padding(top = 2.dp)
                                 .size(20.dp)
@@ -1413,7 +1415,7 @@ fun HomeChefSecretsSection(
                                 text = "Alternative Diaspora",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = AfroOrange
+                                color = afroReadableAccent()
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
@@ -1535,7 +1537,7 @@ fun HomeWeeklyChallengeSection(
                             Icon(
                                 imageVector = Icons.Rounded.EmojiEvents,
                                 contentDescription = null,
-                                tint = AfroOrange,
+                                tint = afroReadableAccent(),
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -1546,7 +1548,7 @@ fun HomeWeeklyChallengeSection(
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp,
-                                color = AfroOrange
+                                color = afroReadableAccent()
                             )
                             Text(
                                 text = "Maîtrisez l'Amiwô Royal",
@@ -1722,7 +1724,7 @@ fun HomeWeeklyChallengeSection(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_bag_bold),
                         contentDescription = null,
-                        tint = AfroOrange,
+                        tint = afroReadableAccent(),
                         modifier = Modifier.size(22.dp)
                     )
                 }

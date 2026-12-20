@@ -28,11 +28,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.afrocuisto.app.data.ota.OtaUpdateManager
 import com.afrocuisto.app.data.repository.AppThemeMode
 import com.afrocuisto.app.data.repository.AuthRepository
 import com.afrocuisto.app.data.repository.UserPreferencesRepository
 import com.afrocuisto.app.data.repository.UserPreferencesState
+import com.afrocuisto.app.service.AppUpdateNotificationManager
 import com.afrocuisto.app.service.CookingTimerService
+import androidx.lifecycle.lifecycleScope
 import com.afrocuisto.app.ui.i18n.LocalAppLanguage
 import com.afrocuisto.app.ui.navigation.NavGraph
 import com.afrocuisto.app.ui.theme.AfrocuistoTheme
@@ -41,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
     private var deepLinkRecipeId by mutableStateOf<String?>(null)
     private var oauthCallbackUri by mutableStateOf<Uri?>(null)
+    private var openAppUpdates by mutableStateOf(false)
 
     private val startupPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -73,9 +77,13 @@ class MainActivity : ComponentActivity() {
         CookingTimerService.ensureHydrated(this)
         deepLinkRecipeId = intent?.getStringExtra(CookingTimerService.EXTRA_RECIPE_ID)
             ?.takeIf { it.isNotBlank() }
+        if (intent?.getBooleanExtra(AppUpdateNotificationManager.EXTRA_OPEN_UPDATES, false) == true) {
+            openAppUpdates = true
+        }
         if (AuthRepository.isOAuthCallbackUri(intent?.data)) {
             oauthCallbackUri = intent?.data
         }
+        OtaUpdateManager.getInstance(applicationContext).checkForUpdates(lifecycleScope)
 
         requestPeakRefreshRate()
         enableEdgeToEdge(
@@ -127,6 +135,8 @@ class MainActivity : ComponentActivity() {
                             onExternalRecipeConsumed = { deepLinkRecipeId = null },
                             externalOAuthUri = oauthCallbackUri,
                             onExternalOAuthConsumed = { oauthCallbackUri = null },
+                            externalOpenUpdates = openAppUpdates,
+                            onExternalOpenUpdatesConsumed = { openAppUpdates = false },
                             onForceDarkSystemBarsChange = { forceDarkSystemBars = it },
                             onReadyForPermissions = { requestStartupPermissionsIfNeeded() }
                         )
@@ -143,6 +153,9 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { it.isNotBlank() }
         if (targetId != null) {
             deepLinkRecipeId = targetId
+        }
+        if (intent.getBooleanExtra(AppUpdateNotificationManager.EXTRA_OPEN_UPDATES, false)) {
+            openAppUpdates = true
         }
         if (AuthRepository.isOAuthCallbackUri(intent.data)) {
             oauthCallbackUri = intent.data

@@ -69,11 +69,12 @@ val md_theme_light_surfaceContainer = Color(0xFFF5EFEF)
 val md_theme_light_surfaceContainerHigh = Color(0xFFEDE4E6)
 val md_theme_light_surfaceContainerHighest = Color(0xFFE3D7DA)
 
-// M3 Dark Theme Tokens (Premium Obsidian Charcoal & Refined Burgundy/Crimson)
-val md_theme_dark_primary = AfroCrimson
-val md_theme_dark_onPrimary = OnAfroOrange
-val md_theme_dark_primaryContainer = Color(0xFF3A0609)
-val md_theme_dark_onPrimaryContainer = Color(0xFFFADBD9)
+// M3 Dark Theme Tokens (Premium Obsidian Charcoal — high-contrast neutral accent for text & icons)
+val AfroDarkAccentOnSurface = Color(0xFFF6F4F5)
+val md_theme_dark_primary = AfroDarkAccentOnSurface
+val md_theme_dark_onPrimary = Color(0xFF141215)
+val md_theme_dark_primaryContainer = Color(0xFF2B272D)
+val md_theme_dark_onPrimaryContainer = Color(0xFFF6F4F5)
 
 val md_theme_dark_secondary = Color(0xFFF6F4F5)
 val md_theme_dark_onSecondary = Color(0xFF0E0D0F)

@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.auth
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -468,7 +470,7 @@ fun AfroAuthTextField(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_check_circle_linear),
                         contentDescription = "Format valide",
-                        tint = AfroCrimson,
+                        tint = afroReadableAccent(),
                         modifier = Modifier
                             .padding(end = if (isPassword) 4.dp else 0.dp)
                             .size(18.dp)
@@ -633,14 +635,14 @@ private fun SecurityCriterionPill(
             Icon(
                 painter = painterResource(id = R.drawable.ic_solar_check_linear),
                 contentDescription = null,
-                tint = if (met) AfroCrimson else palette.muted,
+                tint = if (met) afroReadableAccent() else palette.muted,
                 modifier = Modifier.size(11.dp)
             )
             Text(
                 text = label,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (met) AfroCrimson else palette.muted
+                color = if (met) afroReadableAccent() else palette.muted
             )
         }
     }
@@ -657,7 +659,7 @@ fun AuthFeedbackBanner(
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut()
     ) {
-        val accent = if (isError) LikeRed else AfroCrimson
+        val accent = if (isError) LikeRed else afroReadableAccent()
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = accent.copy(alpha = 0.11f),

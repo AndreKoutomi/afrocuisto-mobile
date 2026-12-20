@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.core.view.WindowCompat
@@ -20,6 +21,9 @@ val LocalAfroDarkTheme = staticCompositionLocalOf { false }
 
 @Composable
 fun isAfroDarkTheme(): Boolean = LocalAfroDarkTheme.current
+
+@Composable
+fun afroReadableAccent(): Color = if (isAfroDarkTheme()) AfroDarkAccentOnSurface else AfroOrange
 
 private val ExpressiveDarkColorScheme = darkColorScheme(
     primary = md_theme_dark_primary,
