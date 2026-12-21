@@ -53,7 +53,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val MontserratBlack = FontFamily(
-    Font(R.font.montserrat_black, FontWeight.Black)
+    Font(R.font.google_sans_flex_black, FontWeight.Black)
 )
 
 /**
@@ -158,14 +158,13 @@ fun SplashScreen(
             Image(
                 painter = painterResource(id = R.drawable.ic_afrocuisto_logo),
                 contentDescription = "Kokot",
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(logoSize)
                     .graphicsLayer {
                         scaleX = logoScale.value
                         scaleY = logoScale.value
                     }
-                    .clip(RoundedCornerShape(logoCorner))
             )
 
             Spacer(modifier = Modifier.height(gapLogoToWordmark))

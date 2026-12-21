@@ -94,7 +94,7 @@ import com.afrocuisto.app.ui.theme.StarGold
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 
 private val AuthMontserratBlack = FontFamily(
-    Font(R.font.montserrat_black, FontWeight.Black)
+    Font(R.font.google_sans_flex_black, FontWeight.Black)
 )
 
 private tailrec fun Context.findAuthActivity(): Activity? = when (this) {
@@ -308,20 +308,12 @@ fun AuthHeroHeader(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color.Black,
-                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.24f)),
-                shadowElevation = 8.dp,
-                modifier = Modifier.size(54.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_afrocuisto_logo),
-                    contentDescription = "Kokot",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_afrocuisto_logo),
+                contentDescription = "Kokot",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(52.dp)
+            )
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(

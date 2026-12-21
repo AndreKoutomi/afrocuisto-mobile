@@ -20,7 +20,7 @@ import {
   Users,
 } from './SolarIcons';
 import { supabaseAdmin } from '../lib/supabase';
-import logoAdmin from '../assets/logo_admin.png';
+import logoAdmin from '../assets/logo_mark_burgundy.svg';
 import './sidebar.css';
 
 interface SidebarProps {
