@@ -61,7 +61,7 @@ private val MontserratBlack = FontFamily(
  * - Full-bleed culinary photography (`img_splash_bg`)
  * - Vertical gradient scrim fading seamlessly into pure `#000000` at 76.44% height
  * - Rounded `ic_afrocuisto_logo` (255/1210 width, 72.15/255 corner radius)
- * - "Afrocuisto" wordmark in Montserrat Black `#FFFFFF`
+ * - "Kokot" wordmark in Montserrat Black `#FFFFFF`
  * - Smoothly spinning 270° rounded-cap white circular loader anchored cleanly above bottom edge
  */
 @Composable
@@ -157,7 +157,7 @@ fun SplashScreen(
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_afrocuisto_logo),
-                contentDescription = "Afrocuisto",
+                contentDescription = "Kokot",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(logoSize)
@@ -171,7 +171,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(gapLogoToWordmark))
 
             Text(
-                text = "Afrocuisto",
+                text = "Kokot",
                 style = TextStyle(
                     fontFamily = MontserratBlack,
                     fontWeight = FontWeight.Black,

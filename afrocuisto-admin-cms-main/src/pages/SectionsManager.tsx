@@ -136,7 +136,7 @@ export function SectionsManager() {
                     <LayoutGrid size={40} color="var(--text-muted)" style={{ margin: '0 auto 12px', opacity: 0.45 }} />
                     <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>Aucune section configurée</h3>
                     <p style={{ margin: '0 0 20px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                        Créez votre première section pour alimenter l’écran d’accueil de l’app AfroCuisto.
+                        Créez votre première section pour alimenter l’écran d’accueil de l’app Kokot.
                     </p>
                     <Link
                         to="/sections/create"

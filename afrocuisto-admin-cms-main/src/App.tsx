@@ -62,7 +62,7 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     if (location.pathname === '/backups') return 'Sauvegardes & Protection';
     if (location.pathname === '/settings') return 'Paramètres IA';
     if (location.pathname === '/community') return 'Communauté';
-    return 'AfroCuisto Studio';
+    return 'Kokot Studio';
   };
 
   const getBreadcrumb = () => {

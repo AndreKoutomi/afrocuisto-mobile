@@ -1,10 +1,10 @@
 @echo off
 setlocal enableextensions enabledelayedexpansion
 chcp 65001 > nul
-title AfroCuisto - Back-Office Admin CMS (Port 5174)
+title Kokot - Back-Office Admin CMS (Port 5174)
 
 echo =======================================================
-echo   LANCEMENT DU SERVEUR ADMIN CMS AFROCUISTO
+echo   LANCEMENT DU SERVEUR ADMIN CMS KOKOT
 echo =======================================================
 echo.
 echo Dossier : %~dp0afrocuisto-admin-cms-main

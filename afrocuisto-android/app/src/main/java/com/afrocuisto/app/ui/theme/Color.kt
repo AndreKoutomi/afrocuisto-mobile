@@ -3,7 +3,7 @@ package com.afrocuisto.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ============================================================================
-// AfroCuisto Editorial Gastronomic Palette
+// Kokot Editorial Gastronomic Palette
 // (#1C0113, #6B0103, #A30006, #C21A01, #F03C02)
 // ============================================================================
 

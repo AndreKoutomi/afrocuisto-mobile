@@ -404,7 +404,7 @@ export function RecipeForm() {
                 title: `Nouvelle recette : ${cleanData.name}`,
                 body: snippet
                     ? `${region} • ${prep} — ${snippet}`
-                    : `${region} • ${prep} — Découvrez ce nouveau plat authentique sur AfroCuisto.`,
+                    : `${region} • ${prep} — Découvrez ce nouveau plat authentique sur Kokot.`,
                 action_route: `recipe:${createdRecipeId}`,
                 is_active: true,
             }]);

@@ -82,7 +82,7 @@ jobs:
               -validity 10000 \
               -storepass afrocuisto123 \
               -keypass afrocuisto123 \
-              -dname "CN=AfroCuisto, OU=Mobile, O=AfroCuisto, L=Paris, S=IDF, C=FR"
+              -dname "CN=Kokot, OU=Mobile, O=Kokot, L=Paris, S=IDF, C=FR"
             KEYSTORE_PASS="afrocuisto123"
             KEY_ALIAS="afrocuisto-release"
             KEY_PASS="afrocuisto123"
@@ -138,7 +138,7 @@ jobs:
           groups: ${{ env.TARGET_ENV == 'production' && 'production-testers' || 'beta-testers' }}
           file: build-output/AfroCuisto-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}.apk
           releaseNotes: |
-            AfroCuisto [${{ env.TARGET_ENV }}] — v${{ env.APP_VERSION }} (Build #${{ env.BUILD_NUMBER }})
+            Kokot [${{ env.TARGET_ENV }}] — v${{ env.APP_VERSION }} (Build #${{ env.BUILD_NUMBER }})
             Mode hors ligne intelligent, interface adaptative Tablette (navbar flottante, carrousels multi-cartes, fiche recette 2 colonnes) et animation vectorielle haute résolution 120 FPS de fin de recette.
             Branche: ${{ github.ref_name }} (${{ github.sha }})
 
@@ -146,7 +146,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ota-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}
-          name: AfroCuisto ${{ env.TARGET_ENV }} v${{ env.APP_VERSION }} (#${{ env.BUILD_NUMBER }})
+          name: Kokot ${{ env.TARGET_ENV }} v${{ env.APP_VERSION }} (#${{ env.BUILD_NUMBER }})
           prerelease: ${{ env.TARGET_ENV != 'production' }}
           files: build-output/AfroCuisto-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}.apk
           body: |
@@ -177,7 +177,7 @@ jobs:
             "versionName": "${{ env.APP_VERSION }}",
             "apkUrl": "${APK_URL}",
             "sizeBytes": ${APK_SIZE},
-            "releaseNotes": "AfroCuisto (${{ env.TARGET_ENV }}) v${{ env.APP_VERSION }} — Build #${{ env.BUILD_NUMBER }}"
+            "releaseNotes": "Kokot (${{ env.TARGET_ENV }}) v${{ env.APP_VERSION }} — Build #${{ env.BUILD_NUMBER }}"
           }
           EOF
 

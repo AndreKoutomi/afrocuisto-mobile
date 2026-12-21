@@ -189,11 +189,11 @@ export function Sidebar({
       {/* Top Brand + Collapse */}
       <div className="sb-header">
         <Link to="/dashboard" className="sb-brand-link">
-          <img src={logoAdmin} alt="AfroCuisto" className="sb-logo-img" />
+          <img src={logoAdmin} alt="Kokot" className="sb-logo-img" />
           {!isCollapsed && (
             <div className="sb-brand-text">
               <span className="sb-brand-name">
-                Afro<span>Cuisto</span>
+                Kokot
               </span>
               <span className="sb-brand-sub">Studio CMS</span>
             </div>

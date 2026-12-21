@@ -228,7 +228,7 @@ class OtaUpdateManager(private val context: Context) {
                         it.copy(
                             status = OtaStatus.UP_TO_DATE,
                             availableRelease = null,
-                            message = "Vous profitez déjà de la dernière version d'AfroCuisto."
+                            message = "Vous profitez déjà de la dernière version de Kokot."
                         )
                     }
                     return@launch
@@ -283,7 +283,7 @@ class OtaUpdateManager(private val context: Context) {
                             status = OtaStatus.UP_TO_DATE,
                             availableRelease = null,
                             downloadedApkPath = null,
-                            message = "Vous profitez déjà de la dernière version d'AfroCuisto."
+                            message = "Vous profitez déjà de la dernière version de Kokot."
                         )
                     }
                 }
@@ -294,7 +294,7 @@ class OtaUpdateManager(private val context: Context) {
                     it.copy(
                         status = OtaStatus.UP_TO_DATE,
                         availableRelease = null,
-                        message = "Vous profitez déjà de la dernière version d'AfroCuisto (${BuildConfig.VERSION_NAME})."
+                        message = "Vous profitez déjà de la dernière version de Kokot (${BuildConfig.VERSION_NAME})."
                     )
                 }
             } catch (_: Throwable) {
@@ -447,7 +447,7 @@ class OtaUpdateManager(private val context: Context) {
             .header("Accept", "application/json")
             .header("Cache-Control", "no-cache, no-store")
             .header("Pragma", "no-cache")
-            .header("User-Agent", "AfroCuisto-Android/${BuildConfig.VERSION_NAME}")
+            .header("User-Agent", "Kokot-Android/${BuildConfig.VERSION_NAME}")
             .build()
 
         client.newCall(req).execute().use { resp ->
@@ -513,7 +513,7 @@ class OtaUpdateManager(private val context: Context) {
             ?: BuildConfig.VERSION_NAME
         val notes = fields["releaseNotes"]?.jsonObject?.get("stringValue")?.jsonPrimitive?.contentOrNull
             ?: fields["release_notes"]?.jsonObject?.get("stringValue")?.jsonPrimitive?.contentOrNull
-            ?: "Nouvelle mise à jour AfroCuisto disponible."
+            ?: "Nouvelle mise à jour Kokot disponible."
         val size = fields["sizeBytes"]?.jsonObject?.get("integerValue")?.jsonPrimitive?.contentOrNull?.toLongOrNull()
             ?: 0L
 

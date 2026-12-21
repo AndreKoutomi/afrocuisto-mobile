@@ -317,7 +317,7 @@ fun AuthHeroHeader(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_afrocuisto_logo),
-                    contentDescription = "AfroCuisto",
+                    contentDescription = "Kokot",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -325,7 +325,7 @@ fun AuthHeroHeader(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Afrocuisto",
+                    text = "Kokot",
                     style = TextStyle(
                         fontFamily = AuthMontserratBlack,
                         fontWeight = FontWeight.Black,

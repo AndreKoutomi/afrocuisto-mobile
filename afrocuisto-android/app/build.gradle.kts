@@ -44,7 +44,7 @@ val ciVersionName: String = project.findProperty("AFROCUISTO_VERSION_NAME")
     ?.toString()?.takeIf { it.isNotBlank() } ?: "1.1.0"
 val appEnv: String = project.findProperty("AFROCUISTO_APP_ENV")
     ?.toString()?.trim()?.lowercase().orEmpty()
-val defaultAppLabel: String = if (appEnv == "beta") "AfroCuisto Beta" else "AfroCuisto"
+val defaultAppLabel: String = if (appEnv == "beta") "Kokot Beta" else "Kokot"
 val defaultOtaChannel: String = if (appEnv == "beta") "beta" else "production"
 
 val firebaseOtaUrl: String = localProps.getProperty("FIREBASE_OTA_URL", "").trim()
@@ -98,7 +98,7 @@ android {
             if (appEnv != "beta") {
                 applicationIdSuffix = ".beta"
             }
-            manifestPlaceholders["appLabel"] = "AfroCuisto Beta"
+            manifestPlaceholders["appLabel"] = "Kokot Beta"
             buildConfigField("String", "APP_CHANNEL", "\"beta\"")
             buildConfigField(
                 "String",

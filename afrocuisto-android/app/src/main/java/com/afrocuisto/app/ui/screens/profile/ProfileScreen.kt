@@ -242,13 +242,13 @@ private fun computeMasteryRank(
         points < 450 -> CulinaryMasteryRank(
             tier = CulinaryRankTier.MASTER_POT,
             title = "Maître Marmite",
-            nextTitle = "Grand Chef AfroCuisto",
+            nextTitle = "Grand Chef Kokot",
             progress = ((points - 260) / 190f).coerceIn(0.05f, 1f),
             points = points
         )
         else -> CulinaryMasteryRank(
             tier = CulinaryRankTier.GRAND_CHEF,
-            title = "Grand Chef AfroCuisto",
+            title = "Grand Chef Kokot",
             nextTitle = "Rang Suprême atteint",
             progress = 1f,
             points = points
@@ -261,7 +261,7 @@ private fun CulinaryMasteryRank.localizedTitle(): String = when (tier) {
     CulinaryRankTier.INITIATE -> tr("Initié des Épices", "Spice Initiate", "Iniciado de Especias")
     CulinaryRankTier.TERROIR_COOK -> tr("Cuisinier du Terroir", "Terroir Cook", "Cocinero del Terroir")
     CulinaryRankTier.MASTER_POT -> tr("Maître Marmite", "Pot Master", "Maestro de la Olla")
-    CulinaryRankTier.GRAND_CHEF -> tr("Grand Chef AfroCuisto", "Grand Chef AfroCuisto", "Gran Chef AfroCuisto")
+    CulinaryRankTier.GRAND_CHEF -> tr("Grand Chef Kokot", "Grand Chef Kokot", "Gran Chef Kokot")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalCoilApi::class)
@@ -906,7 +906,7 @@ fun ProfileScreen(
 
             // Quiet app version footer
             Text(
-                text = "AfroCuisto · v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                text = "Kokot · v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = palette.muted,
@@ -1568,9 +1568,9 @@ fun ProfileScreen(
                 ) {
                     Text(
                         text = tr(
-                            "Vos recettes favorites, votre panier de marché, vos préférences culinaires et votre photo de profil sont enregistrés localement sur votre appareil. AfroCuisto ne revend aucune donnée personnelle et n'effectue aucun pistage publicitaire.",
-                            "Your favorite recipes, market cart, culinary preferences and profile photo are stored locally on your device. AfroCuisto never sells personal data and performs no ad tracking.",
-                            "Tus recetas favoritas, tu carrito, tus preferencias culinarias y tu foto de perfil se guardan localmente en tu dispositivo. AfroCuisto no vende datos personales ni realiza seguimiento publicitario."
+                            "Vos recettes favorites, votre panier de marché, vos préférences culinaires et votre photo de profil sont enregistrés localement sur votre appareil. Kokot ne revend aucune donnée personnelle et n'effectue aucun pistage publicitaire.",
+                            "Your favorite recipes, market cart, culinary preferences and profile photo are stored locally on your device. Kokot never sells personal data and performs no ad tracking.",
+                            "Tus recetas favoritas, tu carrito, tus preferencias culinarias y tu foto de perfil se guardan localmente en tu dispositivo. Kokot no vende datos personales ni realiza seguimiento publicitario."
                         ),
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
@@ -1634,14 +1634,14 @@ fun ProfileScreen(
 
                 ProfileSectionCard(
                     title = tr("Mentions & à propos", "Legal & about", "Avisos y acerca de"),
-                    subtitle = "AfroCuisto ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    subtitle = "Kokot ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     palette = palette
                 ) {
                     Text(
                         text = tr(
-                            "AfroCuisto — Compagnon culinaire dédié aux cuisines d'Afrique de l'Ouest et du monde. Les suggestions nutritionnelles et temps de cuisson sont fournis à titre indicatif.",
-                            "AfroCuisto — Culinary companion dedicated to West African and world cuisines. Nutritional suggestions and cooking times are provided for guidance only.",
-                            "AfroCuisto — Compañero culinario dedicado a las cocinas de África Occidental y del mundo. Las sugerencias nutricionales y tiempos de cocción son orientativos."
+                            "Kokot — Compagnon culinaire dédié aux cuisines d'Afrique de l'Ouest et du monde. Les suggestions nutritionnelles et temps de cuisson sont fournis à titre indicatif.",
+                            "Kokot — Culinary companion dedicated to West African and world cuisines. Nutritional suggestions and cooking times are provided for guidance only.",
+                            "Kokot — Compañero culinario dedicado a las cocinas de África Occidental y del mundo. Las sugerencias nutricionales y tiempos de cocción son orientativos."
                         ),
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,

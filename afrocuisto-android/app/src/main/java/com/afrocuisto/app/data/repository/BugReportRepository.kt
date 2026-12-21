@@ -125,7 +125,7 @@ class BugReportRepository(context: Context) {
         val cleanDesc = description.trim().take(3000)
         val cleanSteps = stepsToReproduce.trim().take(2000).ifBlank { null }
         val cleanCategory = category.trim().ifBlank { "Autre" }
-        val cleanName = userName.trim().ifBlank { "Utilisateur AfroCuisto" }.take(80)
+        val cleanName = userName.trim().ifBlank { "Utilisateur Kokot" }.take(80)
         val cleanEmail = userEmail.trim().ifBlank { "Non renseigné" }.take(120)
         val deviceInfo = buildDeviceInfo()
         val appVersion = buildAppVersion()
@@ -166,7 +166,7 @@ class BugReportRepository(context: Context) {
             val primaryCode = postBugPayload(baseUrl, anonKey, bearerToken, fullPayload)
             if (primaryCode in 200..299) {
                 saveLocalReport(cleanTitle, cleanCategory, severity.label)
-                return@withContext BugSubmitResult.Success("Rapport envoyé à l'équipe AfroCuisto !")
+                return@withContext BugSubmitResult.Success("Rapport envoyé à l'équipe Kokot !")
             }
 
             // Fallback pour un schéma Supabase antérieur à la migration 08
@@ -193,7 +193,7 @@ class BugReportRepository(context: Context) {
                 val fallbackCode = postBugPayload(baseUrl, anonKey, bearerToken, legacyPayload)
                 if (fallbackCode in 200..299) {
                     saveLocalReport(cleanTitle, cleanCategory, severity.label)
-                    return@withContext BugSubmitResult.Success("Rapport envoyé à l'équipe AfroCuisto !")
+                    return@withContext BugSubmitResult.Success("Rapport envoyé à l'équipe Kokot !")
                 }
             }
 

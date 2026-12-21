@@ -184,9 +184,9 @@ internal fun BugReportSubPage(
                 )
                 Text(
                     text = tr(
-                        "Votre rapport est transmis directement au tableau de suivi AfroCuisto.",
-                        "Your report is sent directly to the AfroCuisto tracking board.",
-                        "Tu informe se envía directamente al panel de seguimiento de AfroCuisto."
+                        "Votre rapport est transmis directement au tableau de suivi Kokot.",
+                        "Your report is sent directly to the Kokot tracking board.",
+                        "Tu informe se envía directamente al panel de seguimiento de Kokot."
                     ),
                     fontSize = 12.sp,
                     color = mutedColor
@@ -534,7 +534,7 @@ internal fun BugReportSubPage(
                     coroutineScope.launch {
                         val effectiveName = userPrefs.displayName
                             .ifBlank { authSession.displayName }
-                            .ifBlank { "Utilisateur AfroCuisto" }
+                            .ifBlank { "Utilisateur Kokot" }
                         val effectiveEmail = contactEmail.ifBlank { authSession.email }
                         val result = bugReportRepository.submitBugReport(
                             title = title,
@@ -665,7 +665,7 @@ internal fun BugReportSubPage(
                 color = bodyColor
             )
             Text(
-                text = "Version : AfroCuisto $appVersion",
+                text = "Version : Kokot $appVersion",
                 fontSize = 12.sp,
                 color = bodyColor
             )

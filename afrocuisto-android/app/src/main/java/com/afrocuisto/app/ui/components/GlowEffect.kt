@@ -144,7 +144,7 @@ private val AppleAiRingColors = intArrayOf(
     Color(0xFF4F46E5).toArgb(), // Electric Indigo
     Color(0xFFA855F7).toArgb(), // Vivid Purple
     Color(0xFFFF2E93).toArgb(), // Apple AI Magenta
-    Color(0xFF6B0103).toArgb(), // AfroCuisto Burgundy
+    Color(0xFF6B0103).toArgb(), // Kokot Burgundy
     Color(0xFFFF9F0A).toArgb(), // Warm Amber
     Color(0xFF38BDF8).toArgb(), // Luminous Cyan
     Color(0xFF4F46E5).toArgb()  // Loop closure

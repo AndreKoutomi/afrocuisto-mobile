@@ -1,4 +1,4 @@
-# Configuration Supabase — AfroCuisto
+# Configuration Supabase — Kokot
 project_id = "ewoiqbhqtcdatpzhdaef"
 
 [api]
@@ -36,8 +36,8 @@ port = 465
 user = "afrocuisto@gmail.com"
 pass = "env(SUPABASE_AUTH_SMTP_PASS)"
 admin_email = "afrocuisto@gmail.com"
-sender_name = "AfroCuisto"
+sender_name = "Kokot"
 
 [auth.email.template.recovery]
-subject = "AfroCuisto — Code de réinitialisation de votre mot de passe"
+subject = "Kokot — Code de réinitialisation de votre mot de passe"
 content_path = "./supabase/templates/recovery.html"

@@ -261,7 +261,7 @@ Réponds avec un JSON :
 
     async generateSection(type: string, theme: string, recipes: { id: string; name: string }[]): Promise<AIServiceResponse> {
         const catalogContext = recipes.map(r => `ID: ${r.id} | Nom: ${r.name}`).join('\n');
-        const systemPrompt = `Tu es un expert UX pour l'app AfroCuisto. Ton rôle est de créer une section attractive pour la page d'accueil de l'application mobile.
+        const systemPrompt = `Tu es un expert UX pour l'app Kokot. Ton rôle est de créer une section attractive pour la page d'accueil de l'application mobile.
 Type de section : "${type}"
 Thème/Objectif : "${theme}"
 

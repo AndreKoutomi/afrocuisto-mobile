@@ -65,7 +65,7 @@ export function BetaTesters() {
     const generateDownloadLink = (tester: BetaTester) => {
         // Lien direct vers le build dans la branche production sur GitHub (version 1.0.0)
         const githubBuildUrl = "https://github.com/AndreKoutomi/AfroCuisto/raw/production/AfroCuisto%201.0.0.apk";
-        const message = `Félicitations 🥘 ! Voici votre accès privilégié pour tester l'application AfroCuisto : ${githubBuildUrl}`;
+        const message = `Félicitations 🥘 ! Voici votre accès privilégié pour tester l'application Kokot : ${githubBuildUrl}`;
         
         navigator.clipboard.writeText(message).then(() => {
             setCopiedId(tester.id);
@@ -85,7 +85,7 @@ export function BetaTesters() {
             <div className="flex-responsive" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', gap: '16px' }}>
                 <div>
                     <h2 style={{ fontSize: '24px', fontWeight: 900, margin: 0 }}>Gérer la Waitlist</h2>
-                    <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9ca3af' }}>Consultez les personnes inscrites via le site web AfroCuisto</p>
+                    <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9ca3af' }}>Consultez les personnes inscrites via le site web Kokot</p>
                 </div>
                 <div style={{ background: '#fff', padding: '10px 20px', borderRadius: '16px', border: '1px solid #f0f0f0', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <Users size={18} color="#6b0103" />

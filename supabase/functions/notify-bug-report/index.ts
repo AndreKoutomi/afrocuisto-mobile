@@ -1,6 +1,6 @@
 // Supabase Edge Function : notify-bug-report
 // Déclenchée par un Database Webhook sur INSERT dans public.bug_reports.
-// Met en forme le ticket de bug selon le template HTML AfroCuisto et l'envoie via SMTP.
+// Met en forme le ticket de bug selon le template HTML Kokot et l'envoie via SMTP.
 
 import nodemailer from "npm:nodemailer@6.9.16";
 
@@ -69,7 +69,7 @@ function buildEmailHtml(bug: BugReportRecord, adminCmsUrl: string, firebaseProje
   const screenName = escapeHtml(bug.screen_name || "Non précisé");
   const deviceInfo = escapeHtml(bug.device_info || "Non précisé");
   const appVersion = escapeHtml(bug.app_version || "Non précisée");
-  const userName = escapeHtml(bug.user_name || "Utilisateur AfroCuisto");
+  const userName = escapeHtml(bug.user_name || "Utilisateur Kokot");
   const userEmail = escapeHtml(bug.user_email || "Non renseigné");
   const description = escapeHtml(bug.description || "Aucune description fournie.").replaceAll("\n", "<br/>");
   const steps = bug.steps_to_reproduce
@@ -98,7 +98,7 @@ function buildEmailHtml(bug: BugReportRecord, adminCmsUrl: string, firebaseProje
             <tr>
               <td style="background:#6b0103;padding:22px 28px;color:#ffffff;">
                 <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#ffd4d6;margin-bottom:6px;">
-                  AfroCuisto Studio — Ticket de bug
+                  Kokot Studio — Ticket de bug
                 </div>
                 <h1 style="margin:0;font-size:20px;line-height:1.3;font-weight:800;color:#ffffff;">
                   ${title}
@@ -210,10 +210,10 @@ function buildEmailHtml(bug: BugReportRecord, adminCmsUrl: string, firebaseProje
 
 function buildEmailText(bug: BugReportRecord): string {
   return [
-    `[AfroCuisto — Bug ${bug.severity || "Mineur"}] ${bug.title || "Sans titre"}`,
+    `[Kokot — Bug ${bug.severity || "Mineur"}] ${bug.title || "Sans titre"}`,
     `Source : ${bug.source === "crashlytics_auto" ? "Crashlytics Auto" : "Signalement manuel"}`,
     `Catégorie : ${bug.category || "Autre"} | Statut : ${bug.status || "Nouveau"}`,
-    `Utilisateur : ${bug.user_name || "Utilisateur AfroCuisto"} (${bug.user_email || "n/a"})`,
+    `Utilisateur : ${bug.user_name || "Utilisateur Kokot"} (${bug.user_email || "n/a"})`,
     `Écran : ${bug.screen_name || "n/a"}`,
     `Appareil : ${bug.device_info || "n/a"}`,
     `Version : ${bug.app_version || "n/a"}`,
@@ -263,7 +263,7 @@ Deno.serve(async (req: Request) => {
     const smtpUser = Deno.env.get("SMTP_USER") || "afrocuisto@gmail.com";
     const smtpPass = Deno.env.get("SMTP_PASS");
     const notifyTo = Deno.env.get("BUG_NOTIFY_TO") || smtpUser;
-    const senderName = Deno.env.get("SMTP_SENDER_NAME") || "AfroCuisto Bug Bot";
+    const senderName = Deno.env.get("SMTP_SENDER_NAME") || "Kokot Bug Bot";
     const adminCmsUrl = Deno.env.get("ADMIN_CMS_URL") || "";
     const firebaseProjectId = Deno.env.get("FIREBASE_PROJECT_ID") || "afrocuisto-b023d";
 

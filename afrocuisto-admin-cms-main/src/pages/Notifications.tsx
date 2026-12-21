@@ -22,7 +22,7 @@ const ACTION_ROUTES = [
 ];
 
 const QUICK_TEMPLATES = [
-    { label: 'Nouvelle Recette', title: 'Nouvelle Recette disponible', body: 'Découvrez notre nouvelle recette authentique dans AfroCuisto.', action_route: 'recipes' },
+    { label: 'Nouvelle Recette', title: 'Nouvelle Recette disponible', body: 'Découvrez notre nouvelle recette authentique dans Kokot.', action_route: 'recipes' },
     { label: 'Communauté', title: 'Rejoignez la communauté', body: 'Partagez vos plats et astuces culinaires avec les autres gourmets.', action_route: 'community' },
     { label: 'Chef IA', title: 'Essayez le Chef IA', body: 'Besoin d’inspiration avec vos ingrédients ? Demandez conseil au Chef IA.', action_route: 'aichef' },
 ];

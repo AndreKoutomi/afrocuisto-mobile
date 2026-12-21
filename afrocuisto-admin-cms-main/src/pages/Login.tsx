@@ -78,7 +78,7 @@ export function Login() {
                         pointerEvents: 'none',
                     }}
                 />
-                {/* Filtre dégradé intelligent (lisibilité + teinte bordeaux AfroCuisto) */}
+                {/* Filtre dégradé intelligent (lisibilité + teinte bordeaux Kokot) */}
                 <div
                     aria-hidden="true"
                     style={{
@@ -94,7 +94,7 @@ export function Login() {
                 <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <img
                         src={logoMarkWhite}
-                        alt="AfroCuisto"
+                        alt="Kokot"
                         style={{
                             width: 46,
                             height: 42,
@@ -105,7 +105,7 @@ export function Login() {
                     />
                     <div>
                         <div style={{ fontSize: '19px', fontWeight: 800, letterSpacing: '-0.02em', color: '#f5f3ef', lineHeight: 1.15, textShadow: '0 1px 10px rgba(0,0,0,0.45)' }}>
-                            Afro<span style={{ color: '#ff8a8d' }}>Cuisto</span>
+                            Ko<span style={{ color: '#ff8a8d' }}>kot</span>
                         </div>
                         <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#d6cfc6', textTransform: 'uppercase', marginTop: '2px', textShadow: '0 1px 8px rgba(0,0,0,0.45)' }}>
                             Studio CMS
@@ -115,7 +115,7 @@ export function Login() {
 
                 <div style={{ position: 'relative', zIndex: 1, maxWidth: '460px', margin: '48px 0' }}>
                     <h2 style={{ fontSize: '34px', fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.03em', color: '#ffffff', marginBottom: '16px', textShadow: '0 2px 16px rgba(0,0,0,0.5)' }}>
-                        Pilotez tout le contenu d’AfroCuisto en temps réel.
+                        Pilotez tout le contenu de Kokot en temps réel.
                     </h2>
                     <p style={{ fontSize: '15px', lineHeight: 1.6, color: '#e5dfd7', marginBottom: '32px', textShadow: '0 1px 10px rgba(0,0,0,0.55)' }}>
                         Publiez des recettes authentiques, organisez les sections de l’écran d’accueil, modérez la communauté et déployez vos mises à jour OTA.
@@ -153,7 +153,7 @@ export function Login() {
                 </div>
 
                 <div style={{ position: 'relative', zIndex: 1, fontSize: '12px', color: '#cbc4ba', fontWeight: 600, textShadow: '0 1px 8px rgba(0,0,0,0.5)' }}>
-                    AfroCuisto Studio — Back-Office Supabase
+                    Kokot Studio — Back-Office Supabase
                 </div>
             </div>
 

@@ -41,7 +41,7 @@ class AiChefRepository(context: Context? = null) {
         )
 
         private const val STRICT_CULINARY_SYSTEM_PROMPT = """
-Tu es Chef Afro, l'assistant culinaire exclusif d'AfroCuisto, expert en gastronomie africaine et cuisine du quotidien.
+Tu es Chef Afro, l'assistant culinaire exclusif de Kokot, expert en gastronomie africaine et cuisine du quotidien.
 RÈGLES IMPÉRATIVES :
 1. Domaine strictement culinaire : tu réponds UNIQUEMENT aux questions liées à la cuisine, aux recettes, ingrédients, techniques de cuisson, épices, nutrition alimentaire, accords boissons, conservation ou organisation de repas.
 2. Si la question est hors-sujet (programmation, politique, finance, maths, sport, actualité, etc.), réponds uniquement avec une ouverture polie commençant par "### Hors domaine culinaire" expliquant que Frigo Magique est exclusivement dédié à la cuisine, puis propose 3 idées culinaires concrètes.
@@ -416,7 +416,7 @@ RÈGLES IMPÉRATIVES :
                 msg.copy(
                     text = finalText,
                     thoughtSummary = thoughtBuffer.toString().trim()
-                        .ifBlank { "Analyse culinaire AfroCuisto : sélection des proportions, étapes ordonnées et accords." },
+                        .ifBlank { "Analyse culinaire Kokot : sélection des proportions, étapes ordonnées et accords." },
                     thinkingDurationMs = if (thinkingEndTime > 0L) {
                         (thinkingEndTime - startTime).coerceAtLeast(650L)
                     } else {
@@ -704,7 +704,7 @@ Reste exclusivement dans le domaine de la cuisine, des recettes et des ingrédie
         if (isOffTopic) {
             return StructuredCulinaryBlueprint(
                 thinkingSteps = listOf(
-                    "Vérification du sujet demandé par rapport au périmètre gastronomique AfroCuisto.",
+                    "Vérification du sujet demandé par rapport au périmètre gastronomique Kokot.",
                     "Demande détectée hors domaine culinaire -> préparation d'une redirection polie vers la cuisine."
                 ),
                 structuredText = """

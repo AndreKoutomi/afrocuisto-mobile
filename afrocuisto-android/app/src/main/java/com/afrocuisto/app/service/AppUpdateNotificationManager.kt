@@ -33,7 +33,7 @@ object AppUpdateNotificationManager {
                     "Mises à jour de l'application",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Notifie lorsqu'une nouvelle version d'AfroCuisto est disponible"
+                    description = "Notifie lorsqu'une nouvelle version de Kokot est disponible"
                     enableVibration(true)
                     setShowBadge(true)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
@@ -84,7 +84,7 @@ object AppUpdateNotificationManager {
         val baseBody = if (isReadyToInstall) {
             "La version ${release.versionName} (#${release.versionCode}) est téléchargée et prête à être installée."
         } else {
-            "La version ${release.versionName} (#${release.versionCode}) d'AfroCuisto est disponible."
+            "La version ${release.versionName} (#${release.versionCode}) de Kokot est disponible."
         }
         val notes = release.releaseNotes.trim()
         val bigText = if (notes.isNotBlank()) "$baseBody\n$notes" else baseBody
@@ -93,7 +93,7 @@ object AppUpdateNotificationManager {
             .setSmallIcon(R.drawable.ic_stat_afrocuisto)
             .setContentTitle(title)
             .setContentText(baseBody)
-            .setSubText("Mise à jour AfroCuisto")
+            .setSubText("Mise à jour Kokot")
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setColor(ACCENT_RED)
             .setContentIntent(openPendingIntent)

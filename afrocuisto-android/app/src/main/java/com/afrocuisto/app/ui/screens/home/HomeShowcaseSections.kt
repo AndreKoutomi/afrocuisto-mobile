@@ -1585,7 +1585,7 @@ fun HomeWeeklyChallengeSection(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Préparez l'Amiwô béninois cette semaine et partagez votre dressage avec la communauté AfroCuisto.",
+                    text = "Préparez l'Amiwô béninois cette semaine et partagez votre dressage avec la communauté Kokot.",
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     color = subtitleColor

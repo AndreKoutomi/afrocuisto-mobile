@@ -413,7 +413,7 @@ fun LoginScreen(
                             color = palette.border
                         )
                         Text(
-                            text = "Nouveau sur AfroCuisto ?",
+                            text = "Nouveau sur Kokot ?",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.muted
@@ -573,7 +573,7 @@ private fun ForgotPasswordBottomSheet(
                     isWorking = false
                     accountNotFound = true
                     feedbackIsError = true
-                    feedbackMessage = "Aucun compte AfroCuisto n'existe pour $clean."
+                    feedbackMessage = "Aucun compte Kokot n'existe pour $clean."
                     haptics.destructiveTick()
                 }
                 is PasswordResetRequestResult.Error -> {

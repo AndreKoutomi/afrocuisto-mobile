@@ -20,7 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Pull-to-refresh unifié AfroCuisto (Material3) avec retour haptique et indicateur brandé.
+ * Pull-to-refresh unifié Kokot (Material3) avec retour haptique et indicateur brandé.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

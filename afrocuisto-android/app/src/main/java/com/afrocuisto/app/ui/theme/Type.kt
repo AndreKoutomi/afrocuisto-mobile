@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.R
 
 /**
- * Default AfroCuisto typeface family: Google Sans Flex (Thin W100 through Black W900).
+ * Default Kokot typeface family: Google Sans Flex (Thin W100 through Black W900).
  */
 val GoogleSansFlexFontFamily = FontFamily(
     Font(R.font.google_sans_flex_thin, FontWeight.Thin),

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Collections
 
 /**
- * Single source of truth for device network connectivity across AfroCuisto.
+ * Single source of truth for device network connectivity across Kokot.
  * Uses [ConnectivityManager.NetworkCallback] to track validated internet access in real time.
  */
 object NetworkMonitor {

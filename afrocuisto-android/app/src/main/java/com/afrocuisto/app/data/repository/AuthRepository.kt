@@ -489,7 +489,7 @@ class AuthRepository(
                 val allowed = syncProfileFromRemote(session)
                 if (!allowed) {
                     wipeLocalSession()
-                    return@withContext AuthResult.Error("Ce compte est suspendu. Contactez l'équipe AfroCuisto.")
+                    return@withContext AuthResult.Error("Ce compte est suspendu. Contactez l'équipe Kokot.")
                 }
 
                 AuthResult.Success(session, "Connexion sécurisée réussie")
@@ -852,7 +852,7 @@ class AuthRepository(
                 )
                 if (!allowed) {
                     wipeLocalSession()
-                    return@withContext AuthResult.Error("Ce compte est suspendu. Contactez l'équipe AfroCuisto.")
+                    return@withContext AuthResult.Error("Ce compte est suspendu. Contactez l'équipe Kokot.")
                 }
 
                 AuthResult.Success(session, "Connecté avec Google")
@@ -966,7 +966,7 @@ class AuthRepository(
                     )
                     if (!allowed) {
                         wipeLocalSession()
-                        return@use AuthResult.Error("Ce compte est suspendu. Contactez l'équipe AfroCuisto.")
+                        return@use AuthResult.Error("Ce compte est suspendu. Contactez l'équipe Kokot.")
                     }
                     AuthResult.Success(session, "Connecté avec Google")
                 }
@@ -1019,7 +1019,7 @@ class AuthRepository(
                         )
                         if (!allowed) {
                             wipeLocalSession()
-                            return@use AuthResult.Error("Ce compte est suspendu. Contactez l'équipe AfroCuisto.")
+                            return@use AuthResult.Error("Ce compte est suspendu. Contactez l'équipe Kokot.")
                         }
                         AuthResult.Success(session, "Connecté avec Google")
                     }

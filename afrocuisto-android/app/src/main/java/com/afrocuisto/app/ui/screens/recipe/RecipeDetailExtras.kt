@@ -618,7 +618,7 @@ private fun InAppYouTubePlayer(
             )
         }
 
-        // Transparent touch shield: blocks YouTube UI taps and toggles AfroCuisto controls
+        // Transparent touch shield: blocks YouTube UI taps and toggles Kokot controls
         Box(
             modifier = Modifier
                 .fillMaxSize()

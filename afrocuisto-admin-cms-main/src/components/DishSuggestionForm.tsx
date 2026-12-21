@@ -208,7 +208,7 @@ const DishSuggestionForm: React.FC<DishSuggestionFormProps> = ({ onSubmit }) => 
                     style={{ ...inputClassName, minHeight: 140, resize: 'vertical' }}
                     value={formData.description}
                     onChange={(e) => handleChange('description', e.target.value)}
-                    placeholder="Ajoutez les détails utiles pour l'équipe AfroCuisto"
+                    placeholder="Ajoutez les détails utiles pour l'équipe Kokot"
                     required
                 />
             </div>

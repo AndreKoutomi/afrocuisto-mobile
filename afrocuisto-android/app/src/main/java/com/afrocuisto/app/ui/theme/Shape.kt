@@ -6,7 +6,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Material 3 Expressive Shape Definitions for AfroCuisto.
+ * Material 3 Expressive Shape Definitions for Kokot.
  * Features expressive rounded corners, asymmetric squircle variations, and pill shapes.
  */
 val ExpressiveShapes = Shapes(

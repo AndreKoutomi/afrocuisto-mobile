@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Afrocuisto"
+rootProject.name = "Kokot"
 include(":app")

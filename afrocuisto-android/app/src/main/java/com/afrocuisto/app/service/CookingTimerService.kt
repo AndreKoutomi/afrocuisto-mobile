@@ -94,7 +94,7 @@ class CookingTimerService : Service() {
         when (intent.action) {
             ACTION_START -> {
                 val recipeId = intent.getStringExtra(EXTRA_RECIPE_ID).orEmpty()
-                val recipeName = intent.getStringExtra(EXTRA_RECIPE_NAME) ?: "Recette AfroCuisto"
+                val recipeName = intent.getStringExtra(EXTRA_RECIPE_NAME) ?: "Recette Kokot"
                 val stepTitle = intent.getStringExtra(EXTRA_STEP_TITLE) ?: "Cuisson en cours"
                 val seconds = intent.getIntExtra(EXTRA_SECONDS, 600).coerceAtLeast(5)
                 handleStart(recipeId, recipeName, stepTitle, seconds)
@@ -442,7 +442,7 @@ class CookingTimerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = state.recipeName.ifBlank { "Minuteur AfroCuisto" }
+        val title = state.recipeName.ifBlank { "Minuteur Kokot" }
         val subtitle = if (state.isRunning) {
             state.stepTitle.ifBlank { "Cuisson en cours" }
         } else {
@@ -674,7 +674,7 @@ class CookingTimerService : Service() {
         runCatching {
             releaseWakeLock()
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AfroCuisto::CookingTimerWakeLock").apply {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Kokot::CookingTimerWakeLock").apply {
                 setReferenceCounted(false)
                 acquire(timeoutMs.coerceAtMost(4 * 3600 * 1000L))
             }

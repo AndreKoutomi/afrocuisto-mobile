@@ -353,7 +353,7 @@ fun CommunityScreen(
                         onShare = {
                             repository.recordShare(post.id)
                             val shareText = buildString {
-                                append("${post.authorName} sur AfroCuisto : ${post.content}")
+                                append("${post.authorName} sur Kokot : ${post.content}")
                                 post.recipeName?.let { append("\nRecette : $it") }
                             }
                             val shareIntent = Intent(Intent.ACTION_SEND).apply {

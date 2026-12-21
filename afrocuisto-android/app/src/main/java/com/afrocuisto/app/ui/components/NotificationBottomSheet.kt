@@ -181,7 +181,7 @@ fun AppNotificationBottomSheet(
                         }
                         Text(
                             text = if (notifications.isEmpty()) {
-                                "Alertes et nouveautés AfroCuisto"
+                                "Alertes et nouveautés Kokot"
                             } else {
                                 "Glissez pour marquer lu ou effacer"
                             },

@@ -232,7 +232,7 @@ half4 main(float2 fragCoord) {
     float speed = 0.72 + 1.15 * iActivity + 0.85 * iImpulse;
     float t = iTime * speed;
 
-    // Signature AI Palette: Google Blue, Sky Cyan, Electric Violet & AfroCuisto Coral-Orange
+    // Signature AI Palette: Google Blue, Sky Cyan, Electric Violet & Kokot Coral-Orange
     float3 googleBlue = float3(0.259, 0.522, 0.957);
     float3 skyCyan    = float3(0.420, 0.780, 0.990);
     float3 irisViolet = float3(0.580, 0.380, 0.960);
@@ -245,7 +245,7 @@ half4 main(float2 fragCoord) {
     float wave1 = sin(uv.x * 4.4 + t * 0.95) * 0.045 + cos(uv.x * 7.8 - t * 1.30) * 0.022;
     float ribbon1 = exp(-abs(uv.y - (0.87 - 0.11 * iActivity + wave1)) * (11.0 - 3.5 * iActivity));
 
-    // Flowing organic silk ribbon 2 (Violet -> AfroCuisto Coral)
+    // Flowing organic silk ribbon 2 (Violet -> Kokot Coral)
     float wave2 = cos(uv.x * 5.2 - t * 1.15 + 1.4) * 0.048 + sin(uv.x * 9.2 + t * 1.65) * 0.020;
     float ribbon2 = exp(-abs(uv.y - (0.91 - 0.09 * iActivity + wave2)) * (13.0 - 4.0 * iImpulse));
 
@@ -1072,7 +1072,7 @@ private fun GeminiActivityGlowBackdrop(
             center = Offset(w * (0.25f + driftX), h * 0.12f)
         )
 
-        // Warm AfroCuisto crimson/coral accent top-right
+        // Warm Kokot crimson/coral accent top-right
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -1086,7 +1086,7 @@ private fun GeminiActivityGlowBackdrop(
             center = Offset(w * (0.85f - driftX), h * 0.18f)
         )
 
-        // Bottom composer horizon aurora (Blue -> Gold -> AfroCuisto Crimson)
+        // Bottom composer horizon aurora (Blue -> Gold -> Kokot Crimson)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(

@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit
  *   dès le prochain démarrage (ce qui déclenche la Edge Function d'envoi email SMTP).
  */
 object CrashReporter {
-    private const val TAG = "AfroCuistoCrash"
+    private const val TAG = "KokotCrash"
     private const val PREFS_NAME = "afrocuisto_auto_bug_reporter"
     private const val KEY_PENDING = "pending_bug_tickets"
     private const val KEY_SENT_HASHES = "sent_fingerprints"
@@ -56,7 +56,7 @@ object CrashReporter {
     @Volatile
     private var currentScreen: String = "Démarrage"
     @Volatile
-    private var userName: String = "Utilisateur AfroCuisto"
+    private var userName: String = "Utilisateur Kokot"
     @Volatile
     private var userEmail: String = ""
     @Volatile
