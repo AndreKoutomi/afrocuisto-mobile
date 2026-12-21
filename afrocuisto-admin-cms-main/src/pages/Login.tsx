@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Mail, Lock, LogIn, Loader2, AlertCircle, ShieldCheck, Eye, EyeOff, BookText, LayoutGrid, Smartphone } from '../components/SolarIcons';
+import { Mail, Lock, LogIn, Loader2, AlertCircle, ShieldCheck, Eye, EyeOff, BookText, LayoutGrid } from '../components/SolarIcons';
 import { useNavigate } from 'react-router-dom';
-import logoAdmin from '../assets/logo_admin.png';
+import logoMarkWhite from '../assets/logo_mark_white.svg';
+import loginBg from '../assets/login_bg.jpg';
 
 export function Login() {
     const [email, setEmail] = useState('');
@@ -52,7 +53,7 @@ export function Login() {
         }}>
             {/* Panneau gauche éditorial */}
             <div style={{
-                background: 'radial-gradient(circle at 18% 22%, rgba(107, 1, 3, 0.28), transparent 55%), linear-gradient(155deg, #181615 0%, #121110 100%)',
+                backgroundColor: '#121110',
                 color: '#f5f3ef',
                 padding: '48px',
                 display: 'flex',
@@ -61,55 +62,88 @@ export function Login() {
                 position: 'relative',
                 overflow: 'hidden',
             }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                {/* Image de fond plein cadre */}
+                <img
+                    src={loginBg}
+                    alt=""
+                    aria-hidden="true"
+                    style={{
+                        position: 'absolute',
+                        inset: 0,
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'center 38%',
+                        filter: 'brightness(0.86) contrast(1.05) saturate(1.08)',
+                        pointerEvents: 'none',
+                    }}
+                />
+                {/* Filtre dégradé intelligent (lisibilité + teinte bordeaux AfroCuisto) */}
+                <div
+                    aria-hidden="true"
+                    style={{
+                        position: 'absolute',
+                        inset: 0,
+                        background:
+                            'radial-gradient(circle at 18% 24%, rgba(107, 1, 3, 0.42), transparent 58%), ' +
+                            'linear-gradient(180deg, rgba(18, 12, 11, 0.76) 0%, rgba(20, 13, 12, 0.56) 35%, rgba(18, 12, 11, 0.78) 72%, rgba(14, 10, 9, 0.92) 100%)',
+                        pointerEvents: 'none',
+                    }}
+                />
+
+                <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <img
-                        src={logoAdmin}
+                        src={logoMarkWhite}
                         alt="AfroCuisto"
-                        style={{ width: 42, height: 42, borderRadius: '12px', objectFit: 'cover', border: '1px solid rgba(255,255,255,0.14)' }}
+                        style={{
+                            width: 46,
+                            height: 42,
+                            objectFit: 'contain',
+                            filter: 'drop-shadow(0 2px 10px rgba(0,0,0,0.45))',
+                            flexShrink: 0,
+                        }}
                     />
                     <div>
-                        <div style={{ fontSize: '18px', fontWeight: 800, letterSpacing: '-0.02em' }}>
-                            Afro<span style={{ color: '#6b0103' }}>Cuisto</span>
+                        <div style={{ fontSize: '19px', fontWeight: 800, letterSpacing: '-0.02em', color: '#f5f3ef', lineHeight: 1.15, textShadow: '0 1px 10px rgba(0,0,0,0.45)' }}>
+                            Afro<span style={{ color: '#ff8a8d' }}>Cuisto</span>
                         </div>
-                        <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#a6a098', textTransform: 'uppercase' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#d6cfc6', textTransform: 'uppercase', marginTop: '2px', textShadow: '0 1px 8px rgba(0,0,0,0.45)' }}>
                             Studio CMS
                         </div>
                     </div>
                 </div>
 
-                <div style={{ maxWidth: '460px', margin: '48px 0' }}>
-                    <span style={{
-                        display: 'inline-block',
-                        padding: '5px 12px',
-                        borderRadius: '999px',
-                        background: 'rgba(107, 1, 3, 0.16)',
-                        color: '#ff8547',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        letterSpacing: '0.06em',
-                        textTransform: 'uppercase',
-                        marginBottom: '18px',
-                    }}>
-                        Administration & Contenu Mobile
-                    </span>
-                    <h2 style={{ fontSize: '34px', fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.03em', marginBottom: '16px' }}>
+                <div style={{ position: 'relative', zIndex: 1, maxWidth: '460px', margin: '48px 0' }}>
+                    <h2 style={{ fontSize: '34px', fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.03em', color: '#ffffff', marginBottom: '16px', textShadow: '0 2px 16px rgba(0,0,0,0.5)' }}>
                         Pilotez tout le contenu d’AfroCuisto en temps réel.
                     </h2>
-                    <p style={{ fontSize: '15px', lineHeight: 1.6, color: '#a6a098', marginBottom: '32px' }}>
+                    <p style={{ fontSize: '15px', lineHeight: 1.6, color: '#e5dfd7', marginBottom: '32px', textShadow: '0 1px 10px rgba(0,0,0,0.55)' }}>
                         Publiez des recettes authentiques, organisez les sections de l’écran d’accueil, modérez la communauté et déployez vos mises à jour OTA.
                     </p>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                         {[
                             { icon: BookText, text: 'Catalogue recettes & assistant IA culinaire' },
                             { icon: LayoutGrid, text: 'Sections dynamiques de l’application Android' },
-                            { icon: Smartphone, text: 'Notifications & releases OTA instantanées' },
                         ].map((item) => {
                             const Icon = item.icon;
                             return (
-                                <div key={item.text} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13.5px', fontWeight: 600, color: '#e5e0d8' }}>
-                                    <div style={{ width: 32, height: 32, borderRadius: '9px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b0103', flexShrink: 0 }}>
-                                        <Icon size={16} />
+                                <div key={item.text} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13.5px', fontWeight: 600, color: '#f5f2ed', textShadow: '0 1px 8px rgba(0,0,0,0.5)' }}>
+                                    <div style={{
+                                        width: 34,
+                                        height: 34,
+                                        borderRadius: '10px',
+                                        background: 'rgba(18, 12, 11, 0.52)',
+                                        backdropFilter: 'blur(8px)',
+                                        WebkitBackdropFilter: 'blur(8px)',
+                                        border: '1px solid rgba(255, 155, 158, 0.32)',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: '#ff9b9e',
+                                        flexShrink: 0,
+                                    }}>
+                                        <Icon size={17} />
                                     </div>
                                     <span>{item.text}</span>
                                 </div>
@@ -118,7 +152,7 @@ export function Login() {
                     </div>
                 </div>
 
-                <div style={{ fontSize: '12px', color: '#7b756d', fontWeight: 600 }}>
+                <div style={{ position: 'relative', zIndex: 1, fontSize: '12px', color: '#cbc4ba', fontWeight: 600, textShadow: '0 1px 8px rgba(0,0,0,0.5)' }}>
                     AfroCuisto Studio — Back-Office Supabase
                 </div>
             </div>
@@ -162,7 +196,7 @@ export function Login() {
                         <div>
                             <label className="form-label">Adresse email</label>
                             <div style={{ position: 'relative' }}>
-                                <Mail size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
+                                <Mail size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                                 <input
                                     type="email"
                                     className="form-control"
@@ -178,7 +212,7 @@ export function Login() {
                         <div>
                             <label className="form-label">Mot de passe</label>
                             <div style={{ position: 'relative' }}>
-                                <Lock size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
+                                <Lock size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                                 <input
                                     type={showPassword ? 'text' : 'password'}
                                     className="form-control"
@@ -191,7 +225,20 @@ export function Login() {
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword(s => !s)}
-                                    style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+                                    style={{
+                                        position: 'absolute',
+                                        right: '8px',
+                                        top: '50%',
+                                        transform: 'translateY(-50%)',
+                                        color: 'var(--text-muted)',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        width: '32px',
+                                        height: '32px',
+                                        padding: 0,
+                                        borderRadius: '8px',
+                                    }}
                                     aria-label={showPassword ? 'Masquer' : 'Afficher'}
                                 >
                                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}

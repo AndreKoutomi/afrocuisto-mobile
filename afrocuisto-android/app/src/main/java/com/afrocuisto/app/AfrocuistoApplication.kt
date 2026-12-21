@@ -23,10 +23,12 @@ import com.afrocuisto.app.data.repository.MealPlanRepository
 import com.afrocuisto.app.data.repository.RecipeProgressRepository
 import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.data.repository.ShoppingRepository
+import com.afrocuisto.app.data.telemetry.CrashReporter
 
 class AfrocuistoApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        CrashReporter.init(this)
         NetworkMonitor.init(this)
         RecipeRepository.init(this)
         ShoppingRepository.init(this)
