@@ -504,8 +504,7 @@ fun ProfileScreen(
                 label = "masteryProgress"
             )
             val currentLang = LocalAppLanguage.current
-            val uncheckedMarketCount = remember(shoppingItems) { shoppingItems.count { !it.isChecked } }
-            val currentVoice = remember(selectedVoiceId) { GeminiVoiceCatalog.byId(selectedVoiceId) }
+                    val currentVoice = remember(selectedVoiceId) { GeminiVoiceCatalog.byId(selectedVoiceId) }
 
             Card(
                 modifier = Modifier
@@ -665,67 +664,6 @@ fun ProfileScreen(
                             )
                         }
                     }
-                }
-            }
-
-            // B. QUICK STATS & SHORTCUTS STRIP
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = palette.card,
-                border = BorderStroke(1.dp, palette.border)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp, horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ProfileQuickStatItem(
-                        iconRes = R.drawable.ic_solar_heart_linear,
-                        count = favoriteIds.size,
-                        label = tr("Favoris", "Favorites", "Favoritos"),
-                        palette = palette,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            afroHaptics.navigationTap()
-                            onNavigateToFavorites()
-                        }
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(34.dp)
-                            .background(palette.border.copy(alpha = 0.8f))
-                    )
-                    ProfileQuickStatItem(
-                        iconRes = R.drawable.ic_solar_recipes_linear,
-                        count = userPrefs.cookedRecipeIds.size,
-                        label = tr("Cuisinées", "Cooked", "Cocinadas"),
-                        palette = palette,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            afroHaptics.navigationTap()
-                            showAccountInfoSheet = true
-                        }
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(34.dp)
-                            .background(palette.border.copy(alpha = 0.8f))
-                    )
-                    ProfileQuickStatItem(
-                        iconRes = R.drawable.ic_solar_bag_linear,
-                        count = uncheckedMarketCount,
-                        label = tr("Marché", "Market", "Mercado"),
-                        palette = palette,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            afroHaptics.navigationTap()
-                            onNavigateToMarket()
-                        }
-                    )
                 }
             }
 
@@ -2324,50 +2262,6 @@ private fun EditIdentityBottomSheet(
 // =============================================================================
 // REUSABLE ATOMS & MOLECULES
 // =============================================================================
-
-@Composable
-private fun ProfileQuickStatItem(
-    @DrawableRes iconRes: Int,
-    count: Int,
-    label: String,
-    palette: ProfilePalette,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Icon(
-            painter = painterResource(id = iconRes),
-            contentDescription = label,
-            tint = afroReadableAccent(),
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            text = count.toString(),
-            style = TextStyle(
-                fontFamily = NexaFontFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 16.sp,
-                fontFeatureSettings = "tnum"
-            ),
-            color = palette.title
-        )
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Medium,
-            color = palette.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
 
 @Composable
 private fun ProfileSettingsCategory(

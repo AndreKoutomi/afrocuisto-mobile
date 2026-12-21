@@ -464,6 +464,7 @@ fun NavGraph(
 
     val isDarkSystemBarRoute = showSplash ||
         isAiChefOpen ||
+        currentRoute == Screen.Home.route ||
         currentRoute == Screen.Login.route ||
         currentRoute == Screen.Register.route
     LaunchedEffect(isDarkSystemBarRoute) {
@@ -505,6 +506,14 @@ fun NavGraph(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(bottom = 63.dp)
+    }
+    val homeTabScreenModifier = if (isTablet) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier
+            .fillMaxSize()
             .navigationBarsPadding()
             .padding(bottom = 63.dp)
     }
@@ -580,7 +589,7 @@ fun NavGraph(
                     }
                 ) {
                     composable(Screen.Home.route) {
-                        Box(tabScreenModifier) {
+                        Box(homeTabScreenModifier) {
                             HomeScreen(
                                 onNavigateToRecipeDetail = { recipeId ->
                                     openRecipeDetail(recipeId)
