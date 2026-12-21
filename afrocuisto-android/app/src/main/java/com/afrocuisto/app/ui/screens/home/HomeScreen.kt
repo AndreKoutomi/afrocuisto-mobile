@@ -264,7 +264,7 @@ fun HomeScreen(
             ) {
                 val rawCenterWidth = (maxWidth - 76.dp).coerceAtLeast(180.dp)
                 val availableCenterWidth = if (isTablet) rawCenterWidth.coerceAtMost(560.dp) else rawCenterWidth
-                val baseSearchWidth = (availableCenterWidth - 52.dp).coerceAtLeast(172.dp)
+                val baseSearchWidth = (availableCenterWidth - 62.dp).coerceAtLeast(162.dp)
                 val expandedSearchWidth = (baseSearchWidth + 30.dp).coerceAtMost(availableCenterWidth - 12.dp)
 
                 val animatedSearchWidth by animateDpAsState(
@@ -318,16 +318,16 @@ fun HomeScreen(
                 Surface(
                     modifier = Modifier
                         .width(animatedSearchWidth)
-                        .height(38.dp)
+                        .height(46.dp)
                         .align(Alignment.Center)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(23.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) {
                             searchFocusRequester.requestFocus()
                         },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(23.dp),
                     color = if (isDark) colorScheme.surface else Color.White,
                     border = BorderStroke(1.dp, animatedSearchBorder)
                 ) {
@@ -388,10 +388,10 @@ fun HomeScreen(
                     }
                 }
 
-                // Right: Outlined Solar Notification Bell
+                // Right: Outlined Solar Notification Bell (matches avatar 46dp size)
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(46.dp)
                         .align(Alignment.CenterEnd)
                         .clip(CircleShape)
                         .afroSpringClickable(
@@ -404,13 +404,13 @@ fun HomeScreen(
                         painter = painterResource(id = R.drawable.ic_solar_bell_linear),
                         contentDescription = "Notifications",
                         tint = titleColor,
-                        modifier = Modifier.size(23.dp)
+                        modifier = Modifier.size(28.dp)
                     )
                     if (unreadNotificationCount > 0) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = 5.dp, end = 5.dp)
+                                .padding(top = 7.dp, end = 7.dp)
                                 .size(9.dp)
                                 .clip(CircleShape)
                                 .background(AfroBurgundy)
