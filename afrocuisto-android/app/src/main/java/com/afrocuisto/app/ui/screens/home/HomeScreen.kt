@@ -47,7 +47,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -238,8 +237,7 @@ fun HomeScreen(
     val showHeaderDivider by remember { derivedStateOf { scrollState.value > 4 } }
 
     val canvasBg = if (isDark) colorScheme.background else Color(0xFFF8F9FA)
-    val headerBg = AfroBurgundy
-    val headerContentColor = Color.White
+    val headerBg = if (isDark) colorScheme.background else Color(0xFFF8F9FA)
     val titleColor = if (isDark) colorScheme.onBackground else Color(0xFF1E1E2D)
     val subtitleColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF64748B)
     val borderColor = if (isDark) colorScheme.outline else Color(0xFFE2E8F0)
@@ -253,12 +251,11 @@ fun HomeScreen(
             .fillMaxSize()
             .background(canvasBg)
     ) {
-        // 1. FIXED HEADER (wine-red background extending behind system status bar)
+        // 1. FIXED HEADER (stays pinned on vertical scroll)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(headerBg)
-                .statusBarsPadding()
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -280,7 +277,7 @@ fun HomeScreen(
                 )
 
                 val animatedSearchBorder by animateColorAsState(
-                    targetValue = if (isSearchFocused) Color.White else Color.White.copy(alpha = 0.28f),
+                    targetValue = if (isSearchFocused) AfroOrange.copy(alpha = 0.7f) else borderColor,
                     label = "searchBorderColor"
                 )
 
@@ -291,7 +288,6 @@ fun HomeScreen(
                         .align(Alignment.CenterStart)
                         .clip(CircleShape)
                         .background(if (isDark) colorScheme.surfaceVariant else Color.White)
-                        .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape)
                         .afroSpringClickable(
                             pressedScale = 0.86f,
                             haptic = AfroHapticKind.NONE
@@ -312,7 +308,7 @@ fun HomeScreen(
                         Icon(
                             painter = painterResource(id = R.drawable.ic_solar_user_circle_linear),
                             contentDescription = "Profil utilisateur",
-                            tint = if (isDark) Color.White else AfroBurgundy,
+                            tint = titleColor,
                             modifier = Modifier.size(31.dp)
                         )
                     }
@@ -407,7 +403,7 @@ fun HomeScreen(
                     Icon(
                         painter = painterResource(id = R.drawable.ic_solar_bell_linear),
                         contentDescription = "Notifications",
-                        tint = headerContentColor,
+                        tint = titleColor,
                         modifier = Modifier.size(23.dp)
                     )
                     if (unreadNotificationCount > 0) {
@@ -417,8 +413,8 @@ fun HomeScreen(
                                 .padding(top = 5.dp, end = 5.dp)
                                 .size(9.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFFFD166))
-                                .border(1.5.dp, AfroBurgundy, CircleShape)
+                                .background(AfroBurgundy)
+                                .border(1.5.dp, if (isDark) colorScheme.background else Color.White, CircleShape)
                         )
                     }
                 }
@@ -431,7 +427,7 @@ fun HomeScreen(
             ) {
                 HorizontalDivider(
                     thickness = 1.dp,
-                    color = Color.White.copy(alpha = 0.14f)
+                    color = borderColor.copy(alpha = 0.75f)
                 )
             }
         }
