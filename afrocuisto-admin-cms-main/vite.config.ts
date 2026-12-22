@@ -10,7 +10,7 @@ function localApiProxyPlugin(): Plugin {
       const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim()
       const geminiKey = (env.GEMINI_API_KEY || '').trim()
       const defaultModel = (env.AI_MODEL || 'gemini-3.8-flash').trim()
-      const allowedEmails = (env.ADMIN_ALLOWED_EMAILS || 'andre.koutomi98@gmail.com,afrocuisto@gmail.com')
+      const allowedEmails = (env.ADMIN_ALLOWED_EMAILS || 'andre.koutomi98@gmail.com,kokotcuisine@gmail.com')
         .split(',')
         .map((e) => e.trim().toLowerCase())
         .filter(Boolean)

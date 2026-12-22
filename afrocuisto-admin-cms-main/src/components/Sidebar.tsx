@@ -283,7 +283,7 @@ export function Sidebar({
               <div className="sb-user-meta">
                 <span className="sb-user-role">{displayName} Admin</span>
                 <span className="sb-user-email">
-                  {userEmail || 'afrocuisto@gmail.com'}
+                  {userEmail || 'kokotcuisine@gmail.com'}
                 </span>
               </div>
               <button

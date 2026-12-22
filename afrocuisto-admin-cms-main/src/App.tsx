@@ -233,7 +233,7 @@ function App() {
   }, [theme]);
 
   useEffect(() => {
-    const authorizedEmails = ['andre.koutomi98@gmail.com', 'afrocuisto@gmail.com'];
+    const authorizedEmails = ['andre.koutomi98@gmail.com', 'kokotcuisine@gmail.com'];
 
     const checkSession = async (currentSession: any) => {
       const email = currentSession?.user?.email?.trim().toLowerCase();

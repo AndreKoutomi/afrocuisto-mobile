@@ -33,9 +33,9 @@ enable_confirmations = true
 enabled = true
 host = "smtp.gmail.com"
 port = 465
-user = "afrocuisto@gmail.com"
+user = "kokotcuisine@gmail.com"
 pass = "env(SUPABASE_AUTH_SMTP_PASS)"
-admin_email = "afrocuisto@gmail.com"
+admin_email = "kokotcuisine@gmail.com"
 sender_name = "Kokot"
 
 [auth.email.template.recovery]

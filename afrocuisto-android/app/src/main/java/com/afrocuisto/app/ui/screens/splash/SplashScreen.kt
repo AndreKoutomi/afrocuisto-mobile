@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -30,21 +28,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.afrocuisto.app.R
 import kotlin.math.PI
@@ -52,16 +43,11 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val MontserratBlack = FontFamily(
-    Font(R.font.google_sans_flex_black, FontWeight.Black)
-)
-
 /**
  * Exact FigCraft Splash Screen implementation (`figcraft://node/17179869294` on 1210x2588):
  * - Full-bleed culinary photography (`img_splash_bg`)
  * - Vertical gradient scrim fading seamlessly into pure `#000000` at 76.44% height
- * - Rounded `ic_afrocuisto_logo` (255/1210 width, 72.15/255 corner radius)
- * - "Kokot" wordmark in Montserrat Black `#FFFFFF`
+ * - Unified Kokot logo + wordmark lockup (`ic_splash_kokot_logo`)
  * - Smoothly spinning 270° rounded-cap white circular loader anchored cleanly above bottom edge
  */
 @Composable
@@ -110,10 +96,9 @@ fun SplashScreen(
     ) {
         val effectiveWidth = if (maxWidth >= 600.dp) 440.dp else maxWidth
         val widthUnit = effectiveWidth / 1210f
-        val logoSize = widthUnit * 255f
-        val logoCorner = logoSize * (72.14677f / 255f)
-        val gapLogoToWordmark = widthUnit * 43f
-        val gapWordmarkToSpinner = widthUnit * 65f
+        val logoWidth = widthUnit * 317f
+        val logoHeight = widthUnit * 370f
+        val gapLogoToSpinner = widthUnit * 65f
         val dotSize = widthUnit * 26f
         val dotSpacing = widthUnit * 18f
         val dotBounceAmplitude = widthUnit * 14f
@@ -122,7 +107,6 @@ fun SplashScreen(
         } else {
             maxHeight * (299.16f / 2588f)
         }
-        val wordmarkFontSize = with(LocalDensity.current) { (widthUnit * 72f).toSp() }
 
         // 1. Full-bleed Culinary Photography
         Image(
@@ -156,33 +140,18 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Image(
-                painter = painterResource(id = R.drawable.ic_afrocuisto_logo),
+                painter = painterResource(id = R.drawable.ic_splash_kokot_logo),
                 contentDescription = "Kokot",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .size(logoSize)
+                    .size(width = logoWidth, height = logoHeight)
                     .graphicsLayer {
                         scaleX = logoScale.value
                         scaleY = logoScale.value
                     }
             )
 
-            Spacer(modifier = Modifier.height(gapLogoToWordmark))
-
-            Text(
-                text = "Kokot",
-                style = TextStyle(
-                    fontFamily = MontserratBlack,
-                    fontWeight = FontWeight.Black,
-                    fontSize = wordmarkFontSize,
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                ),
-                maxLines = 1,
-                softWrap = false
-            )
-
-            Spacer(modifier = Modifier.height(gapWordmarkToSpinner))
+            Spacer(modifier = Modifier.height(gapLogoToSpinner))
 
             val loaderWidth = dotSize * 3 + dotSpacing * 2
             val loaderHeight = dotSize + dotBounceAmplitude * 2

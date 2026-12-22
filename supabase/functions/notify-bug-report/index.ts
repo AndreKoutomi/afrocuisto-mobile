@@ -260,7 +260,7 @@ Deno.serve(async (req: Request) => {
 
     const smtpHost = Deno.env.get("SMTP_HOST") || "smtp.gmail.com";
     const smtpPort = Number(Deno.env.get("SMTP_PORT") || "465");
-    const smtpUser = Deno.env.get("SMTP_USER") || "afrocuisto@gmail.com";
+    const smtpUser = Deno.env.get("SMTP_USER") || "kokotcuisine@gmail.com";
     const smtpPass = Deno.env.get("SMTP_PASS");
     const notifyTo = Deno.env.get("BUG_NOTIFY_TO") || smtpUser;
     const senderName = Deno.env.get("SMTP_SENDER_NAME") || "Kokot Bug Bot";
