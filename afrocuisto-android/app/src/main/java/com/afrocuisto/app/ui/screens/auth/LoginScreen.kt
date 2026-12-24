@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,26 +16,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,11 +47,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.R
@@ -74,11 +62,8 @@ import com.afrocuisto.app.data.security.GoogleAuthLauncher
 import com.afrocuisto.app.data.security.GoogleSignInOutcome
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.afroSpringClickable
-import com.afrocuisto.app.ui.components.afroStaggeredEntrance
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
-import com.afrocuisto.app.ui.components.rememberIsTablet
 import com.afrocuisto.app.ui.components.rememberKeyboardDismisser
-import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
@@ -217,243 +202,120 @@ fun LoginScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.canvas)
+    AuthPage(
+        palette = palette,
+        dishRes = R.drawable.auth_dish_poulet,
+        title = "Bon retour en\u00A0cuisine",
+        subtitle = "Connectez-vous pour retrouver vos recettes.",
+        canNavigateBack = canNavigateBack,
+        onBack = onBack
     ) {
-        // Fixed background that never scrolls with the page content
-        AuthFixedBackground()
-
-        val isTablet = rememberIsTablet()
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(
-                    state = rememberScrollState(),
-                    flingBehavior = rememberSmoothFlingBehavior()
-                )
-                .imePadding()
-                .navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (isTablet) Arrangement.Center else Arrangement.Top
-        ) {
-            AuthHeroHeader(
-                palette = palette,
-                canNavigateBack = canNavigateBack,
-                onBack = onBack,
-                showTopControls = false,
-                showBackground = false
-            )
-
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 480.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .afroStaggeredEntrance(index = 0),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Bon retour en cuisine",
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.5).sp,
-                        textAlign = TextAlign.Center,
-                        color = palette.title,
-                        modifier = Modifier.nexaTitleEmphasis()
-                    )
-                }
-
-                Card(
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(containerColor = palette.card),
-                    border = BorderStroke(1.dp, palette.border),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .afroStaggeredEntrance(index = 1)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        val effectiveBanner = if (lockoutSeconds > 0) {
-                            "Protection anti-intrusion active. Réessayez dans ${lockoutSeconds}s."
-                        } else {
-                            bannerMessage
-                        }
-                        AuthFeedbackBanner(
-                            message = effectiveBanner,
-                            isError = lockoutSeconds > 0 || bannerIsError,
-                            palette = palette
-                        )
-
-                        AfroAuthTextField(
-                            value = email,
-                            onValueChange = { raw ->
-                                email = AuthValidation.sanitizeEmailInput(raw)
-                                if (emailError != null) emailError = null
-                                if (bannerMessage != null) bannerMessage = null
-                            },
-                            label = "Adresse e-mail",
-                            placeholder = "amina@afrocuisto.com",
-                            palette = palette,
-                            leadingIconRes = R.drawable.ic_solar_letter_linear,
-                            isValid = isEmailValid,
-                            errorText = emailError,
-                            onFocusLost = {
-                                if (email.isNotEmpty()) validateEmailField()
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                autoCorrectEnabled = false,
-                                keyboardType = KeyboardType.Email,
-                                imeAction = ImeAction.Next
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onNext = {
-                                    validateEmailField()
-                                    focusManager.moveFocus(FocusDirection.Down)
-                                }
-                            )
-                        )
-
-                        AfroAuthTextField(
-                            value = password,
-                            onValueChange = { raw ->
-                                password = AuthValidation.sanitizePasswordInput(raw)
-                                if (passwordError != null) passwordError = null
-                                if (bannerMessage != null) bannerMessage = null
-                            },
-                            label = "Mot de passe",
-                            placeholder = "6 caractères min. sans espace",
-                            palette = palette,
-                            leadingIconRes = R.drawable.ic_solar_lock_password_linear,
-                            isPassword = true,
-                            isValid = isPasswordFormatValid,
-                            errorText = passwordError,
-                            onFocusLost = {
-                                if (password.isNotEmpty()) validatePasswordField()
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                autoCorrectEnabled = false,
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = { submitLogin() }
-                            )
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            Text(
-                                text = "Mot de passe oublié ?",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = afroReadableAccent(),
-                                modifier = Modifier
-                                    .clip(ExpressivePillShape)
-                                    .afroSpringClickable(
-                                        pressedScale = 0.94f,
-                                        haptic = AfroHapticKind.SELECTION
-                                    ) {
-                                        showForgotPasswordSheet = true
-                                    }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        AfroAuthPrimaryButton(
-                            text = if (lockoutSeconds > 0) "Verrouillé (${lockoutSeconds}s)" else "Se connecter",
-                            isLoading = isLoading,
-                            enabled = lockoutSeconds == 0 && isEmailValid && isPasswordFormatValid,
-                            onClick = ::submitLogin
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 26.dp)
-                        .afroStaggeredEntrance(index = 2),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    AuthOrDivider(palette = palette, label = "ou continuer avec")
-
-                    AfroGoogleAuthButton(
-                        text = "Continuer avec Google",
-                        isLoading = isGoogleLoading,
-                        enabled = !isLoading,
-                        palette = palette,
-                        onClick = ::submitGoogleSignIn
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        HorizontalDivider(
-                            modifier = Modifier.weight(1f),
-                            color = palette.border
-                        )
-                        Text(
-                            text = "Nouveau sur Kokot ?",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.muted
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.weight(1f),
-                            color = palette.border
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = palette.card,
-                        border = BorderStroke(1.dp, palette.border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .afroSpringClickable(
-                                pressedScale = 0.97f,
-                                haptic = AfroHapticKind.NAVIGATION,
-                                onClick = onNavigateToRegister
-                            )
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "Créer un compte",
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = palette.title
-                            )
-                        }
-                    }
-                }
-            }
+        val effectiveBanner = if (lockoutSeconds > 0) {
+            "Protection anti-intrusion active. Réessayez dans ${lockoutSeconds}s."
+        } else {
+            bannerMessage
         }
+        AuthFeedbackBanner(
+            message = effectiveBanner,
+            isError = lockoutSeconds > 0 || bannerIsError,
+            palette = palette
+        )
 
-        AuthTopControlsBar(
-            canNavigateBack = canNavigateBack,
-            onBack = onBack,
-            modifier = Modifier.align(Alignment.TopCenter)
+        AfroAuthTextField(
+            value = email,
+            onValueChange = { raw ->
+                email = AuthValidation.sanitizeEmailInput(raw)
+                if (emailError != null) emailError = null
+                if (bannerMessage != null) bannerMessage = null
+            },
+            label = "Adresse e-mail",
+            placeholder = "nom@exemple.com",
+            palette = palette,
+            leadingIconRes = R.drawable.ic_solar_letter_linear,
+            isValid = isEmailValid,
+            errorText = emailError,
+            onFocusLost = {
+                if (email.isNotEmpty()) validateEmailField()
+            },
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Email,
+                imeAction = ImeAction.Next
+            ),
+            keyboardActions = KeyboardActions(
+                onNext = {
+                    validateEmailField()
+                    focusManager.moveFocus(FocusDirection.Down)
+                }
+            )
+        )
+
+        AfroAuthTextField(
+            value = password,
+            onValueChange = { raw ->
+                password = AuthValidation.sanitizePasswordInput(raw)
+                if (passwordError != null) passwordError = null
+                if (bannerMessage != null) bannerMessage = null
+            },
+            label = "Mot de passe",
+            placeholder = "Votre mot de passe",
+            palette = palette,
+            leadingIconRes = R.drawable.ic_solar_lock_password_linear,
+            isPassword = true,
+            isValid = isPasswordFormatValid,
+            errorText = passwordError,
+            onFocusLost = {
+                if (password.isNotEmpty()) validatePasswordField()
+            },
+            keyboardOptions = KeyboardOptions(
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = { submitLogin() }
+            )
+        )
+
+        Text(
+            text = "Mot de passe oublié ?",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = afroReadableAccent(),
+            modifier = Modifier
+                .align(Alignment.End)
+                .clip(ExpressivePillShape)
+                .afroSpringClickable(
+                    pressedScale = 0.94f,
+                    haptic = AfroHapticKind.SELECTION
+                ) {
+                    showForgotPasswordSheet = true
+                }
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+        )
+
+        AfroAuthPrimaryButton(
+            text = if (lockoutSeconds > 0) "Verrouillé (${lockoutSeconds}s)" else "Se connecter",
+            isLoading = isLoading,
+            enabled = lockoutSeconds == 0 && isEmailValid && isPasswordFormatValid,
+            onClick = ::submitLogin
+        )
+
+        AuthOrDivider(palette = palette, label = "ou")
+
+        AfroGoogleAuthButton(
+            text = "Continuer avec Google",
+            isLoading = isGoogleLoading,
+            enabled = !isLoading,
+            palette = palette,
+            onClick = ::submitGoogleSignIn
+        )
+
+        AuthSwitchRow(
+            question = "Nouveau sur Kokot ?",
+            action = "Créer un compte",
+            palette = palette,
+            onClick = onNavigateToRegister
         )
     }
 
@@ -499,6 +361,8 @@ private fun ForgotPasswordBottomSheet(
     val dismissKeyboard = rememberKeyboardDismisser()
     val focusManager = LocalFocusManager.current
     val haptics = rememberAfroHaptics()
+
+    val accent = afroReadableAccent()
 
     // Step 1: Email -> Step 2: 6-digit OTP -> Step 3: New Password
     var step by rememberSaveable { mutableIntStateOf(1) }
@@ -589,7 +453,7 @@ private fun ForgotPasswordBottomSheet(
     fun verifyOtp() {
         val cleanOtp = otpCode.filter { it.isDigit() }
         if (cleanOtp.length < 6) {
-            otpError = "Saisissez les 6 chiffres du code OTP"
+            otpError = "Saisissez les 6 chiffres du code"
             haptics.destructiveTick()
             return
         }
@@ -682,7 +546,7 @@ private fun ForgotPasswordBottomSheet(
             ) {
                 Text(
                     text = "Mot de passe oublié",
-                    fontSize = 19.sp,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.title,
                     modifier = Modifier.nexaTitleEmphasis()
@@ -709,7 +573,7 @@ private fun ForgotPasswordBottomSheet(
                 repeat(3) { idx ->
                     val active = idx < step
                     val barColor by animateColorAsState(
-                        targetValue = if (active) AfroOrange else palette.subtleSurface,
+                        targetValue = if (active) accent else palette.subtleSurface,
                         animationSpec = tween(220),
                         label = "otpStepBar$idx"
                     )
@@ -738,9 +602,9 @@ private fun ForgotPasswordBottomSheet(
                     1 -> {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(
-                                text = "Saisissez l'adresse e-mail de votre compte pour recevoir un code de vérification OTP à 6 chiffres.",
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
+                                text = "Saisissez l'adresse e-mail de votre compte pour recevoir un code à 6 chiffres.",
+                                fontSize = 15.sp,
+                                lineHeight = 21.sp,
                                 color = palette.muted
                             )
 
@@ -755,7 +619,7 @@ private fun ForgotPasswordBottomSheet(
                                     }
                                 },
                                 label = "Adresse e-mail",
-                                placeholder = "amina@afrocuisto.com",
+                                placeholder = "nom@exemple.com",
                                 palette = palette,
                                 leadingIconRes = R.drawable.ic_solar_letter_linear,
                                 isValid = resetEmailValid && !accountNotFound,
@@ -793,7 +657,7 @@ private fun ForgotPasswordBottomSheet(
                                 }
                             } else {
                                 AfroAuthPrimaryButton(
-                                    text = "Envoyer le code OTP",
+                                    text = "Envoyer le code",
                                     isLoading = isWorking,
                                     enabled = resetEmailValid,
                                     onClick = { sendOtp(moveToStepTwo = true) }
@@ -806,8 +670,8 @@ private fun ForgotPasswordBottomSheet(
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(
                                 text = "Entrez le code à 6 chiffres envoyé à ${AuthValidation.normalizeEmail(resetEmail)}.",
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
+                                fontSize = 15.sp,
+                                lineHeight = 21.sp,
                                 color = palette.muted
                             )
 
@@ -874,7 +738,7 @@ private fun ForgotPasswordBottomSheet(
                             }
 
                             AfroAuthPrimaryButton(
-                                text = "Vérifier le code OTP",
+                                text = "Vérifier le code",
                                 isLoading = isWorking,
                                 enabled = otpCode.length == 6,
                                 onClick = ::verifyOtp
@@ -886,8 +750,8 @@ private fun ForgotPasswordBottomSheet(
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(
                                 text = "Choisissez un nouveau mot de passe robuste pour votre compte.",
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
+                                fontSize = 15.sp,
+                                lineHeight = 21.sp,
                                 color = palette.muted
                             )
 
@@ -982,6 +846,7 @@ private fun OtpDigitBoxesField(
     onCodeChange: (String) -> Unit,
     onDone: () -> Unit
 ) {
+    val accent = afroReadableAccent()
     BasicTextField(
         value = code,
         onValueChange = onCodeChange,
@@ -1002,7 +867,7 @@ private fun OtpDigitBoxesField(
                     val isCurrent = index == code.length.coerceAtMost(5) && code.length < 6
                     val boxBorder = when {
                         hasError -> Color(0xFFEF4444)
-                        isCurrent || char.isNotEmpty() -> AfroOrange
+                        isCurrent || char.isNotEmpty() -> accent
                         else -> palette.border
                     }
                     Box(

@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,22 +20,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -72,17 +63,11 @@ import com.afrocuisto.app.data.repository.AuthValidation
 import com.afrocuisto.app.data.repository.UserPreferencesRepository
 import com.afrocuisto.app.data.security.GoogleAuthLauncher
 import com.afrocuisto.app.data.security.GoogleSignInOutcome
-import com.afrocuisto.app.ui.components.AfroHapticKind
-import com.afrocuisto.app.ui.components.afroSpringClickable
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
-import com.afrocuisto.app.ui.components.rememberIsTablet
 import com.afrocuisto.app.ui.components.rememberKeyboardDismisser
-import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
-import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
-import com.afrocuisto.app.ui.theme.nexaTitleEmphasis
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -99,6 +84,7 @@ fun RegisterScreen(
 
     val isDark = isAfroDarkTheme()
     val palette = rememberAuthPalette(isDark)
+    val accent = afroReadableAccent()
     val haptics = rememberAfroHaptics()
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -259,517 +245,403 @@ fun RegisterScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.canvas)
+    val confirming = pendingConfirmationEmail != null
+    AuthPage(
+        palette = palette,
+        dishRes = R.drawable.auth_dish_wassa,
+        title = when {
+            confirming -> "Vérifiez votre boîte mail"
+            currentStep == 1 -> "Créez votre compte"
+            else -> "Votre profil culinaire"
+        },
+        subtitle = when {
+            confirming -> "Plus qu'un clic avant de passer en cuisine."
+            currentStep == 1 -> "Vos favoris et vos listes, partout avec vous."
+            else -> "Pour personnaliser votre espace."
+        },
+        stepLabel = if (confirming) null else "Étape $currentStep sur 2",
+        canNavigateBack = canNavigateBack || currentStep == 2,
+        onBack = {
+            if (currentStep == 2 && !confirming) currentStep = 1 else onBack()
+        }
     ) {
-        // Fixed background that never scrolls with the page content
-        AuthFixedBackground()
-
-        val isTablet = rememberIsTablet()
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(
-                    state = rememberScrollState(),
-                    flingBehavior = rememberSmoothFlingBehavior()
-                )
-                .imePadding()
-                .navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (isTablet) Arrangement.Center else Arrangement.Top
-        ) {
-            AuthHeroHeader(
+        if (pendingConfirmationEmail != null) {
+            EmailConfirmationCard(
+                email = pendingConfirmationEmail.orEmpty(),
                 palette = palette,
-                canNavigateBack = canNavigateBack || currentStep == 2,
-                onBack = {
-                    if (currentStep == 2 && pendingConfirmationEmail == null) {
-                        currentStep = 1
+                onGoToLogin = onNavigateToLogin
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                repeat(2) { idx ->
+                    val active = idx < currentStep
+                    val barColor by animateColorAsState(
+                        targetValue = if (active) accent else palette.subtleSurface,
+                        animationSpec = tween(240),
+                        label = "registerStepBar$idx"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(barColor)
+                    )
+                }
+            }
+
+            AnimatedContent(
+                targetState = currentStep,
+                transitionSpec = {
+                    if (targetState > initialState) {
+                        (slideInHorizontally(initialOffsetX = { (it * 0.25f).toInt() }, animationSpec = tween(260)) + fadeIn(tween(200))) togetherWith
+                            (slideOutHorizontally(targetOffsetX = { -(it * 0.15f).toInt() }, animationSpec = tween(220)) + fadeOut(tween(160)))
                     } else {
-                        onBack()
+                        (slideInHorizontally(initialOffsetX = { -(it * 0.25f).toInt() }, animationSpec = tween(260)) + fadeIn(tween(200))) togetherWith
+                            (slideOutHorizontally(targetOffsetX = { (it * 0.15f).toInt() }, animationSpec = tween(220)) + fadeOut(tween(160)))
                     }
                 },
-                stepBadge = if (pendingConfirmationEmail == null) "Étape $currentStep / 2" else null,
-                showTopControls = false,
-                showBackground = false
-            )
-
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 480.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                if (pendingConfirmationEmail != null) {
-                    EmailConfirmationCard(
-                        email = pendingConfirmationEmail.orEmpty(),
-                        palette = palette,
-                        onGoToLogin = onNavigateToLogin
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        repeat(2) { idx ->
-                            val active = idx < currentStep
-                            val barColor by animateColorAsState(
-                                targetValue = if (active) AfroOrange else palette.subtleSurface,
-                                animationSpec = tween(240),
-                                label = "registerStepBar$idx"
+                label = "registerStepTransition"
+            ) { step ->
+                if (step == 1) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            AuthFeedbackBanner(
+                                message = bannerMessage,
+                                isError = bannerIsError,
+                                palette = palette
                             )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(4.dp)
-                                    .clip(CircleShape)
-                                    .background(barColor)
-                            )
-                        }
-                    }
 
-                    AnimatedContent(
-                        targetState = currentStep,
-                        transitionSpec = {
-                            if (targetState > initialState) {
-                                (slideInHorizontally(initialOffsetX = { (it * 0.25f).toInt() }, animationSpec = tween(260)) + fadeIn(tween(200))) togetherWith
-                                    (slideOutHorizontally(targetOffsetX = { -(it * 0.15f).toInt() }, animationSpec = tween(220)) + fadeOut(tween(160)))
-                            } else {
-                                (slideInHorizontally(initialOffsetX = { -(it * 0.25f).toInt() }, animationSpec = tween(260)) + fadeIn(tween(200))) togetherWith
-                                    (slideOutHorizontally(targetOffsetX = { (it * 0.15f).toInt() }, animationSpec = tween(220)) + fadeOut(tween(160)))
-                            }
-                        },
-                        label = "registerStepTransition"
-                    ) { step ->
-                        if (step == 1) {
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Column {
-                                    Text(
-                                        text = "Créez votre compte",
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = (-0.5).sp,
-                                        color = palette.title,
-                                        modifier = Modifier.nexaTitleEmphasis()
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "Synchronisez vos favoris, vos listes de marché et vos discussions culinaires sur tous vos appareils.",
-                                        fontSize = 13.5.sp,
-                                        lineHeight = 19.sp,
-                                        color = palette.muted
-                                    )
-                                }
-
-                                Card(
-                                    shape = RoundedCornerShape(28.dp),
-                                    colors = CardDefaults.cardColors(containerColor = palette.card),
-                                    border = BorderStroke(1.dp, palette.border),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                                    ) {
-                                        AuthFeedbackBanner(
-                                            message = bannerMessage,
-                                            isError = bannerIsError,
-                                            palette = palette
-                                        )
-
-                                        AfroAuthTextField(
-                                            value = fullName,
-                                            onValueChange = {
-                                                fullName = it
-                                                if (nameError != null) nameError = null
-                                            },
-                                            label = "Nom ou pseudo",
-                                            placeholder = "Ex : Amina Diallo",
-                                            palette = palette,
-                                            leadingIconRes = R.drawable.ic_solar_user_circle_linear,
-                                            isValid = isNameValid,
-                                            errorText = nameError,
-                                            onFocusLost = {
-                                                if (fullName.isNotEmpty() && !isNameValid) {
-                                                    nameError = "Saisissez votre nom ou pseudo (2 caractères min.)"
-                                                }
-                                            },
-                                            keyboardOptions = KeyboardOptions(
-                                                capitalization = KeyboardCapitalization.Words,
-                                                autoCorrectEnabled = false,
-                                                imeAction = ImeAction.Next
-                                            ),
-                                            keyboardActions = KeyboardActions(
-                                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                                            )
-                                        )
-
-                                        AfroAuthTextField(
-                                            value = email,
-                                            onValueChange = { raw ->
-                                                email = AuthValidation.sanitizeEmailInput(raw)
-                                                if (emailError != null) emailError = null
-                                            },
-                                            label = "Adresse e-mail",
-                                            placeholder = "amina@afrocuisto.com",
-                                            palette = palette,
-                                            leadingIconRes = R.drawable.ic_solar_letter_linear,
-                                            isValid = isEmailValid,
-                                            errorText = emailError,
-                                            onFocusLost = {
-                                                if (email.isNotEmpty() && !isEmailValid) {
-                                                    emailError = "Format attendu : nom@domaine.com"
-                                                }
-                                            },
-                                            keyboardOptions = KeyboardOptions(
-                                                autoCorrectEnabled = false,
-                                                keyboardType = KeyboardType.Email,
-                                                imeAction = ImeAction.Next
-                                            ),
-                                            keyboardActions = KeyboardActions(
-                                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                                            )
-                                        )
-
-                                        Column {
-                                            AfroAuthTextField(
-                                                value = password,
-                                                onValueChange = { raw ->
-                                                    password = AuthValidation.sanitizePasswordInput(raw)
-                                                    if (passwordError != null) passwordError = null
-                                                },
-                                                label = "Mot de passe robuste",
-                                                placeholder = "8+ caractères, maj., chiffre, symbole",
-                                                palette = palette,
-                                                leadingIconRes = R.drawable.ic_solar_lock_password_linear,
-                                                isPassword = true,
-                                                isValid = isPasswordValid,
-                                                errorText = passwordError,
-                                                onFocusLost = {
-                                                    if (password.isNotEmpty()) {
-                                                        passwordError = AuthValidation.validateRegistrationPassword(
-                                                            password = password,
-                                                            email = AuthValidation.normalizeEmail(email),
-                                                            displayName = AuthValidation.sanitizeDisplayName(fullName)
-                                                        )
-                                                    }
-                                                },
-                                                keyboardOptions = KeyboardOptions(
-                                                    autoCorrectEnabled = false,
-                                                    keyboardType = KeyboardType.Password,
-                                                    imeAction = ImeAction.Next
-                                                ),
-                                                keyboardActions = KeyboardActions(
-                                                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                                                )
-                                            )
-                                            PasswordStrengthIndicator(
-                                                strength = passwordStrength,
-                                                criteria = passwordCriteria,
-                                                palette = palette
-                                            )
-                                        }
-
-                                        AfroAuthTextField(
-                                            value = confirmPassword,
-                                            onValueChange = { raw ->
-                                                confirmPassword = AuthValidation.sanitizePasswordInput(raw)
-                                                if (confirmError != null) confirmError = null
-                                            },
-                                            label = "Confirmer le mot de passe",
-                                            placeholder = "Répétez votre mot de passe",
-                                            palette = palette,
-                                            leadingIconRes = R.drawable.ic_solar_shield_check_linear,
-                                            isPassword = true,
-                                            isValid = isConfirmValid,
-                                            errorText = confirmError,
-                                            onFocusLost = {
-                                                if (confirmPassword.isNotEmpty() && confirmPassword != password) {
-                                                    confirmError = "Les mots de passe ne correspondent pas"
-                                                }
-                                            },
-                                            keyboardOptions = KeyboardOptions(
-                                                autoCorrectEnabled = false,
-                                                keyboardType = KeyboardType.Password,
-                                                imeAction = ImeAction.Done
-                                            ),
-                                            keyboardActions = KeyboardActions(
-                                                onDone = {
-                                                    if (validateStepOne()) {
-                                                        haptics.navigationTap()
-                                                        currentStep = 2
-                                                    }
-                                                }
-                                            )
-                                        )
-
-                                        Spacer(modifier = Modifier.height(2.dp))
-
-                                        AfroAuthPrimaryButton(
-                                            text = "Continuer · Mon identité culinaire",
-                                            isLoading = false,
-                                            enabled = isStepOneReady,
-                                            onClick = {
-                                                if (validateStepOne()) {
-                                                    haptics.navigationTap()
-                                                    currentStep = 2
-                                                }
-                                            }
-                                        )
+                            AfroAuthTextField(
+                                value = fullName,
+                                onValueChange = {
+                                    fullName = it
+                                    if (nameError != null) nameError = null
+                                },
+                                label = "Nom ou pseudo",
+                                placeholder = "Ex : Amina Diallo",
+                                palette = palette,
+                                leadingIconRes = R.drawable.ic_solar_user_circle_linear,
+                                isValid = isNameValid,
+                                errorText = nameError,
+                                onFocusLost = {
+                                    if (fullName.isNotEmpty() && !isNameValid) {
+                                        nameError = "Saisissez votre nom ou pseudo (2 caractères min.)"
                                     }
-                                }
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Words,
+                                    autoCorrectEnabled = false,
+                                    imeAction = ImeAction.Next
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                                )
+                            )
 
-                                AuthOrDivider(palette = palette, label = "ou s'inscrire avec")
+                            AfroAuthTextField(
+                                value = email,
+                                onValueChange = { raw ->
+                                    email = AuthValidation.sanitizeEmailInput(raw)
+                                    if (emailError != null) emailError = null
+                                },
+                                label = "Adresse e-mail",
+                                placeholder = "nom@exemple.com",
+                                palette = palette,
+                                leadingIconRes = R.drawable.ic_solar_letter_linear,
+                                isValid = isEmailValid,
+                                errorText = emailError,
+                                onFocusLost = {
+                                    if (email.isNotEmpty() && !isEmailValid) {
+                                        emailError = "Format attendu : nom@domaine.com"
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    autoCorrectEnabled = false,
+                                    keyboardType = KeyboardType.Email,
+                                    imeAction = ImeAction.Next
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                                )
+                            )
 
-                                AfroGoogleAuthButton(
-                                    text = "S'inscrire avec Google",
-                                    isLoading = isGoogleLoading,
-                                    enabled = !isLoading,
+                            Column {
+                                AfroAuthTextField(
+                                    value = password,
+                                    onValueChange = { raw ->
+                                        password = AuthValidation.sanitizePasswordInput(raw)
+                                        if (passwordError != null) passwordError = null
+                                    },
+                                    label = "Mot de passe",
+                                    placeholder = "8+ caractères, maj., chiffre, symbole",
                                     palette = palette,
-                                    onClick = ::submitGoogleSignUp
-                                )
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 22.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Déjà inscrit ? ",
-                                        fontSize = 13.sp,
-                                        color = palette.muted
-                                    )
-                                    Text(
-                                        text = "Se connecter",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = afroReadableAccent(),
-                                        modifier = Modifier
-                                            .clip(ExpressivePillShape)
-                                            .afroSpringClickable(
-                                                pressedScale = 0.94f,
-                                                haptic = AfroHapticKind.NAVIGATION,
-                                                onClick = onNavigateToLogin
+                                    leadingIconRes = R.drawable.ic_solar_lock_password_linear,
+                                    isPassword = true,
+                                    isValid = isPasswordValid,
+                                    errorText = passwordError,
+                                    onFocusLost = {
+                                        if (password.isNotEmpty()) {
+                                            passwordError = AuthValidation.validateRegistrationPassword(
+                                                password = password,
+                                                email = AuthValidation.normalizeEmail(email),
+                                                displayName = AuthValidation.sanitizeDisplayName(fullName)
                                             )
-                                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                                        }
+                                    },
+                                    keyboardOptions = KeyboardOptions(
+                                        autoCorrectEnabled = false,
+                                        keyboardType = KeyboardType.Password,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onNext = { focusManager.moveFocus(FocusDirection.Down) }
                                     )
-                                }
+                                )
+                                PasswordStrengthIndicator(
+                                    strength = passwordStrength,
+                                    criteria = passwordCriteria,
+                                    palette = palette
+                                )
                             }
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Column {
-                                    Text(
-                                        text = "Votre identité culinaire",
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = (-0.5).sp,
-                                        color = palette.title,
-                                        modifier = Modifier.nexaTitleEmphasis()
+
+                            AfroAuthTextField(
+                                value = confirmPassword,
+                                onValueChange = { raw ->
+                                    confirmPassword = AuthValidation.sanitizePasswordInput(raw)
+                                    if (confirmError != null) confirmError = null
+                                },
+                                label = "Confirmer le mot de passe",
+                                placeholder = "Répétez votre mot de passe",
+                                palette = palette,
+                                leadingIconRes = R.drawable.ic_solar_shield_check_linear,
+                                isPassword = true,
+                                isValid = isConfirmValid,
+                                errorText = confirmError,
+                                onFocusLost = {
+                                    if (confirmPassword.isNotEmpty() && confirmPassword != password) {
+                                        confirmError = "Les mots de passe ne correspondent pas"
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    autoCorrectEnabled = false,
+                                    keyboardType = KeyboardType.Password,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = {
+                                        if (validateStepOne()) {
+                                            haptics.navigationTap()
+                                            currentStep = 2
+                                        }
+                                    }
+                                )
+                            )
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            AfroAuthPrimaryButton(
+                                text = "Continuer",
+                                isLoading = false,
+                                enabled = isStepOneReady,
+                                onClick = {
+                                    if (validateStepOne()) {
+                                        haptics.navigationTap()
+                                        currentStep = 2
+                                    }
+                                }
+                            )
+                        }
+
+                        AuthOrDivider(palette = palette, label = "ou")
+
+                        AfroGoogleAuthButton(
+                            text = "S'inscrire avec Google",
+                            isLoading = isGoogleLoading,
+                            enabled = !isLoading,
+                            palette = palette,
+                            onClick = ::submitGoogleSignUp
+                        )
+
+                        AuthSwitchRow(
+                            question = "Déjà inscrit ?",
+                            action = "Se connecter",
+                            palette = palette,
+                            onClick = onNavigateToLogin
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(24.dp)
+                        ) {
+                            AuthFeedbackBanner(
+                                message = bannerMessage,
+                                isError = bannerIsError,
+                                palette = palette
+                            )
+
+                            // 1. Signature culinaire
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_solar_star_linear),
+                                        contentDescription = null,
+                                        tint = palette.title,
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Choisissez votre signature et votre terroir de cœur pour personnaliser votre espace.",
-                                        fontSize = 13.5.sp,
-                                        lineHeight = 19.sp,
-                                        color = palette.muted
+                                        text = "Signature culinaire",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.title
                                     )
                                 }
-
-                                Card(
-                                    shape = RoundedCornerShape(28.dp),
-                                    colors = CardDefaults.cardColors(containerColor = palette.card),
-                                    border = BorderStroke(1.dp, palette.border),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(18.dp)
-                                    ) {
-                                        AuthFeedbackBanner(
-                                            message = bannerMessage,
-                                            isError = bannerIsError,
-                                            palette = palette
-                                        )
-
-                                        // 1. Signature culinaire
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.ic_solar_star_linear),
-                                                    contentDescription = null,
-                                                    tint = palette.title,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = "Signature culinaire",
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = palette.title
-                                                )
+                                    UserPreferencesRepository.ROLE_OPTIONS.forEach { role ->
+                                        AuthSelectableChip(
+                                            label = role,
+                                            selected = selectedRole == role,
+                                            palette = palette,
+                                            onClick = {
+                                                haptics.selectionTick()
+                                                selectedRole = role
                                             }
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                UserPreferencesRepository.ROLE_OPTIONS.forEach { role ->
-                                                    AuthSelectableChip(
-                                                        label = role,
-                                                        selected = selectedRole == role,
-                                                        palette = palette,
-                                                        onClick = {
-                                                            haptics.selectionTick()
-                                                            selectedRole = role
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        // 2. Terroir favori
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.ic_solar_globe_linear),
-                                                    contentDescription = null,
-                                                    tint = palette.title,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = "Terroir favori",
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = palette.title
-                                                )
-                                            }
-                                            FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                UserPreferencesRepository.TERROIR_OPTIONS.forEach { terroir ->
-                                                    AuthSelectableChip(
-                                                        label = terroir,
-                                                        selected = selectedTerroir == terroir,
-                                                        palette = palette,
-                                                        onClick = {
-                                                            haptics.selectionTick()
-                                                            selectedTerroir = terroir
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        // 3. Mode Cuisine Diaspora
-                                        Surface(
-                                            shape = RoundedCornerShape(28.dp),
-                                            color = palette.inputSurface,
-                                            border = BorderStroke(1.dp, palette.border),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(28.dp))
-                                                .clickable {
-                                                    haptics.selectionTick()
-                                                    diasporaMode = !diasporaMode
-                                                }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = "Mode Cuisine Diaspora",
-                                                        fontSize = 13.5.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = palette.title
-                                                    )
-                                                    Text(
-                                                        text = "Affiche les ingrédients de substitution hors d'Afrique",
-                                                        fontSize = 12.5.sp,
-                                                        color = palette.muted
-                                                    )
-                                                }
-                                                Switch(
-                                                    checked = diasporaMode,
-                                                    onCheckedChange = {
-                                                        haptics.selectionTick()
-                                                        diasporaMode = it
-                                                    },
-                                                    colors = SwitchDefaults.colors(
-                                                        checkedThumbColor = Color.White,
-                                                        checkedTrackColor = AfroOrange,
-                                                        uncheckedThumbColor = palette.muted,
-                                                        uncheckedTrackColor = palette.subtleSurface,
-                                                        uncheckedBorderColor = palette.border
-                                                    )
-                                                )
-                                            }
-                                        }
-
-                                        AfroAuthPrimaryButton(
-                                            text = "Créer mon compte",
-                                            isLoading = isLoading,
-                                            onClick = ::submitRegistration
                                         )
                                     }
                                 }
-
-                                Text(
-                                    text = "Modifier mes identifiants (étape 1)",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette.muted,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .align(Alignment.CenterHorizontally)
-                                        .clip(ExpressivePillShape)
-                                        .clickable(enabled = !isLoading) {
-                                            haptics.navigationTap()
-                                            currentStep = 1
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
                             }
+
+                            // 2. Terroir favori
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_solar_globe_linear),
+                                        contentDescription = null,
+                                        tint = palette.title,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Terroir favori",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.title
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    UserPreferencesRepository.TERROIR_OPTIONS.forEach { terroir ->
+                                        AuthSelectableChip(
+                                            label = terroir,
+                                            selected = selectedTerroir == terroir,
+                                            palette = palette,
+                                            onClick = {
+                                                haptics.selectionTick()
+                                                selectedTerroir = terroir
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 3. Mode Cuisine Diaspora
+                            Surface(
+                                shape = RoundedCornerShape(28.dp),
+                                color = palette.inputSurface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .clickable {
+                                        haptics.selectionTick()
+                                        diasporaMode = !diasporaMode
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Mode Cuisine Diaspora",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.title
+                                        )
+                                        Text(
+                                            text = "Affiche les ingrédients de substitution hors d'Afrique",
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 18.sp,
+                                            color = palette.muted
+                                        )
+                                    }
+                                    Switch(
+                                        checked = diasporaMode,
+                                        onCheckedChange = {
+                                            haptics.selectionTick()
+                                            diasporaMode = it
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = AfroOrange,
+                                            uncheckedThumbColor = palette.muted,
+                                            uncheckedTrackColor = palette.subtleSurface,
+                                            uncheckedBorderColor = palette.border
+                                        )
+                                    )
+                                }
+                            }
+
+                            AfroAuthPrimaryButton(
+                                text = "Créer mon compte",
+                                isLoading = isLoading,
+                                onClick = ::submitRegistration
+                            )
                         }
+
+                        Text(
+                            text = "Modifier mes identifiants",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.muted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .clip(ExpressivePillShape)
+                                .clickable(enabled = !isLoading) {
+                                    haptics.navigationTap()
+                                    currentStep = 1
+                                }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
             }
         }
-
-        // Fixed top navigation & step indicator (never scrolls with page content)
-        AuthTopControlsBar(
-            canNavigateBack = canNavigateBack || currentStep == 2,
-            onBack = {
-                if (currentStep == 2 && pendingConfirmationEmail == null) {
-                    currentStep = 1
-                } else {
-                    onBack()
-                }
-            },
-            stepBadge = if (pendingConfirmationEmail == null) "Étape $currentStep / 2" else null,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
     }
 }
 
@@ -783,17 +655,17 @@ private fun AuthSelectableChip(
     Surface(
         shape = ExpressivePillShape,
         color = if (selected) AfroOrange else palette.inputSurface,
-        border = BorderStroke(1.dp, if (selected) AfroOrange else palette.border),
+        border = null,
         modifier = Modifier
             .clip(ExpressivePillShape)
             .clickable(onClick = onClick)
     ) {
         Text(
             text = label,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+            color = if (selected) Color.White else palette.title,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
         )
     }
 }
@@ -804,61 +676,17 @@ private fun EmailConfirmationCard(
     palette: AuthPalette,
     onGoToLogin: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.card),
-        border = BorderStroke(1.dp, palette.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 24.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(AfroCrimson.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_solar_check_circle_linear),
-                    contentDescription = null,
-                    tint = afroReadableAccent(),
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-
-            Text(
-                text = "Vérifiez votre boîte mail",
-                fontSize = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = palette.title,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.nexaTitleEmphasis()
-            )
-
-            Text(
-                text = "Votre compte sécurisé est prêt ! Nous avons envoyé un lien de confirmation à $email. Validez-le puis connectez-vous.",
-                fontSize = 13.5.sp,
-                lineHeight = 20.sp,
-                color = palette.muted,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            AfroAuthPrimaryButton(
-                text = "Aller à la connexion",
-                isLoading = false,
-                onClick = onGoToLogin
-            )
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Text(
+            text = "Nous avons envoyé un lien de confirmation à $email. Ouvrez-le, puis connectez-vous.",
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
+            color = palette.body
+        )
+        AfroAuthPrimaryButton(
+            text = "Aller à la connexion",
+            isLoading = false,
+            onClick = onGoToLogin
+        )
     }
 }

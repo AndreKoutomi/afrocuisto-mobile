@@ -57,6 +57,40 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.afrocuisto.app.ui.components.animationsEnabled
+import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
+import com.afrocuisto.app.ui.theme.AfroCrimsonSoft
+import com.afrocuisto.app.ui.theme.BorderSubtleLight
+import com.afrocuisto.app.ui.theme.CardSurfaceVariant
+import com.afrocuisto.app.ui.theme.SurfacePureWhite
+import com.afrocuisto.app.ui.theme.TextPrimaryDark
+import com.afrocuisto.app.ui.theme.TextSecondaryGray
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -68,7 +102,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -93,7 +126,6 @@ import com.afrocuisto.app.ui.components.afroSpringClickable
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
-import com.afrocuisto.app.ui.theme.AfroOrangeLight
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.LikeRed
 import com.afrocuisto.app.ui.theme.NexaFontFamily
@@ -143,203 +175,238 @@ data class AuthPalette(
 )
 
 @Composable
-fun rememberAuthPalette(isDark: Boolean): AuthPalette {
-    // Sign-in is always dark, on the app's own dark surfaces.
-    return remember(isDark) {
+fun rememberAuthPalette(isDark: Boolean): AuthPalette = remember(isDark) {
+    if (isDark) {
         AuthPalette(
             canvas = md_theme_dark_background,
             card = md_theme_dark_surface,
-            inputSurface = md_theme_dark_surface,
-            subtleSurface = md_theme_dark_surfaceVariant,
+            inputSurface = md_theme_dark_surfaceVariant,
+            subtleSurface = md_theme_dark_outline,
             border = md_theme_dark_outline,
             title = md_theme_dark_onSurface,
             body = AfroDarkBody,
             muted = md_theme_dark_onSurfaceVariant,
-            placeholder = Color(0xFF7F777E)
+            placeholder = Color(0xFF938B92)
+        )
+    } else {
+        AuthPalette(
+            canvas = SurfacePureWhite,
+            card = SurfacePureWhite,
+            inputSurface = CardSurfaceVariant,
+            subtleSurface = BorderSubtleLight,
+            border = BorderSubtleLight,
+            title = TextPrimaryDark,
+            body = TextPrimaryDark,
+            muted = TextSecondaryGray,
+            placeholder = Color(0xFF7D6D74)
+        )
+    }
+}
+
+private val AuthHeroColor = Color(0xFF6B0103)
+private val AuthSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+
+/**
+ * Shared page for sign-in and sign-up: burgundy brand hero with a dish, then the form on a
+ * rounded sheet. The hero is the same in light and dark mode, only the sheet follows the theme.
+ */
+@Composable
+fun AuthPage(
+    palette: AuthPalette,
+    @DrawableRes dishRes: Int,
+    title: String,
+    subtitle: String,
+    canNavigateBack: Boolean,
+    onBack: () -> Unit,
+    stepLabel: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val view = LocalView.current
+    val isDark = isAfroDarkTheme()
+    SideEffect {
+        val window = view.context.findAuthActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = !isDark
+    }
+
+    val scrollState = rememberScrollState()
+    // A new step starts at the top, not where the previous one was left
+    LaunchedEffect(title) { scrollState.animateScrollTo(0) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.canvas)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(
+                    state = scrollState,
+                    flingBehavior = rememberSmoothFlingBehavior()
+                )
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AuthHero(
+                palette = palette,
+                dishRes = dishRes,
+                title = title,
+                subtitle = subtitle,
+                canNavigateBack = canNavigateBack,
+                onBack = onBack,
+                stepLabel = stepLabel
+            )
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 480.dp)
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                content = content
+            )
+        }
+
+        // Keeps the white status bar icons readable once the sheet scrolls under them
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .graphicsLayer { alpha = (scrollState.value / 64.dp.toPx()).coerceIn(0f, 1f) }
+                .background(AuthHeroColor)
         )
     }
 }
 
 @Composable
-fun AuthTopControlsBar(
-    canNavigateBack: Boolean,
-    onBack: () -> Unit,
-    stepBadge: String? = null,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (canNavigateBack) {
-            Surface(
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.68f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                modifier = Modifier
-                    .size(40.dp)
-                    .afroSpringClickable(
-                        pressedScale = 0.88f,
-                        haptic = AfroHapticKind.NAVIGATION,
-                        onClick = onBack
-                    )
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_arrow_left_linear),
-                        contentDescription = "Retour",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        } else {
-            Spacer(modifier = Modifier.width(40.dp))
-        }
-
-        if (stepBadge != null) {
-            Surface(
-                shape = ExpressivePillShape,
-                color = Color.Black.copy(alpha = 0.68f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
-            ) {
-                Text(
-                    text = stepBadge,
-                    color = Color.White,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun AuthFixedBackground(
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(276.dp)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.bg_auth_splash),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.42f),
-                            0.42f to Color.Black.copy(alpha = 0.50f),
-                            0.82f to Color.Black.copy(alpha = 0.96f),
-                            1.0f to Color.Black
-                        )
-                    )
-            )
-        }
-    }
-}
-
-@Composable
-fun AuthHeroHeader(
+private fun AuthHero(
     palette: AuthPalette,
+    @DrawableRes dishRes: Int,
+    title: String,
+    subtitle: String,
     canNavigateBack: Boolean,
     onBack: () -> Unit,
-    stepBadge: String? = null,
-    showTopControls: Boolean = true,
-    showBackground: Boolean = true
+    stepLabel: String?
 ) {
-    val view = LocalView.current
-    SideEffect {
-        val window = view.context.findAuthActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        controller?.isAppearanceLightStatusBars = false
-        controller?.isAppearanceLightNavigationBars = false
+    val animate = animationsEnabled()
+    val dishProgress = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        dishProgress.animateTo(1f, tween(durationMillis = 620, easing = FastOutSlowInEasing))
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(228.dp)
-            .background(if (showBackground) Color.Black else Color.Transparent)
+            .clipToBounds()
+            .background(AuthHeroColor)
+            .drawBehind {
+                val center = Offset(size.width - 72.dp.toPx(), 158.dp.toPx())
+                drawCircle(Color(0xFF780104), 236.dp.toPx(), center)
+                drawCircle(Color(0xFF880206), 158.dp.toPx(), center)
+                val ring = Stroke(width = 1.dp.toPx())
+                drawCircle(Color.White.copy(alpha = 0.16f), 196.dp.toPx(), center, style = ring)
+                drawCircle(Color.White.copy(alpha = 0.10f), 288.dp.toPx(), center, style = ring)
+            }
     ) {
-        if (showBackground) {
-            Image(
-                painter = painterResource(id = R.drawable.bg_auth_splash),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.42f),
-                            0.42f to Color.Black.copy(alpha = 0.45f),
-                            0.80f to Color.Black.copy(alpha = 0.94f),
-                            1.0f to Color.Black
-                        )
-                    )
-            )
-        }
-
-        if (showTopControls) {
-            AuthTopControlsBar(
-                canNavigateBack = canNavigateBack,
-                onBack = onBack,
-                stepBadge = stepBadge
-            )
-        }
+        Image(
+            painter = painterResource(id = dishRes),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 56.dp, y = 30.dp)
+                .size(256.dp)
+                .graphicsLayer {
+                    val p = dishProgress.value
+                    alpha = p
+                    rotationZ = (1f - p) * 24f
+                    scaleX = 0.88f + 0.12f * p
+                    scaleY = 0.88f + 0.12f * p
+                }
+        )
 
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 22.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxWidth()
+                .statusBarsPadding()
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_afrocuisto_logo),
-                contentDescription = "Kokot",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(52.dp)
-            )
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                modifier = Modifier
+                    .padding(start = if (canNavigateBack) 14.dp else 24.dp, top = 10.dp)
+                    .height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (canNavigateBack) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_solar_arrow_left_linear),
+                            contentDescription = "Retour",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Image(
+                    painter = painterResource(id = R.drawable.ic_afrocuisto_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp)
+                )
                 Text(
                     text = "Kokot",
                     style = TextStyle(
                         fontFamily = AuthMontserratBlack,
                         fontWeight = FontWeight.Black,
-                        fontSize = 22.sp,
+                        fontSize = 24.sp,
                         color = Color.White,
-                        letterSpacing = (-0.3).sp
+                        letterSpacing = (-0.6).sp
                     )
                 )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 24.dp, top = if (stepLabel == null) 84.dp else 60.dp, bottom = 26.dp)
+            ) {
+                if (stepLabel != null) {
+                    Text(
+                        text = stepLabel,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AfroCrimsonSoft
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
                 Text(
-                    text = "Saveurs d'Afrique & Chef IA",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.muted
+                    text = title,
+                    fontSize = 34.sp,
+                    lineHeight = 37.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-1).sp,
+                    color = Color.White,
+                    modifier = Modifier
+                        .widthIn(max = 230.dp)
+                        .semantics { heading() }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    color = AfroCrimsonSoft
                 )
             }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(32.dp)
+                    .clip(AuthSheetShape)
+                    .background(palette.canvas)
+            )
         }
     }
 }
@@ -366,12 +433,12 @@ fun AfroAuthTextField(
     var passwordVisible by remember { mutableStateOf(false) }
 
     val hasError = !errorText.isNullOrBlank()
+    val accent = afroReadableAccent()
     val borderColor by animateColorAsState(
         targetValue = when {
             hasError -> LikeRed
-            isFocused -> AfroOrange
-            isValid -> AfroCrimson.copy(alpha = 0.72f)
-            else -> palette.border
+            isFocused -> accent
+            else -> Color.Transparent
         },
         animationSpec = tween(180),
         label = "authFieldBorder"
@@ -379,19 +446,38 @@ fun AfroAuthTextField(
     val iconTint by animateColorAsState(
         targetValue = when {
             hasError -> LikeRed
-            isFocused -> AfroOrange
-            isValid -> AfroCrimson
+            isFocused || isValid -> accent
             else -> palette.muted
         },
         animationSpec = tween(180),
         label = "authFieldIconTint"
     )
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    // Once the keyboard is up, show the whole field and what sits right under it
+    // (error text, password strength), not only the text line.
+    val bringIntoView = remember { BringIntoViewRequester() }
+    var fieldSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    LaunchedEffect(isFocused) {
+        if (isFocused) {
+            delay(320)
+            val extra = with(density) { (if (isPassword) 136.dp else 28.dp).toPx() }
+            bringIntoView.bringIntoView(
+                Rect(0f, 0f, fieldSize.width.toFloat(), fieldSize.height + extra)
+            )
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .onSizeChanged { fieldSize = it }
+            .bringIntoViewRequester(bringIntoView)
+    ) {
         Text(
             text = label,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
             color = palette.title,
             modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
         )
@@ -402,12 +488,12 @@ fun AfroAuthTextField(
             border = BorderStroke(if (isFocused || hasError) 1.4.dp else 1.dp, borderColor),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(56.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp),
+                    .padding(start = 18.dp, end = if (isPassword) 6.dp else 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (leadingIconRes != null) {
@@ -427,8 +513,8 @@ fun AfroAuthTextField(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal,
                             color = palette.placeholder,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -440,11 +526,11 @@ fun AfroAuthTextField(
                         singleLine = true,
                         textStyle = TextStyle(
                             fontFamily = NexaFontFamily,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
                             color = palette.title
                         ),
-                        cursorBrush = SolidColor(AfroOrange),
+                        cursorBrush = SolidColor(accent),
                         visualTransformation = if (isPassword && !passwordVisible) {
                             PasswordVisualTransformation()
                         } else {
@@ -479,7 +565,7 @@ fun AfroAuthTextField(
                 if (isPassword) {
                     IconButton(
                         onClick = { passwordVisible = !passwordVisible },
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
                             painter = painterResource(
@@ -547,7 +633,7 @@ fun PasswordStrengthIndicator(
             targetValue = when (strength) {
                 PasswordStrength.WEAK -> LikeRed
                 PasswordStrength.MEDIUM -> StarGold
-                PasswordStrength.STRONG -> AfroCrimson
+                PasswordStrength.STRONG -> afroReadableAccent()
                 PasswordStrength.EMPTY -> palette.border
             },
             animationSpec = tween(220),
@@ -702,6 +788,7 @@ fun AfroAuthPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = rememberAuthPalette(isAfroDarkTheme())
     val haptics = rememberAfroHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -716,11 +803,11 @@ fun AfroAuthPrimaryButton(
 
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = if (enabled) AfroOrange else AfroOrange.copy(alpha = 0.45f),
+        color = if (enabled) AfroOrange else palette.subtleSurface,
         shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -750,10 +837,9 @@ fun AfroAuthPrimaryButton(
                 } else {
                     Text(
                         text = text,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.1.sp
+                        color = if (enabled) Color.White else palette.muted,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -785,10 +871,10 @@ fun AfroGoogleAuthButton(
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        border = BorderStroke(1.dp, palette.border),
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -828,8 +914,8 @@ fun AfroGoogleAuthButton(
                         Text(
                             text = text,
                             color = Color(0xFF111111),
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -861,6 +947,38 @@ fun AuthOrDivider(
         HorizontalDivider(
             modifier = Modifier.weight(1f),
             color = palette.border
+        )
+    }
+}
+
+/** Closing line of an auth page: a question and the link to the other page. */
+@Composable
+fun AuthSwitchRow(
+    question: String,
+    action: String,
+    palette: AuthPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ExpressivePillShape)
+            .afroSpringClickable(
+                pressedScale = 0.97f,
+                haptic = AfroHapticKind.NAVIGATION,
+                onClick = onClick
+            )
+            .height(48.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = question, fontSize = 15.sp, color = palette.muted)
+        Text(
+            text = action,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = afroReadableAccent()
         )
     }
 }
