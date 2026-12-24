@@ -1,5 +1,8 @@
 package com.afrocuisto.app.ui.components
 
+import com.afrocuisto.app.ui.theme.afroScrim
+import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceVariant
+import com.afrocuisto.app.ui.theme.LikeRed
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import com.afrocuisto.app.ui.components.AutoFitButtonText
@@ -90,7 +93,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val NotifEmerald = Color(0xFFA30006)
+private val NotifEmerald: Color get() = LikeRed
 private val NotifDanger = Color(0xFFEF4444)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +123,7 @@ fun AppNotificationBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = sheetBg,
-        scrimColor = Color(0xFF0F172A).copy(alpha = 0.45f)
+        scrimColor = afroScrim()
     ) {
         Column(
             modifier = Modifier
@@ -382,7 +385,7 @@ private fun SwipeableNotificationCard(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .background(if (isDark) Color(0xFF1A1E28) else Color(0xFFF1F5F9))
+                            .background(if (isDark) md_theme_dark_surfaceVariant else Color(0xFFF1F5F9))
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         contentAlignment = if (swipingRight) Alignment.CenterStart else Alignment.CenterEnd
                     ) {

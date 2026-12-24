@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown } from './SolarIcons';
+import { Check, ChevronDown, Search } from './SolarIcons';
 
 export interface AdminSelectOption {
     value: string;
@@ -16,14 +16,22 @@ interface AdminSelectProps {
     triggerStyle?: React.CSSProperties;
 }
 
+/** Au-delà, la liste s’ouvre avec un champ de recherche. */
+const SEARCH_FROM = 10;
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export function AdminSelect({ ariaLabel, value, options, onChange, style, triggerStyle }: AdminSelectProps) {
     const generatedId = useId();
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(() => Math.max(0, options.findIndex(option => option.value === value)));
+    const [query, setQuery] = useState('');
+    const searchable = options.length > SEARCH_FROM;
+    const shown = query ? options.filter(option => plain(option.label).includes(plain(query.trim()))) : options;
     const [menuPosition, setMenuPosition] = useState<React.CSSProperties | null>(null);
     const rootRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    const searchRef = useRef<HTMLInputElement>(null);
     const selectedOption = options.find(option => option.value === value) || options[0] || { value: '', label: 'Sélectionner...' };
 
     useEffect(() => {
@@ -45,15 +53,16 @@ export function AdminSelect({ ariaLabel, value, options, onChange, style, trigge
             const rect = triggerRef.current?.getBoundingClientRect();
             if (!rect) return;
 
-            const menuHeight = Math.min(260, options.length * 36 + 10);
+            const menuHeight = Math.min(300, options.length * 38 + 14 + (searchable ? 46 : 0));
             const spaceBelow = window.innerHeight - rect.bottom;
             const openAbove = spaceBelow < menuHeight + 12 && rect.top > spaceBelow;
             setMenuPosition({
                 position: 'fixed',
-                top: openAbove ? Math.max(8, rect.top - menuHeight - 6) : rect.bottom + 6,
-                left: rect.left,
-                width: rect.width,
-                zIndex: 1000,
+                ...(openAbove ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
+                left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 180) - 8)),
+                width: Math.max(rect.width, 180),
+                maxHeight: Math.min(300, (openAbove ? rect.top : spaceBelow) - 14),
+                zIndex: 1200,
             });
         };
 
@@ -64,36 +73,59 @@ export function AdminSelect({ ariaLabel, value, options, onChange, style, trigge
             window.removeEventListener('resize', updateMenuPosition);
             window.removeEventListener('scroll', updateMenuPosition, true);
         };
-    }, [isOpen, options.length]);
+    }, [isOpen, options.length, searchable]);
 
-    const chooseOption = (index: number) => {
-        onChange(options[index].value);
-        setActiveIndex(index);
-        setIsOpen(false);
+    const ready = isOpen && !!menuPosition;
+    useEffect(() => {
+        if (ready) searchRef.current?.focus({ preventScroll: true });
+    }, [ready]);
+
+    // L’option active reste visible, à l’ouverture comme au clavier.
+    useEffect(() => {
+        if (ready) menuRef.current?.querySelector('.admin-select-option.is-active')?.scrollIntoView({ block: 'nearest' });
+    }, [ready, activeIndex, query]);
+
+    const open = () => {
+        setQuery('');
+        setActiveIndex(Math.max(0, options.findIndex(option => option.value === value)));
+        setIsOpen(true);
     };
 
-    const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const close = () => {
+        setIsOpen(false);
+        if (searchable) triggerRef.current?.focus();
+    };
+
+    const chooseOption = (index: number) => {
+        if (!shown[index]) return;
+        onChange(shown[index].value);
+        close();
+    };
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+        const typing = event.target === searchRef.current;
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             if (!isOpen) {
-                setActiveIndex(Math.max(0, options.findIndex(option => option.value === value)));
-                setIsOpen(true);
+                open();
                 return;
             }
             const direction = event.key === 'ArrowDown' ? 1 : -1;
-            setActiveIndex(index => (index + direction + options.length) % options.length);
-        } else if (event.key === 'Home' && isOpen) {
+            if (shown.length) setActiveIndex(index => (index + direction + shown.length) % shown.length);
+        } else if (event.key === 'Home' && isOpen && !typing) {
             event.preventDefault();
             setActiveIndex(0);
-        } else if (event.key === 'End' && isOpen) {
+        } else if (event.key === 'End' && isOpen && !typing) {
             event.preventDefault();
-            setActiveIndex(options.length - 1);
-        } else if ((event.key === 'Enter' || event.key === ' ') && isOpen) {
+            setActiveIndex(shown.length - 1);
+        } else if ((event.key === 'Enter' || (event.key === ' ' && !typing)) && isOpen) {
             event.preventDefault();
             chooseOption(activeIndex);
         } else if (event.key === 'Escape' && isOpen) {
             event.preventDefault();
-            setIsOpen(false);
+            close();
+        } else if (event.key === 'Tab' && isOpen) {
+            close();
         }
     };
 
@@ -111,8 +143,7 @@ export function AdminSelect({ ariaLabel, value, options, onChange, style, trigge
                 aria-controls={`${generatedId}-options`}
                 aria-activedescendant={isOpen ? `${generatedId}-option-${activeIndex}` : undefined}
                 onClick={() => {
-                    if (!isOpen) setActiveIndex(Math.max(0, options.findIndex(option => option.value === value)));
-                    setIsOpen(open => !open);
+                    if (isOpen) close(); else open();
                 }}
                 onKeyDown={handleKeyDown}
             >
@@ -121,7 +152,24 @@ export function AdminSelect({ ariaLabel, value, options, onChange, style, trigge
             </button>
             {isOpen && menuPosition && createPortal(
                 <div ref={menuRef} id={`${generatedId}-options`} className="admin-select-menu" style={menuPosition} role="listbox" aria-label={ariaLabel}>
-                    {options.map((option, index) => (
+                    {searchable && (
+                        <label className="admin-select-search">
+                            <Search size={15} />
+                            <input
+                                ref={searchRef}
+                                type="text"
+                                value={query}
+                                placeholder="Rechercher"
+                                aria-label="Rechercher dans la liste"
+                                aria-controls={`${generatedId}-options`}
+                                aria-activedescendant={shown.length ? `${generatedId}-option-${activeIndex}` : undefined}
+                                onChange={event => { setQuery(event.target.value); setActiveIndex(0); }}
+                                onKeyDown={handleKeyDown}
+                            />
+                        </label>
+                    )}
+                    {!shown.length && <p className="admin-select-none">Aucun résultat</p>}
+                    {shown.map((option, index) => (
                         <button
                             key={option.value || 'empty-option'}
                             id={`${generatedId}-option-${index}`}
@@ -134,7 +182,8 @@ export function AdminSelect({ ariaLabel, value, options, onChange, style, trigge
                             onMouseDown={event => event.preventDefault()}
                             onClick={() => chooseOption(index)}
                         >
-                            {option.label}
+                            <span>{option.label}</span>
+                            {value === option.value && <Check size={16} />}
                         </button>
                     ))}
                 </div>,

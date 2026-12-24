@@ -16,30 +16,31 @@ import { supabase, supabaseAdmin } from '../lib/supabase'; // Client pour commun
 import { Plus, Edit2, Trash2, Search, RefreshCw, ChefHat, Clock, MapPin, Filter, X, Sparkles, Database } from '../components/SolarIcons'; // Collection d'icônes
 import { Link, useSearchParams } from 'react-router-dom'; // Outils de navigation
 import { RecipeAIWizard } from '../components/RecipeAIWizard';
+import { confirmAction, notify } from '../lib/dialogs';
 import { AdminSelect } from '../components/AdminSelect';
 import { seedDemoRecipesAndSections } from '../lib/seedRecipes';
 
 // Définition des catégories avec leurs couleurs pour l'affichage
 const CATEGORIES = [
-    { value: "Pâtes et Céréales (Wɔ̌)", label: "Pâtes & Céréales", color: '#d97706', bg: '#fef3c7' },
-    { value: "Sauces (Nùsúnnú)", label: "Sauces", color: '#059669', bg: '#d1fae5' },
-    { value: "Plats de Résistance & Ragoûts", label: "Plats de résistance", color: '#dc2626', bg: '#fee2e2' },
-    { value: "Protéines & Grillades", label: "Grillades", color: '#7c3aed', bg: '#ede9fe' },
-    { value: "Street Food & Snacks (Amuse-bouche)", label: "Street Food", color: '#0891b2', bg: '#e0f2fe' },
+    { value: "Pâtes et Céréales (Wɔ̌)", label: "Pâtes & Céréales", color: 'var(--warning)', bg: 'var(--warning-soft)' },
+    { value: "Sauces (Nùsúnnú)", label: "Sauces", color: 'var(--success)', bg: 'var(--success-soft)' },
+    { value: "Plats de Résistance & Ragoûts", label: "Plats de résistance", color: 'var(--danger)', bg: 'var(--danger-soft)' },
+    { value: "Protéines & Grillades", label: "Grillades", color: 'var(--info)', bg: 'var(--info-soft)' },
+    { value: "Street Food & Snacks (Amuse-bouche)", label: "Street Food", color: 'var(--info)', bg: 'var(--info-soft)' },
     { value: "Boissons & Douceurs", label: "Boissons", color: '#db2777', bg: '#fce7f3' },
     { value: "Condiments & Accompagnements", label: "Condiments", color: '#65a30d', bg: '#ecfccb' },
 ];
 
 // Styles pour les badges de difficulté
 const DIFFICULTY_META: Record<string, { color: string; bg: string }> = {
-    'Facile': { color: '#059669', bg: '#d1fae5' },
-    'Moyen': { color: '#d97706', bg: '#fef3c7' },
-    'Difficile': { color: '#dc2626', bg: '#fee2e2' },
+    'Facile': { color: 'var(--text-secondary)', bg: 'var(--fill)' },
+    'Moyen': { color: 'var(--text-secondary)', bg: 'var(--fill)' },
+    'Difficile': { color: 'var(--text-secondary)', bg: 'var(--fill)' },
 };
 
 // Fonction utilitaire pour trouver le style d'une catégorie
 function getCategoryMeta(cat: string) {
-    return CATEGORIES.find(c => c.value === cat) || { label: cat, color: '#6b7280', bg: '#f3f4f6' };
+    return CATEGORIES.find(c => c.value === cat) || { label: cat, color: 'var(--text-muted)', bg: 'var(--fill)' };
 }
 
 // Composant principal de la page
@@ -58,14 +59,14 @@ export function RecipesList() {
     const [seeding, setSeeding] = useState(false);
 
     async function handleSeedDemo() {
-        if (!window.confirm('Importer les 6 recettes de démonstration et les sections initiales dans Supabase ?')) return;
+        if (!await confirmAction({ title: 'Importer les exemples ?', message: '6 recettes de démonstration et les sections de départ seront ajoutées à la base.', confirmLabel: 'Importer' })) return;
         setSeeding(true);
         try {
             await seedDemoRecipesAndSections();
             await fetchRecipes();
-            alert('Recettes et sections de démonstration importées avec succès !');
+            notify('Recettes et sections de démonstration importées.');
         } catch (err: any) {
-            alert('Erreur lors de l’import : ' + (err?.message || err));
+            notify('Import impossible : ' + (err?.message || err), 'error');
         } finally {
             setSeeding(false);
         }
@@ -112,7 +113,7 @@ export function RecipesList() {
 
     // Fonction de suppression d'une recette
     async function handleDelete(id: string) {
-        if (!window.confirm('Supprimer cette recette ?')) return;
+        if (!await confirmAction({ title: 'Supprimer cette recette ?', message: 'Elle disparaîtra aussi de l’app. Cette action est définitive.', confirmLabel: 'Supprimer', danger: true })) return;
         setDeletingId(id);
         try {
             const { error } = await supabaseAdmin.from('recipes').delete().eq('id', id);
@@ -121,7 +122,7 @@ export function RecipesList() {
             setRecipes(prev => prev.filter(r => r.id !== id));
         } catch (err) {
             console.error('Failed to delete:', err);
-            alert('Erreur lors de la suppression.');
+            notify('La recette n’a pas pu être supprimée.', 'error');
         } finally {
             setDeletingId(null);
         }
@@ -149,9 +150,7 @@ export function RecipesList() {
             {/* En-tête de la page */}
             <div className="flex-responsive" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '12px' }}>
                 <div>
-                    <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '13.5px', fontWeight: 500 }}>
-                        Gérez les plats, fiches techniques et spécialités culinaires
-                    </p>
+                    <p className="page-lede">Les plats publiés dans l’app, leurs fiches et leurs photos.</p>
                 </div>
                 {/* Boutons d'action */}
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -168,27 +167,15 @@ export function RecipesList() {
                         onClick={handleSeedDemo}
                         disabled={seeding}
                         className="btn btn-secondary"
-                        style={{
-                            borderRadius: '999px', padding: '8px 15px',
-                            fontSize: '12.5px', height: '36px',
-                        }}
                         title="Importer les recettes de démonstration dans Supabase"
                     >
-                        <Database size={14} /> {seeding ? 'Import...' : 'Importer démo'}
+                        <Database size={14} /> {seeding ? 'Import…' : 'Importer la démo'}
                     </button>
                     <button
                         onClick={() => setShowAIWizard(true)}
-                        style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '7px',
-                            background: 'var(--primary)',
-                            color: '#fff', border: 'none',
-                            borderRadius: '999px', padding: '8px 16px',
-                            height: '36px',
-                            fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
-                            boxShadow: 'var(--shadow-primary)',
-                        }}
+                        className="btn btn-outline-primary"
                     >
-                        <Sparkles size={15} /> Générer par IA
+                        <Sparkles size={16} /> Générer avec l’IA
                     </button>
                 </div>
             </div>
@@ -196,21 +183,16 @@ export function RecipesList() {
             {/* Barre de statistiques (Chiffres clés) */}
             <div className="grid-responsive-stats">
                 {[
-                    { label: 'Total recettes', value: recipes.length, icon: ChefHat, color: '#e87424', bg: 'rgba(232, 116, 36, 0.12)' },
-                    { label: 'Résultats', value: filteredRecipes.length, icon: Search, color: '#6f7c2b', bg: 'rgba(111, 124, 43, 0.12)' },
-                    { label: 'Catégories', value: [...new Set(recipes.map(r => r.category).filter(Boolean))].length, icon: Filter, color: '#e89b24', bg: 'rgba(232, 155, 36, 0.14)' },
-                    { label: 'Régions', value: [...new Set(recipes.map(r => r.region).filter(Boolean))].length, icon: MapPin, color: 'var(--text-secondary)', bg: 'var(--surface-muted)' },
+                    { label: 'Total recettes', value: recipes.length, icon: ChefHat, color: 'var(--text-secondary)', bg: 'var(--fill)' },
+                    { label: 'Résultats', value: filteredRecipes.length, icon: Search, color: 'var(--text-secondary)', bg: 'var(--fill)' },
+                    { label: 'Catégories', value: [...new Set(recipes.map(r => r.category).filter(Boolean))].length, icon: Filter, color: 'var(--text-secondary)', bg: 'var(--fill)' },
+                    { label: 'Régions', value: [...new Set(recipes.map(r => r.region).filter(Boolean))].length, icon: MapPin, color: 'var(--text-secondary)', bg: 'var(--fill)' },
                 ].map(stat => {
                     const Icon = stat.icon;
                     return (
-                        <div key={stat.label} style={{ ...cardStyle, padding: '15px 18px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <div style={{ width: '38px', height: '38px', borderRadius: '11px', background: stat.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <Icon size={17} color={stat.color} />
-                            </div>
-                            <div>
-                                <p style={{ margin: 0, fontSize: '21px', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1 }}>{stat.value}</p>
-                                <p style={{ margin: '4px 0 0', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>{stat.label}</p>
-                            </div>
+                        <div key={stat.label} className="stat-tile">
+                            <span className="stat-tile-label"><Icon size={15} />{stat.label}</span>
+                            <span className="stat-tile-value">{stat.value}</span>
                         </div>
                     );
                 })}
@@ -219,7 +201,7 @@ export function RecipesList() {
             {/* Barre de filtres (Recherche et Sélecteurs) */}
             <div className="flex-responsive" style={{ ...cardStyle, padding: '16px 20px', marginBottom: '20px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <div style={{ flex: '1 1 100%', minWidth: '220px', position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <Search size={16} color="#9ca3af" style={{ position: 'absolute', left: '13px' }} />
+                    <Search size={16} color="var(--text-faint)" style={{ position: 'absolute', left: '13px' }} />
                     <input
                         type="text"
                         placeholder="Rechercher par nom ou région..."
@@ -259,8 +241,8 @@ export function RecipesList() {
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: '6px',
                             padding: '0 14px', height: '42px', borderRadius: '12px',
-                            background: '#fee2e2', border: 'none', cursor: 'pointer',
-                            fontSize: '12px', fontWeight: 700, color: '#ef4444',
+                            background: 'var(--danger-soft)', border: 'none', cursor: 'pointer',
+                            fontSize: '12px', fontWeight: 600, color: 'var(--danger)',
                         }}
                     >
                         <X size={14} /> Effacer
@@ -276,7 +258,7 @@ export function RecipesList() {
                         {[1, 2, 3, 4, 5].map(i => (
                             <div key={i} style={{
                                 height: '72px', borderRadius: '14px',
-                                background: 'linear-gradient(90deg, #f3f4f6 0%, #e5e7eb 50%, #f3f4f6 100%)',
+                                background: 'linear-gradient(90deg, var(--fill) 0%, var(--border) 50%, var(--fill) 100%)',
                                 backgroundSize: '200% 100%', animation: 'shimmer 1.5s infinite',
                             }} />
                         ))}
@@ -287,7 +269,7 @@ export function RecipesList() {
                         <div style={{ width: '60px', height: '60px', background: 'var(--surface-muted)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
                             <ChefHat size={28} color="var(--text-muted)" />
                         </div>
-                        <p style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>Aucune recette trouvée</p>
+                        <p style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--text-main)' }}>Aucune recette trouvée</p>
                         <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--text-muted)' }}>Modifiez vos filtres ou ajoutez une nouvelle recette.</p>
                     </div>
                 ) : (
@@ -303,7 +285,7 @@ export function RecipesList() {
                             borderBottom: '1px solid var(--border)',
                         }}>
                             {['Image', 'Nom', 'Région', 'Catégorie', 'Difficulté', 'Actions'].map(h => (
-                                <span key={h} style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{h}</span>
+                                <span key={h} style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>{h}</span>
                             ))}
                         </div>
 
@@ -349,13 +331,13 @@ export function RecipesList() {
 
                                         {/* Colonne 2 : Nom et Temps de préparation */}
                                         <div style={{ minWidth: 0 }}>
-                                            <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                            <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                 {recipe.name}
                                             </p>
                                             {recipe.prep_time && (
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px' }}>
                                                     <Clock size={11} color="var(--text-muted)" />
-                                                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>{recipe.prep_time}</span>
+                                                    <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 500 }}>{recipe.prep_time}</span>
                                                 </div>
                                             )}
                                         </div>
@@ -377,7 +359,7 @@ export function RecipesList() {
                                             <span
                                                 title={catMeta.label || recipe.category || '—'}
                                                 style={{
-                                                    display: 'inline-block', fontSize: '10.5px', fontWeight: 700,
+                                                    display: 'inline-block', fontSize: '12px', fontWeight: 600,
                                                     color: 'var(--text-secondary)', background: 'var(--surface-muted)',
                                                     border: '1px solid var(--border)',
                                                     borderRadius: '999px', padding: '4px 10px',
@@ -393,7 +375,7 @@ export function RecipesList() {
                                         <div>
                                             {recipe.difficulty ? (
                                                 <span style={{
-                                                    display: 'inline-block', fontSize: '10.5px', fontWeight: 700,
+                                                    display: 'inline-block', fontSize: '12px', fontWeight: 600,
                                                     color: diffMeta.color, background: diffMeta.bg,
                                                     borderRadius: '999px', padding: '4px 10px',
                                                 }}>
@@ -405,34 +387,18 @@ export function RecipesList() {
                                         </div>
 
                                         {/* Colonne 6 : Boutons Modifier / Supprimer */}
-                                        <div style={{ display: 'flex', gap: '6px' }}>
-                                            <Link
-                                                to={`/recipes/edit/${recipe.id}`}
-                                                style={{
-                                                    width: '34px', height: '34px', borderRadius: '10px',
-                                                    background: 'var(--surface-hover)', border: '1px solid var(--border)',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    color: 'var(--text-secondary)', textDecoration: 'none', transition: 'all 0.15s',
-                                                }}
-                                                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-muted)'; }}
-                                                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'var(--surface-hover)'; }}
-                                            >
-                                                <Edit2 size={14} />
+                                        <div className="row-actions">
+                                            <Link to={`/recipes/edit/${recipe.id}`} className="row-action" title="Modifier" aria-label={`Modifier ${recipe.name}`}>
+                                                <Edit2 size={16} />
                                             </Link>
                                             <button
                                                 onClick={() => handleDelete(recipe.id)}
                                                 disabled={isDeleting}
-                                                style={{
-                                                    width: '34px', height: '34px', borderRadius: '10px',
-                                                    background: 'rgba(217, 72, 59, 0.12)', border: '1px solid rgba(217, 72, 59, 0.25)',
-                                                    cursor: 'pointer', color: 'var(--danger)',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    transition: 'all 0.15s',
-                                                }}
-                                                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217, 72, 59, 0.22)'; }}
-                                                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217, 72, 59, 0.12)'; }}
+                                                className="row-action is-danger"
+                                                title="Supprimer"
+                                                aria-label={`Supprimer ${recipe.name}`}
                                             >
-                                                <Trash2 size={14} />
+                                                <Trash2 size={16} />
                                             </button>
                                         </div>
                                     </div>

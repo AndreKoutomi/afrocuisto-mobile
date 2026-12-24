@@ -1,5 +1,19 @@
 package com.afrocuisto.app.ui.components
 
+import com.afrocuisto.app.ui.i18n.tr
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import androidx.compose.foundation.BorderStroke
@@ -29,7 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,7 +88,6 @@ fun EditorialPageHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = tween(durationMillis = 220))
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)
     ) {
         Row(
@@ -109,14 +121,13 @@ fun EditorialPageHeader(
         }
 
         if (content != null) {
-            Spacer(modifier = Modifier.height(14.dp))
             content()
         }
     }
 }
 
 /**
- * Shared 44.dp #FFFFFF / 12.dp-radius input bar matching the Recipes search bar.
+ * Shared 46.dp #FFFFFF / 23.dp-radius input bar matching the Home header search bar.
  */
 @Composable
 fun EditorialSearchBar(
@@ -125,7 +136,8 @@ fun EditorialSearchBar(
     placeholder: String,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = Icons.Default.Search,
-    shape: Shape = RoundedCornerShape(20.dp)
+    shape: Shape = RoundedCornerShape(23.dp),
+    focusRequester: FocusRequester? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = isAfroDarkTheme()
@@ -134,14 +146,14 @@ fun EditorialSearchBar(
     val placeholderColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF94A3B8)
     var isFocused by remember { mutableStateOf(false) }
     val animatedBorderColor by animateColorAsState(
-        targetValue = if (isFocused) AfroOrange.copy(alpha = 0.7f) else borderStrokeColor,
+        targetValue = if (isFocused) afroReadableAccent().copy(alpha = 0.7f) else borderStrokeColor,
         label = "editorialSearchBorder"
     )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp),
+            .height(46.dp),
         shape = shape,
         color = if (isDark) colorScheme.surface else Color.White,
         border = BorderStroke(1.dp, animatedBorderColor)
@@ -182,9 +194,10 @@ fun EditorialSearchBar(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium
                     ),
-                    cursorBrush = SolidColor(AfroOrange),
+                    cursorBrush = SolidColor(afroReadableAccent()),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                         .onFocusChanged { isFocused = it.isFocused }
                 )
             }
@@ -202,5 +215,76 @@ fun EditorialSearchBar(
                 )
             }
         }
+    }
+}
+
+/** Round button that opens the search field of a page and turns into its close button. */
+@Composable
+fun EditorialSearchButton(
+    open: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 42.dp,
+    container: Color = if (isAfroDarkTheme()) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFF1EEF0),
+    content: Color = if (isAfroDarkTheme()) MaterialTheme.colorScheme.onSurface else Color(0xFF4A444E),
+    activeContainer: Color = if (isAfroDarkTheme()) MaterialTheme.colorScheme.onSurface else Color(0xFF16131A),
+    activeContent: Color = if (isAfroDarkTheme()) MaterialTheme.colorScheme.surface else Color.White
+) {
+    val background by animateColorAsState(if (open) activeContainer else container, tween(200), label = "searchButtonBg")
+    Box(
+        modifier = modifier
+            .size(size)
+            .afroSpringClickable(pressedScale = 0.88f, haptic = AfroHapticKind.SELECTION, onClick = onToggle)
+            .clip(CircleShape)
+            .background(background),
+        contentAlignment = Alignment.Center
+    ) {
+        AnimatedContent(
+            targetState = open,
+            transitionSpec = { (fadeIn(tween(160)) + scaleIn(tween(200), 0.7f)) togetherWith (fadeOut(tween(110)) + scaleOut(tween(160), 0.7f)) },
+            label = "searchButtonIcon"
+        ) { isOpen ->
+            Icon(
+                imageVector = if (isOpen) Icons.Default.Close else Icons.Default.Search,
+                contentDescription = if (isOpen) tr("Fermer la recherche", "Close search", "Cerrar la búsqueda")
+                else tr("Rechercher", "Search", "Buscar"),
+                tint = if (isOpen) activeContent else content,
+                modifier = Modifier.size(size / 2)
+            )
+        }
+    }
+}
+
+/** Search field revealed by [EditorialSearchButton]: takes the focus, and Back closes it. */
+@Composable
+fun EditorialSearchReveal(
+    open: Boolean,
+    value: String,
+    onValueChange: (String) -> Unit,
+    onClose: () -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    topSpacing: Dp = 12.dp,
+    bottomSpacing: Dp = 0.dp
+) {
+    BackHandler(enabled = open) {
+        onValueChange("")
+        onClose()
+    }
+    AnimatedVisibility(
+        visible = open,
+        enter = expandVertically(tween(260, easing = AfroSpatialEasing)) + fadeIn(tween(200)),
+        exit = shrinkVertically(tween(220, easing = AfroSpatialEasing)) + fadeOut(tween(140)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        EditorialSearchBar(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = placeholder,
+            focusRequester = focus,
+            modifier = Modifier.padding(top = topSpacing, bottom = bottomSpacing)
+        )
     }
 }

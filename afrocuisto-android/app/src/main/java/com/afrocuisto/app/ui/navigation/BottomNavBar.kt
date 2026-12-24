@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.navigation
 
+import androidx.compose.material3.MaterialTheme
+import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -65,8 +67,12 @@ fun CustomBottomNavBar(
 ) {
     val haptics = rememberAfroHaptics()
 
-    val surfaceColor = AfroBurgundy
-    val dividerColor = Color.White.copy(alpha = 0.16f)
+    // Light mode keeps the burgundy bar; in dark mode the brand moves to the selected pill.
+    val isDark = isAfroDarkTheme()
+    val surfaceColor = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else AfroBurgundy
+    val dividerColor = if (isDark) MaterialTheme.colorScheme.outlineVariant else Color.White.copy(alpha = 0.16f)
+    val pillColor = if (isDark) AfroBurgundy else Color.White
+    val onPillColor = if (isDark) Color.White else AfroBurgundy
     val activeColor = Color.White
     val inactiveColor = Color.White.copy(alpha = 0.68f)
 
@@ -199,13 +205,13 @@ fun CustomBottomNavBar(
                                 ) { count ->
                                     Box(
                                         modifier = Modifier
-                                            .background(Color.White, CircleShape)
+                                            .background(pillColor, CircleShape)
                                             .padding(horizontal = 4.5.dp, vertical = 1.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = if (count > 99) "99+" else "$count",
-                                            color = AfroBurgundy,
+                                            color = onPillColor,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             lineHeight = 10.sp
@@ -226,11 +232,11 @@ fun CustomBottomNavBar(
                             else -> item.title
                         }
                         val labelPillColor by animateColorAsState(
-                            targetValue = if (selected) Color.White else Color.Transparent,
+                            targetValue = if (selected) pillColor else Color.Transparent,
                             label = "navLabelPillBg"
                         )
                         val labelTextColor by animateColorAsState(
-                            targetValue = if (selected) AfroBurgundy else inactiveColor,
+                            targetValue = if (selected) onPillColor else inactiveColor,
                             label = "navLabelTextColor"
                         )
                         Box(

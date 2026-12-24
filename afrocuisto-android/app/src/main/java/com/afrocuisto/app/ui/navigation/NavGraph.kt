@@ -1,5 +1,20 @@
 package com.afrocuisto.app.ui.navigation
 
+import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceContainerHighest
+import com.afrocuisto.app.ui.components.AccountProfileSkeleton
+import com.afrocuisto.app.ui.components.AfroDeferredScreen
+import com.afrocuisto.app.ui.components.AiChefSkeleton
+import com.afrocuisto.app.ui.components.CategoryRecipesSkeleton
+import com.afrocuisto.app.ui.components.CommunitySkeleton
+import com.afrocuisto.app.ui.components.FavoritesSkeleton
+import com.afrocuisto.app.ui.components.HomeSkeleton
+import com.afrocuisto.app.ui.components.KidsSkeleton
+import com.afrocuisto.app.ui.components.MarketSkeleton
+import com.afrocuisto.app.ui.components.MealPlannerSkeleton
+import com.afrocuisto.app.ui.components.ProfileSkeleton
+import com.afrocuisto.app.ui.components.RecipeDetailSkeleton
+import com.afrocuisto.app.ui.components.RecipeListSkeleton
+import androidx.compose.animation.EnterExitState
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import android.net.Uri
@@ -10,7 +25,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +75,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -91,7 +107,10 @@ import com.afrocuisto.app.data.repository.UserPreferencesRepository
 import com.afrocuisto.app.data.repository.UserPreferencesState
 import com.afrocuisto.app.service.CookingTimerService
 import com.afrocuisto.app.ui.components.AdaptiveCenteredContainer
-import com.afrocuisto.app.ui.components.AiModeLiquidPortalOverlay
+import com.afrocuisto.app.ui.components.LocalMagicPortal
+import com.afrocuisto.app.ui.components.MagicPortalOverlay
+import com.afrocuisto.app.ui.components.MagicPortalState
+import androidx.compose.runtime.CompositionLocalProvider
 import com.afrocuisto.app.ui.components.ConnectivityBanner
 import com.afrocuisto.app.ui.components.InteractiveTimerPill
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
@@ -108,6 +127,7 @@ import com.afrocuisto.app.ui.screens.home.HomeScreen
 import com.afrocuisto.app.ui.screens.kids.KidsRecipesScreen
 import com.afrocuisto.app.ui.screens.market.MarketScreen
 import com.afrocuisto.app.ui.screens.profile.ProfileScreen
+import com.afrocuisto.app.ui.screens.profile.UserProfileDetailScreen
 import com.afrocuisto.app.ui.screens.recipe.CategoryRecipesScreen
 import com.afrocuisto.app.ui.screens.recipe.RecipeDetailScreen
 import com.afrocuisto.app.ui.screens.recipe.MealPlannerScreen
@@ -117,6 +137,7 @@ import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import com.afrocuisto.app.ui.i18n.tr
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -289,35 +310,33 @@ fun NavGraph(
     }
 
     var isAiChefOpen by rememberSaveable { mutableStateOf(false) }
+    var aiChefOpenedByRestore by remember { mutableStateOf(isAiChefOpen) }
     var keepAiPortalMounted by remember { mutableStateOf(false) }
-    var aiChefAnchorRect by remember { mutableStateOf<Rect?>(null) }
-    val aiPortalAnim = remember { Animatable(if (isAiChefOpen) 1f else 0f) }
+    val magicPortal = remember { MagicPortalState() }
 
     LaunchedEffect(isAiChefOpen) {
+        magicPortal.isOpen = isAiChefOpen
         if (isAiChefOpen) {
+            val restored = aiChefOpenedByRestore
+            aiChefOpenedByRestore = false
             keepAiPortalMounted = true
-            aiPortalAnim.snapTo(0f)
-            // Wait two vsync frames for initial AiChef composition before starting slow liquid spring
-            repeat(2) { withFrameNanos { } }
-            aiPortalAnim.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.72f,
-                    stiffness = 78f
-                )
-            )
+            if (restored) {
+                magicPortal.progress.snapTo(1f)
+            } else {
+                // Opened without having been prepared by the pill: let the page compose first.
+                if (!magicPortal.isPrepared) repeat(2) { withFrameNanos { } }
+                launch { magicPortal.tremble(haptics) }
+                magicPortal.open()
+            }
+            magicPortal.isPrepared = false
         } else if (keepAiPortalMounted) {
-            aiPortalAnim.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = 0.86f,
-                    stiffness = 140f
-                )
-            )
+            magicPortal.close()
+            // The pill is back; release the page once it is at rest, away from the motion.
+            delay(160L)
             keepAiPortalMounted = false
+            magicPortal.anchor = null
         }
     }
-
     fun closeRecipeDetail(withHaptic: Boolean = true) {
         dismissKeyboard()
         if (withHaptic) haptics.navigationTap()
@@ -334,7 +353,7 @@ fun NavGraph(
     fun openAiChef(anchorRect: Rect? = null) {
         dismissKeyboard()
         haptics.navigationTap()
-        aiChefAnchorRect = anchorRect
+        if (anchorRect == null) magicPortal.anchor = null
         isAiChefOpen = true
     }
 
@@ -442,8 +461,11 @@ fun NavGraph(
         }
     }
 
+    // Without a splash, mount the main scaffold right away. With the splash, SplashScreen mounts it
+    // once its intro animation is done (onIntroFinished), so the heavy first composition of Home
+    // doesn't freeze the logo animation; the 3-dot loader covers that loading time.
     LaunchedEffect(Unit) {
-        if (!mountMainScaffold) {
+        if (!mountMainScaffold && !showSplash) {
             delay(180L)
             mountMainScaffold = true
         }
@@ -463,7 +485,6 @@ fun NavGraph(
     val isRecipeDetailOpen = activeRecipeId != null
 
     val isDarkSystemBarRoute = showSplash ||
-        isAiChefOpen ||
         currentRoute == Screen.Login.route ||
         currentRoute == Screen.Register.route
     LaunchedEffect(isDarkSystemBarRoute) {
@@ -521,11 +542,16 @@ fun NavGraph(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { }
+                    // Stepping back is a matter of drawing only. As a layer transform, it would make
+                    // every element of the page work out its position again at each frame.
+                    .drawWithContent {
+                        // Fully covered by the Frigo Magique page: nothing to render.
+                        if (!magicPortal.coversScreen) {
+                            scale(1f - 0.055f * magicPortal.depth()) { this@drawWithContent.drawContent() }
+                        }
+                    }
                     .graphicsLayer {
-                        val p = aiPortalAnim.value.coerceIn(0f, 1f)
-                        val s = 1f - 0.045f * p
-                        scaleX = s
-                        scaleY = s
                         translationX = -recipeOverlayParallax * size.width * 0.22f
                     }
             ) {
@@ -581,90 +607,103 @@ fun NavGraph(
                 ) {
                     composable(Screen.Home.route) {
                         Box(tabScreenModifier) {
-                            HomeScreen(
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                },
-                                onNavigateToCategory = { categoryId ->
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.CategoryRecipes.createRoute(categoryId))
-                                },
-                                onNavigateToAiChef = {
-                                    openAiChef(null)
-                                },
-                                onNavigateToAiChefWithBounds = { rect ->
-                                    openAiChef(rect)
-                                },
-                                onNavigateToProfile = {
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.Profile.route)
-                                },
-                                onNavigateToRecipes = {
-                                    haptics.navigationTap()
-                                    switchBottomTab(Screen.Recipes.route)
-                                },
-                                onNavigateToMarket = {
-                                    navigateToMarketTab()
-                                },
-                                onNavigateToCommunity = {
-                                    haptics.navigationTap()
-                                    switchBottomTab(Screen.Community.route)
-                                },
-                                onNavigateToKids = {
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.Kids.route)
-                                },
-                                carouselAutoScroll = userPrefs.carouselAutoScroll && !isRecipeDetailOpen,
-                                avatarUrl = userPrefs.avatarUrl,
-                                repository = recipeRepository,
-                                homeScrollState = homeScrollState
-                            )
+                            AfroDeferredScreen(skeleton = { HomeSkeleton() }) {
+                                CompositionLocalProvider(LocalMagicPortal provides magicPortal) {
+                                    HomeScreen(
+                                        onNavigateToRecipeDetail = { recipeId ->
+                                            openRecipeDetail(recipeId)
+                                        },
+                                        onNavigateToCategory = { categoryId ->
+                                            haptics.navigationTap()
+                                            navController.navigate(Screen.CategoryRecipes.createRoute(categoryId))
+                                        },
+                                        onNavigateToAiChef = {
+                                            openAiChef(null)
+                                        },
+                                        onNavigateToAiChefWithBounds = { rect ->
+                                            openAiChef(rect)
+                                        },
+                                        onNavigateToProfile = {
+                                            haptics.navigationTap()
+                                            navController.navigate(Screen.Profile.route)
+                                        },
+                                        onNavigateToRecipes = {
+                                            haptics.navigationTap()
+                                            switchBottomTab(Screen.Recipes.route)
+                                        },
+                                        onNavigateToMarket = {
+                                            navigateToMarketTab()
+                                        },
+                                        onNavigateToCommunity = {
+                                            haptics.navigationTap()
+                                            switchBottomTab(Screen.Community.route)
+                                        },
+                                        onNavigateToKids = {
+                                            haptics.navigationTap()
+                                            navController.navigate(Screen.Kids.route)
+                                        },
+                                        carouselAutoScroll = userPrefs.carouselAutoScroll && !isRecipeDetailOpen,
+                                        userName = authSession.displayName,
+                                        avatarUrl = userPrefs.avatarUrl,
+                                        repository = recipeRepository,
+                                        homeScrollState = homeScrollState
+                                    )
+                                }
+                            }
                         }
                     }
 
                     composable(Screen.Recipes.route) {
                         Box(tabScreenModifier) {
-                            RecipeListScreen(
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                },
-                                onOpenMealPlanner = {
-                                    dismissKeyboard()
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.MealPlanner.route)
-                                },
-                                repository = recipeRepository
-                            )
+                            AfroDeferredScreen(skeleton = { RecipeListSkeleton() }) {
+                                RecipeListScreen(
+                                    onNavigateToRecipeDetail = { recipeId ->
+                                        openRecipeDetail(recipeId)
+                                    },
+                                    onOpenMealPlanner = {
+                                        dismissKeyboard()
+                                        haptics.navigationTap()
+                                        navController.navigate(Screen.MealPlanner.route)
+                                    },
+                                    repository = recipeRepository
+                                )
+                            }
                         }
                     }
 
                     composable(Screen.Favorites.route) {
                         Box(tabScreenModifier) {
-                            FavoritesScreen(
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                },
-                                repository = recipeRepository
-                            )
+                            AfroDeferredScreen(skeleton = { FavoritesSkeleton() }) {
+                                FavoritesScreen(
+                                    onNavigateToRecipeDetail = { recipeId ->
+                                        openRecipeDetail(recipeId)
+                                    },
+                                    repository = recipeRepository
+                                )
+                            }
                         }
                     }
 
                     composable(Screen.Market.route) {
                         AdaptiveCenteredContainer(modifier = tabScreenModifier, maxWidth = 960.dp) {
-                            MarketScreen(repository = shoppingRepository)
+                            AfroDeferredScreen(skeleton = { MarketSkeleton() }) {
+                                MarketScreen(repository = shoppingRepository)
+                            }
                         }
                     }
 
                     composable(Screen.Community.route) {
                         AdaptiveCenteredContainer(modifier = tabScreenModifier, maxWidth = 820.dp) {
-                            CommunityScreen(
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                },
-                                repository = communityRepository,
-                                recipeRepository = recipeRepository,
-                                userPreferences = userPrefs
-                            )
+                            AfroDeferredScreen(skeleton = { CommunitySkeleton() }) {
+                                CommunityScreen(
+                                    onNavigateToRecipeDetail = { recipeId ->
+                                        openRecipeDetail(recipeId)
+                                    },
+                                    repository = communityRepository,
+                                    recipeRepository = recipeRepository,
+                                    userPreferences = userPrefs
+                                )
+                            }
                         }
                     }
 
@@ -674,30 +713,35 @@ fun NavGraph(
                     ) { backStackEntry ->
                         val recipeId = backStackEntry.arguments?.getString("recipeId").orEmpty()
                         Box(Modifier.fillMaxSize()) {
-                            RecipeDetailScreen(
-                                recipeId = recipeId,
-                                onBack = ::popWithHaptic,
-                                onNavigateToMarket = ::navigateToMarketTab,
-                                onNavigateToRecipeDetail = { nextId ->
-                                    navController.navigate(Screen.RecipeDetail.createRoute(nextId))
-                                },
-                                repository = recipeRepository,
-                                shoppingRepository = shoppingRepository,
-                                userPreferencesRepository = prefsRepo,
-                                initialUserPrefs = userPrefs
-                            )
+                            AfroDeferredScreen(skeleton = { RecipeDetailSkeleton() }, revealKey = recipeId) {
+                                RecipeDetailScreen(
+                                    recipeId = recipeId,
+                                    onBack = ::popWithHaptic,
+                                    onNavigateToMarket = ::navigateToMarketTab,
+                                    onNavigateToRecipeDetail = { nextId ->
+                                        navController.navigate(Screen.RecipeDetail.createRoute(nextId))
+                                    },
+                                    repository = recipeRepository,
+                                    shoppingRepository = shoppingRepository,
+                                    userPreferencesRepository = prefsRepo,
+                                    initialUserPrefs = userPrefs
+                                )
+                            }
                         }
                     }
 
                     composable(Screen.AiChef.route) {
                         AdaptiveCenteredContainer(maxWidth = 860.dp) {
-                            AiChefScreen(
-                                onBack = ::popWithHaptic,
-                                repository = aiChefRepository,
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                }
-                            )
+                            AfroDeferredScreen(skeleton = { AiChefSkeleton() }) {
+                                AiChefScreen(
+                                    onBack = ::popWithHaptic,
+                                    repository = aiChefRepository,
+                                userName = authSession.displayName,
+                                    onNavigateToRecipeDetail = { recipeId ->
+                                        openRecipeDetail(recipeId)
+                                    }
+                                )
+                            }
                         }
                     }
 
@@ -707,38 +751,44 @@ fun NavGraph(
                     ) { backStackEntry ->
                         val categoryId = backStackEntry.arguments?.getString("category") ?: "sauces"
                         Box(standardPushModifier) {
-                            CategoryRecipesScreen(
-                                categoryId = categoryId,
-                                onBack = ::popWithHaptic,
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                },
-                                repository = recipeRepository
-                            )
+                            AfroDeferredScreen(skeleton = { CategoryRecipesSkeleton() }, revealKey = categoryId) {
+                                CategoryRecipesScreen(
+                                    categoryId = categoryId,
+                                    onBack = ::popWithHaptic,
+                                    onNavigateToRecipeDetail = { recipeId ->
+                                        openRecipeDetail(recipeId)
+                                    },
+                                    repository = recipeRepository
+                                )
+                            }
                         }
                     }
 
                     composable(Screen.MealPlanner.route) {
                         Box(standardPushModifier) {
-                            MealPlannerScreen(
-                                onBack = ::popWithHaptic,
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                },
-                                repository = recipeRepository
-                            )
+                            AfroDeferredScreen(skeleton = { MealPlannerSkeleton() }) {
+                                MealPlannerScreen(
+                                    onBack = ::popWithHaptic,
+                                    onNavigateToRecipeDetail = { recipeId ->
+                                        openRecipeDetail(recipeId)
+                                    },
+                                    repository = recipeRepository
+                                )
+                            }
                         }
                     }
 
                     composable(Screen.Kids.route) {
                         Box(standardPushModifier) {
-                            KidsRecipesScreen(
-                                onBack = ::popWithHaptic,
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                },
-                                repository = recipeRepository
-                            )
+                            AfroDeferredScreen(skeleton = { KidsSkeleton() }) {
+                                KidsRecipesScreen(
+                                    onBack = ::popWithHaptic,
+                                    onNavigateToRecipeDetail = { recipeId ->
+                                        openRecipeDetail(recipeId)
+                                    },
+                                    repository = recipeRepository
+                                )
+                            }
                         }
                     }
 
@@ -794,39 +844,68 @@ fun NavGraph(
 
                     composable(Screen.Profile.route) {
                         AdaptiveCenteredContainer(modifier = standardPushModifier, maxWidth = 860.dp) {
-                            ProfileScreen(
-                                onBack = ::popWithHaptic,
-                                onNavigateToRecipeDetail = { recipeId ->
-                                    openRecipeDetail(recipeId)
-                                },
-                                onNavigateToFavorites = {
-                                    haptics.navigationTap()
-                                    switchBottomTab(Screen.Favorites.route)
-                                },
-                                onNavigateToMarket = {
-                                    navigateToMarketTab()
-                                },
-                                onNavigateToAiChef = {
-                                    openAiChef(null)
-                                },
-                                onNavigateToLogin = {
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.Login.route) {
-                                        popUpTo(0) { inclusive = true }
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onNavigateToRegister = {
-                                    haptics.navigationTap()
-                                    navController.navigate(Screen.Register.route) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                recipeRepository = recipeRepository,
-                                shoppingRepository = shoppingRepository,
-                                userPreferencesRepository = prefsRepo,
-                                authRepository = authRepository
-                            )
+                            AfroDeferredScreen(skeleton = { ProfileSkeleton() }) {
+                                ProfileScreen(
+                                    onBack = ::popWithHaptic,
+                                    onNavigateToAccountProfile = {
+                                        haptics.navigationTap()
+                                        navController.navigate(Screen.AccountProfile.route) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    onNavigateToRecipeDetail = { recipeId ->
+                                        openRecipeDetail(recipeId)
+                                    },
+                                    onNavigateToFavorites = {
+                                        haptics.navigationTap()
+                                        switchBottomTab(Screen.Favorites.route)
+                                    },
+                                    onNavigateToMarket = {
+                                        navigateToMarketTab()
+                                    },
+                                    onNavigateToAiChef = {
+                                        openAiChef(null)
+                                    },
+                                    onNavigateToLogin = {
+                                        haptics.navigationTap()
+                                        navController.navigate(Screen.Login.route) {
+                                            popUpTo(0) { inclusive = true }
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    onNavigateToRegister = {
+                                        haptics.navigationTap()
+                                        navController.navigate(Screen.Register.route) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    recipeRepository = recipeRepository,
+                                    shoppingRepository = shoppingRepository,
+                                    userPreferencesRepository = prefsRepo,
+                                    authRepository = authRepository
+                                )
+                            }
+                        }
+                    }
+
+                    composable(Screen.AccountProfile.route) {
+                        AdaptiveCenteredContainer(modifier = standardPushModifier, maxWidth = 860.dp) {
+                            AfroDeferredScreen(skeleton = { AccountProfileSkeleton() }) {
+                                UserProfileDetailScreen(
+                                    onBack = ::popWithHaptic,
+                                    onNavigateToLogin = {
+                                        haptics.navigationTap()
+                                        navController.navigate(Screen.Login.route) {
+                                            popUpTo(0) { inclusive = true }
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    recipeRepository = recipeRepository,
+                                    shoppingRepository = shoppingRepository,
+                                    userPreferencesRepository = prefsRepo,
+                                    authRepository = authRepository
+                                )
+                            }
                         }
                     }
                 }
@@ -880,12 +959,11 @@ fun NavGraph(
                 }
             }
 
-            // Hardware-accelerated Bounce Liquid Blur Open overlay blooming directly out of the Frigo Magique pill
-            if (keepAiPortalMounted || isAiChefOpen) {
-                AiModeLiquidPortalOverlay(
-                    progressProvider = { aiPortalAnim.value },
-                    anchorRect = aiChefAnchorRect,
-                    modifier = Modifier.fillMaxSize()
+            // The Frigo Magique page grows out of the pill that opened it
+            if (keepAiPortalMounted || isAiChefOpen || magicPortal.isPrepared) {
+                MagicPortalOverlay(
+                    portal = magicPortal,
+                    maxContentWidth = 860.dp
                 ) {
                     BackHandler(enabled = isAiChefOpen && !isRecipeDetailOpen) {
                         closeAiChef(withHaptic = true)
@@ -894,9 +972,11 @@ fun NavGraph(
                         AiChefScreen(
                             onBack = { closeAiChef(withHaptic = true) },
                             repository = aiChefRepository,
+                            userName = authSession.displayName,
                             onNavigateToRecipeDetail = { recipeId ->
                                 openRecipeDetail(recipeId)
-                            }
+                            },
+                            entranceReady = { magicPortal.isUnveiling }
                         )
                     }
                 }
@@ -923,16 +1003,18 @@ fun NavGraph(
                     BackHandler(enabled = isRecipeDetailOpen) {
                         closeRecipeDetail(withHaptic = true)
                     }
-                    RecipeDetailScreen(
-                        recipeId = targetId,
-                        onBack = { closeRecipeDetail(withHaptic = true) },
-                        onNavigateToMarket = ::navigateToMarketTab,
-                        onNavigateToRecipeDetail = { nextId -> openRecipeDetail(nextId) },
-                        repository = recipeRepository,
-                        shoppingRepository = shoppingRepository,
-                        userPreferencesRepository = prefsRepo,
-                        initialUserPrefs = userPrefs
-                    )
+                    AfroDeferredScreen(skeleton = { RecipeDetailSkeleton() }, revealKey = targetId, readyWhen = { transition.currentState == EnterExitState.Visible }) {
+                        RecipeDetailScreen(
+                            recipeId = targetId,
+                            onBack = { closeRecipeDetail(withHaptic = true) },
+                            onNavigateToMarket = ::navigateToMarketTab,
+                            onNavigateToRecipeDetail = { nextId -> openRecipeDetail(nextId) },
+                            repository = recipeRepository,
+                            shoppingRepository = shoppingRepository,
+                            userPreferencesRepository = prefsRepo,
+                            initialUserPrefs = userPrefs
+                        )
+                    }
                 }
             }
 
@@ -990,6 +1072,7 @@ fun NavGraph(
             modifier = Modifier.fillMaxSize()
         ) {
             SplashScreen(
+                onIntroFinished = { mountMainScaffold = true },
                 onFinished = { showSplash = false }
             )
         }
@@ -1002,7 +1085,7 @@ private fun FavoriteAddedToast(
     onOpenFavorites: () -> Unit
 ) {
     val isDark = isAfroDarkTheme()
-    val containerColor = if (isDark) Color(0xFF282522).copy(alpha = 0.94f) else Color(0xFF1E2220).copy(alpha = 0.92f)
+    val containerColor = if (isDark) md_theme_dark_surfaceContainerHighest.copy(alpha = 0.94f) else Color(0xFF1E2220).copy(alpha = 0.92f)
     val borderColor = Color.White.copy(alpha = 0.10f)
 
     Surface(

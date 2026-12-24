@@ -96,6 +96,7 @@ RÈGLES DE CONVERSATION LIVE :
 2. Réponds de façon concise et vivante à l'oral (2 à 4 phrases fluides par tour sauf si l'utilisateur demande le détail complet), sans jamais lire de symboles Markdown, d'astérisques ni d'emojis.
 3. Tu es exclusivement dédié à la gastronomie africaine, à la cuisine du quotidien, aux ingrédients du frigo, aux cuissons, épices, accompagnements et boissons. Si on te parle d'un sujet hors cuisine, ramène poliment et naturellement la discussion vers les fourneaux.
 4. Sois proactif : propose des idées concrètes selon les ingrédients cités, donne des astuces de chef précises (temps, feu, texture) et accompagne l'utilisateur étape par étape.
+5. L'utilisateur peut activer sa caméra : tu reçois alors des images de son frigo, de ses ingrédients ou de sa casserole. Sers-t'en pour reconnaître les aliments et guider la cuisson. Ne décris que ce que tu vois réellement et demande confirmation en cas de doute.
 """
     }
 
@@ -281,6 +282,8 @@ RÈGLES DE CONVERSATION LIVE :
                             )
                         }
                     )
+                    // Without it the server ends the session after 15 min of audio, or 2 min with video.
+                    put("contextWindowCompression", buildJsonObject { put("slidingWindow", buildJsonObject {}) })
                     put("inputAudioTranscription", buildJsonObject {})
                     put("outputAudioTranscription", buildJsonObject {})
                 }
@@ -647,6 +650,26 @@ RÈGLES DE CONVERSATION LIVE :
                 "realtimeInput",
                 buildJsonObject {
                     put("text", cleaned)
+                }
+            )
+        }
+        webSocket?.send(payload.toString())
+    }
+
+    /** Sends one camera image; the API accepts at most one per second. */
+    fun sendVideoFrame(jpeg: ByteArray) {
+        if (isClosed.get() || !isSetupComplete.get() || isPaused.get()) return
+        val payload = buildJsonObject {
+            put(
+                "realtimeInput",
+                buildJsonObject {
+                    put(
+                        "video",
+                        buildJsonObject {
+                            put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))
+                            put("mimeType", "image/jpeg")
+                        }
+                    )
                 }
             )
         }

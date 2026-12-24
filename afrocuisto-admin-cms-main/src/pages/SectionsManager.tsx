@@ -1,27 +1,35 @@
+import { PAGE_SETTINGS_TYPES } from '../lib/appContent';
+import { confirmAction, notify } from '../lib/dialogs';
 import { useEffect, useState } from 'react';
 import { supabaseAdmin } from '../lib/supabase';
 import {
     Plus, Trash2, ArrowUp, ArrowDown, LayoutGrid,
     RefreshCw, Eye, EyeOff, Edit2
 } from '../components/SolarIcons';
-import { Link } from 'react-router-dom';
+import { Link, useMatch, useNavigate } from 'react-router-dom';
+import { SectionModal } from '../components/sections/SectionModal';
+import { describeSection } from '../lib/sectionForm';
+import type { HomeSectionRow } from '../lib/sectionForm';
 import { getAppSectionTypeMeta } from '../lib/sectionTypes';
+import { HOME_LAYOUT_MARKER, installRecommendedSections, isSmartSection } from '../lib/smartSections';
 
-interface HomeSection {
-    id: string;
-    title: string;
-    section_type: string;
-    item_ids: string[];
-    order_index: number;
-    is_active: boolean;
-    created_at: string;
-}
+const HIDDEN_TYPES = ['ai_config', HOME_LAYOUT_MARKER, ...PAGE_SETTINGS_TYPES];
 
 export function SectionsManager() {
-    const [sections, setSections] = useState<HomeSection[]>([]);
+    const [sections, setSections] = useState<HomeSectionRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [managed, setManaged] = useState(true);
+    const [installing, setInstalling] = useState(false);
     const [togglingId, setTogglingId] = useState<string | null>(null);
+    const [notice, setNotice] = useState('');
+
+    // La modale suit l’adresse : lien direct et bouton Retour du navigateur fonctionnent.
+    const navigate = useNavigate();
+    const creating = !!useMatch('/sections/create');
+    const editId = useMatch('/sections/edit/:id')?.params.id;
+    const editing = sections.find(s => s.id === editId) ?? null;
+    const closeModal = () => navigate('/sections');
 
     useEffect(() => {
         fetchSections();
@@ -29,35 +37,49 @@ export function SectionsManager() {
 
     async function fetchSections() {
         try {
-            setLoading(true);
             const { data, error } = await supabaseAdmin
                 .from('home_sections')
                 .select('*')
                 .order('order_index', { ascending: true });
             if (error) throw error;
-            setSections((data || []).filter((s: any) => s.section_type !== 'ai_config'));
+            setSections((data || []).filter((s: HomeSectionRow) => !HIDDEN_TYPES.includes(s.section_type)));
+            setNotice('');
+            setManaged((data || []).some((s: HomeSectionRow) => s.section_type === HOME_LAYOUT_MARKER || isSmartSection(s.section_type)));
         } catch (err) {
             console.error('Erreur chargement sections:', err);
+            setNotice('Chargement impossible : ' + (err as Error).message);
         } finally {
             setLoading(false);
         }
     }
 
+    async function handleInstall() {
+        setInstalling(true);
+        try {
+            await installRecommendedSections(sections);
+        } catch (err) {
+            notify('Ajout impossible : ' + (err as Error).message, 'error');
+        } finally {
+            setInstalling(false);
+            fetchSections();
+        }
+    }
+
     async function handleDelete(id: string) {
-        if (!window.confirm('Supprimer cette section de l’accueil ?')) return;
+        if (!await confirmAction({ title: 'Supprimer cette section ?', message: 'Ses réglages seront perdus. Pour la retirer de l’accueil sans la perdre, masquez-la.', confirmLabel: 'Supprimer', danger: true })) return;
         setDeletingId(id);
         try {
             const { error } = await supabaseAdmin.from('home_sections').delete().eq('id', id);
             if (error) throw error;
             setSections(prev => prev.filter(s => s.id !== id));
-        } catch (err: any) {
-            alert('Erreur lors de la suppression : ' + err.message);
+        } catch (err) {
+            notify('Suppression impossible : ' + (err as Error).message, 'error');
         } finally {
             setDeletingId(null);
         }
     }
 
-    async function handleToggleActive(section: HomeSection) {
+    async function handleToggleActive(section: HomeSectionRow) {
         setTogglingId(section.id);
         try {
             const next = !section.is_active;
@@ -67,8 +89,8 @@ export function SectionsManager() {
                 .eq('id', section.id);
             if (error) throw error;
             setSections(prev => prev.map(s => s.id === section.id ? { ...s, is_active: next } : s));
-        } catch (err: any) {
-            alert('Erreur lors de la mise à jour : ' + err.message);
+        } catch (err) {
+            notify('Mise à jour impossible : ' + (err as Error).message, 'error');
         } finally {
             setTogglingId(null);
         }
@@ -97,140 +119,118 @@ export function SectionsManager() {
     }
 
     return (
-        <div style={{ width: '100%', boxSizing: 'border-box' }}>
-            <div className="flex-responsive" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', gap: '16px', flexWrap: 'wrap' }}>
-                <div>
-                    <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, color: 'var(--text-main)' }}>
-                        Sections de l’Accueil ({sections.length})
-                    </h2>
-                    <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-muted)' }}>
-                        Organisez les rubriques dynamiques affichées sur l’écran d’accueil de l’application mobile.
-                    </p>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <button
-                        onClick={fetchSections}
-                        className="dash-icon-circle"
-                        style={{ width: 36, height: 36 }}
-                        title="Actualiser"
-                        aria-label="Actualiser"
-                    >
-                        <RefreshCw size={15} />
+        <div className="sections-page">
+            <div className="page-head">
+                <p className="page-lede">
+                    L’ordre de cette liste est celui de l’écran d’accueil de l’app. Masquez une section pour la retirer sans la perdre.
+                </p>
+                <div className="page-head-actions">
+                    <button onClick={() => { setLoading(true); fetchSections(); }} className="row-action" title="Actualiser" aria-label="Actualiser">
+                        <RefreshCw size={16} className={loading ? 'spinning' : ''} />
                     </button>
-                    <Link
-                        to="/sections/create"
-                        className="topbar-cta"
-                        style={{ textDecoration: 'none' }}
-                    >
-                        <Plus size={15} /> Nouvelle Section
+                    <Link to="/sections/create" className="btn btn-primary">
+                        <Plus size={16} /> Nouvelle section
                     </Link>
                 </div>
             </div>
 
-            {loading ? (
-                <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                    Chargement des sections...
+            {notice && <div className="notice is-error" role="alert">{notice}</div>}
+            {!loading && editId && !editing && !notice && (
+                <div className="notice is-error" role="alert">Cette section n’existe plus.</div>
+            )}
+
+            {!loading && !managed && sections.length > 0 && (
+                <div className="notice">
+                    <div className="notice-text">
+                        <strong>4 sections sont placées automatiquement par l’app</strong>
+                        <p>Catégories en images, envies du moment, temps disponible et classement. Ajoutez-les à cette liste pour les régler, les déplacer ou les masquer.</p>
+                    </div>
+                    <button type="button" className="btn btn-secondary" onClick={handleInstall} disabled={installing}>
+                        {installing ? 'Ajout…' : 'Les ajouter à la liste'}
+                    </button>
                 </div>
+            )}
+
+            {loading ? (
+                <div className="center-content"><div className="loader" aria-label="Chargement des sections" /></div>
             ) : sections.length === 0 ? (
-                <div className="card" style={{ textAlign: 'center', padding: '60px 24px', borderRadius: '20px' }}>
-                    <LayoutGrid size={40} color="var(--text-muted)" style={{ margin: '0 auto 12px', opacity: 0.45 }} />
-                    <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>Aucune section configurée</h3>
-                    <p style={{ margin: '0 0 20px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                        Créez votre première section pour alimenter l’écran d’accueil de l’app Kokot.
-                    </p>
-                    <Link
-                        to="/sections/create"
-                        className="topbar-cta"
-                        style={{ textDecoration: 'none', display: 'inline-flex' }}
-                    >
-                        <Plus size={15} /> Créer une section
+                <div className="empty-state">
+                    <LayoutGrid size={32} />
+                    <h3>Aucune section</h3>
+                    <p>Créez la première section de l’écran d’accueil.</p>
+                    <Link to="/sections/create" className="btn btn-primary">
+                        <Plus size={16} /> Créer une section
                     </Link>
                 </div>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <ol className="grouped-list">
                     {sections.map((section, idx) => {
                         const meta = getAppSectionTypeMeta(section.section_type);
                         const Icon = meta.icon;
                         const isFirst = idx === 0;
                         const isLast = idx === sections.length - 1;
                         return (
-                            <div
+                            <li
                                 key={section.id}
-                                className="list-item-responsive card"
-                                style={{
-                                    borderRadius: '18px',
-                                    padding: '16px 20px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '16px',
-                                    opacity: deletingId === section.id ? 0.5 : section.is_active ? 1 : 0.65,
-                                }}
+                                className={`grouped-row ${section.is_active ? '' : 'is-muted'}`}
+                                style={{ opacity: deletingId === section.id ? 0.5 : undefined }}
                             >
-                                <div style={{ width: '32px', height: '32px', flexShrink: 0, background: 'var(--surface-muted)', border: '1px solid var(--border)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 800, color: 'var(--text-secondary)' }}>
-                                    {idx + 1}
+                                <span className="grouped-index">{idx + 1}</span>
+                                <span className="grouped-icon"><Icon size={18} /></span>
+                                <div className="grouped-main">
+                                    <Link to={`/sections/edit/${section.id}`} className="grouped-title">{section.title}</Link>
+                                    <span className="grouped-meta">
+                                        {meta.label} · {describeSection(section)}
+                                        {!section.is_active && <span className="badge">Masquée</span>}
+                                    </span>
                                 </div>
-                                <div style={{ width: '44px', height: '44px', flexShrink: 0, background: meta.bg, borderRadius: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    <Icon size={20} color={meta.color} />
-                                </div>
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                        <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}>{section.title}</span>
-                                        <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: meta.bg, color: meta.color }}>
-                                            {meta.label}
-                                        </span>
-                                        <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: section.is_active ? 'rgba(111, 124, 43, 0.14)' : 'var(--surface-muted)', color: section.is_active ? 'var(--success)' : 'var(--text-muted)' }}>
-                                            {section.is_active ? 'Active' : 'Masquée'}
-                                        </span>
-                                    </div>
-                                    <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                        {(section.item_ids || []).length} recette{(section.item_ids || []).length > 1 ? 's' : ''} associée{(section.item_ids || []).length > 1 ? 's' : ''}
-                                    </p>
-                                </div>
-                                <div style={{ display: 'flex', gap: '6px' }}>
-                                    <button
-                                        onClick={() => handleMove(idx, 'up')}
-                                        disabled={isFirst}
-                                        title="Monter"
-                                        style={{ padding: '7px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface-hover)', color: 'var(--text-secondary)', cursor: isFirst ? 'not-allowed' : 'pointer', opacity: isFirst ? 0.35 : 1 }}
-                                    >
-                                        <ArrowUp size={14} />
+                                <div className="row-actions">
+                                    <button onClick={() => handleMove(idx, 'up')} disabled={isFirst} className="row-action" title="Monter" aria-label="Monter">
+                                        <ArrowUp size={16} />
                                     </button>
-                                    <button
-                                        onClick={() => handleMove(idx, 'down')}
-                                        disabled={isLast}
-                                        title="Descendre"
-                                        style={{ padding: '7px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--surface-hover)', color: 'var(--text-secondary)', cursor: isLast ? 'not-allowed' : 'pointer', opacity: isLast ? 0.35 : 1 }}
-                                    >
-                                        <ArrowDown size={14} />
+                                    <button onClick={() => handleMove(idx, 'down')} disabled={isLast} className="row-action" title="Descendre" aria-label="Descendre">
+                                        <ArrowDown size={16} />
                                     </button>
-                                </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <button
                                         onClick={() => handleToggleActive(section)}
                                         disabled={togglingId === section.id}
-                                        title={section.is_active ? 'Masquer' : 'Activer'}
-                                        style={{ padding: '8px 10px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--surface-hover)', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: 700 }}
+                                        className="row-action"
+                                        title={section.is_active ? 'Masquer' : 'Afficher'}
+                                        aria-label={section.is_active ? 'Masquer' : 'Afficher'}
                                     >
-                                        {section.is_active ? <EyeOff size={14} /> : <Eye size={14} />}
+                                        {section.is_active ? <Eye size={16} /> : <EyeOff size={16} />}
                                     </button>
-                                    <Link
-                                        to={`/sections/edit/${section.id}`}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '10px', background: 'var(--primary)', color: '#fff', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
-                                    >
-                                        <Edit2 size={13} /> Modifier
+                                    <Link to={`/sections/edit/${section.id}`} className="row-action" title="Modifier" aria-label="Modifier">
+                                        <Edit2 size={16} />
                                     </Link>
                                     <button
                                         onClick={() => handleDelete(section.id)}
                                         disabled={deletingId === section.id}
-                                        style={{ padding: '8px', borderRadius: '10px', background: 'rgba(217, 72, 59, 0.12)', border: '1px solid rgba(217, 72, 59, 0.25)', color: 'var(--danger)', cursor: 'pointer' }}
+                                        className="row-action is-danger"
+                                        title="Supprimer"
+                                        aria-label="Supprimer"
                                     >
-                                        <Trash2 size={14} />
+                                        <Trash2 size={16} />
                                     </button>
                                 </div>
-                            </div>
+                            </li>
                         );
                     })}
-                </div>
+                </ol>
+            )}
+
+            {!loading && (creating || editing) && (
+                <SectionModal
+                    key={editing?.id ?? 'create'}
+                    section={editing}
+                    sections={sections}
+                    onClose={closeModal}
+                    onSaved={async warning => {
+                        closeModal();
+                        await fetchSections();
+                        if (warning) setNotice(warning);
+                    }}
+                />
             )}
         </div>
     );

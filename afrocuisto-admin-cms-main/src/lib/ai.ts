@@ -9,6 +9,10 @@
 
 import { CATEGORIES } from '../pages/RecipeForm';
 import { supabase } from '../lib/supabase';
+import {
+    countChecks, findSources, readLink, toRecipeFields, writeRecipe,
+    type AskOptions, type RecipeDraft, type RecipeSource, type ResearchRequest,
+} from './recipeResearch';
 
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 
@@ -58,6 +62,10 @@ class AIService {
     }
 
     private async callModel(prompt: string, systemPrompt: string): Promise<string> {
+        return (await this.ask(prompt, systemPrompt)).text;
+    }
+
+    private ask = async (prompt: string, systemPrompt: string, options: AskOptions = {}): Promise<{ text: string; urlRead: boolean }> => {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.access_token) {
             throw new Error('Session administrateur expirée. Veuillez vous reconnecter.');
@@ -68,6 +76,7 @@ class AIService {
 
         const response = await fetch('/api/ai', {
             method: 'POST',
+            signal: options.signal,
             headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${session.access_token}`,
@@ -77,6 +86,9 @@ class AIService {
                 systemPrompt,
                 model,
                 customApiKey,
+                json: options.json,
+                temperature: options.temperature,
+                url: options.url,
             }),
         });
 
@@ -96,8 +108,8 @@ class AIService {
         if (!text) {
             throw new Error("Réponse vide de l'IA.");
         }
-        return text;
-    }
+        return { text, urlRead: json?.urlRead === true };
+    };
 
     async generateRecipeDetails(recipeName: string): Promise<AIServiceResponse> {
         const systemPrompt = `Tu es un chef expert en cuisine africaine.\nGénère les détails complets pour la recette : "${recipeName}".\nRéponds UNIQUEMENT en JSON valide avec ces clés :\n{\n  \"alias\": \"nom local\",\n  \"region\": \"région d'origine\",\n  \"category\": \"une parmi: ${CATEGORIES.map((c: any) => c.value).join(', ')}\",\n  \"difficulty\": \"Facile, Moyen ou Difficile\",\n  \"prep_time\": \"ex: 15 min\",\n  \"cook_time\": \"ex: 45 min\",\n  \"description\": \"2 phrases d'histoire/culture\",\n  \"technique_title\": \"titre technique\",\n  \"technique_description\": \"2 phrases d'explication\",\n  \"benefits\": \"bienfaits en 1 phrase\",\n  \"style\": \"style de cuisson\",\n  \"type\": \"type de plat\"\n}`;
@@ -109,104 +121,26 @@ class AIService {
         }
     }
 
-    async generateFullRecipe(dishName: string, context?: string): Promise<AIServiceResponse> {
-        const systemPrompt = `Tu es un chef cuisinier expert en cuisine africaine. 
-Ton rôle est de générer une fiche recette complète, authentique et détaillée au format JSON.
-Le contexte fourni par l'utilisateur est : ${context || "Aucun contexte supplémentaire"}.
+    readRecipeLink(url: string, dish: string, signal?: AbortSignal): Promise<RecipeSource> {
+        return readLink(this.ask, url, dish, signal);
+    }
 
-Tu DOIS répondre UNIQUEMENT avec un objet JSON valide respectant cette structure exacte :
-{
-  "name": "Nom du plat",
-  "alias": "Nom local ou alternatif",
-  "region": "Région ou pays d'origine",
-  "category": "Catégorie exacte parmi celles fournies",
-  "difficulty": "Facile, Moyen ou Difficile",
-  "prep_time": "Temps de préparation (ex: 20 min)",
-  "cook_time": "Temps de cuisson (ex: 1h 15min)",
-  "description": "Une description riche de 3-4 lignes sur l'histoire et la culture de ce plat",
-  "technique_title": "Nom d'une technique clé (ex: Le pilage du mil)",
-  "technique_description": "Explication de cette technique en 2-3 phrases",
-  "benefits": "Bienfaits nutritionnels ou santé",
-  "style": "Style de cuisson (ex: Grillade, Braisé, Mijoté)",
-  "type": "Type de plat (ex: Accompagnement, Plat principal)",
-  "base": "Ingrédient de base du plat (ex: Manioc, Riz, Mil)",
-  "ingredients": [
-    { "name": "Nom ingrédient", "quantity": "quantité", "unit": "unité", "category": "Catégorie (ex: Légumes, Viandes, Épices)", "notes": "optionnel" }
-  ],
-  "prep_steps": [
-    { "order": 1, "title": "Titre étape préparation", "description": "Description détaillée uniquement de la préparation (nettoyage, découpe, mélange, marinade, trempage, dressage — aucune cuisson)" }
-  ],
-  "cook_steps": [
-    { "order": 1, "title": "Titre étape cuisson", "description": "Description détaillée uniquement de la cuisson (cuisson, ébullition, friture, mijotage, vapeur, braisage, four — peut être vide [] si recette sans cuisson)" }
-  ],
-  "rating": 4.5,
-  "servings": 4
-}
-RÈGLE IMPÉRATIVE : Sépare strictement les étapes de préparation ("prep_steps") des étapes de cuisson ("cook_steps"). Ne mets aucune étape de cuisson dans "prep_steps" et aucune mise en place froide dans "cook_steps". Assure-toi que les ingrédients et les deux listes d'étapes sont complets pour assurer la réussite du plat.`;
+    writeRecipe(request: ResearchRequest, sources: RecipeSource[], onStage?: (stage: 'write' | 'review') => void, signal?: AbortSignal): Promise<RecipeDraft> {
+        return writeRecipe(this.ask, text => this.extractJson(text), request, sources, CATEGORIES.map(c => c.value), onStage, signal);
+    }
+
+    /** Remplissage en un clic du formulaire : sources trouvées seules, et nombre d’éléments à vérifier dans `toCheck`. */
+    async generateFullRecipe(dishName: string, context?: string): Promise<AIServiceResponse> {
         try {
-            const text = await this.callModel(`Génère la fiche complète pour le plat : ${dishName}`, systemPrompt);
-            const raw = this.extractJson(text);
-            return { data: this.normalizeGeneratedRecipeSteps(raw) };
+            const found = await findSources(dishName).catch(() => []);
+            const draft = await this.writeRecipe(
+                { dish: dishName, notes: context, mode: 'complete', detail: 'detailed' },
+                found.filter(source => source.match).slice(0, 3),
+            );
+            return { data: { ...toRecipeFields(draft), toCheck: countChecks(draft), warnings: draft.warnings, sourceCount: draft.sources.length } };
         } catch (err: any) {
             return { error: err.message };
         }
-    }
-
-    private normalizeGeneratedRecipeSteps(raw: any): any {
-        if (!raw || typeof raw !== 'object') return raw;
-        const formatStepObj = (s: any, idx: number) => {
-            if (typeof s === 'string') {
-                const clean = s.replace(/^\[(Préparation|Cuisson)\]\s*/i, '').trim();
-                const sepIdx = clean.indexOf(':');
-                if (sepIdx > 0) {
-                    return {
-                        order: idx + 1,
-                        title: clean.slice(0, sepIdx).trim(),
-                        description: clean.slice(sepIdx + 1).trim(),
-                    };
-                }
-                return { order: idx + 1, title: '', description: clean };
-            }
-            return {
-                order: Number(s?.order) || idx + 1,
-                title: String(s?.title || '').trim(),
-                description: String(s?.description || '').trim(),
-            };
-        };
-
-        let prepSteps = Array.isArray(raw.prep_steps) ? raw.prep_steps.map(formatStepObj) : [];
-        let cookSteps = Array.isArray(raw.cook_steps) ? raw.cook_steps.map(formatStepObj) : [];
-
-        // Fallback if model returned legacy `steps` array
-        if (prepSteps.length === 0 && cookSteps.length === 0 && Array.isArray(raw.steps)) {
-            const cookingKeywords = ['cuisson', 'cuire', 'ébullition', 'bouillir', 'friture', 'frire', 'mijot', 'brais', 'grill', 'rôt', 'vapeur', 'étouffée', 'chauff', 'four', 'dorer', 'poêle'];
-            raw.steps.forEach((item: any, idx: number) => {
-                const obj = formatStepObj(item, idx);
-                const probe = (obj.title || obj.description).toLowerCase();
-                if (cookingKeywords.some(kw => probe.includes(kw))) {
-                    cookSteps.push({ ...obj, order: cookSteps.length + 1 });
-                } else {
-                    prepSteps.push({ ...obj, order: prepSteps.length + 1 });
-                }
-            });
-        }
-
-        const toTaggedLine = (tag: 'Préparation' | 'Cuisson', s: { title: string; description: string }) => {
-            const body = [s.title, s.description].filter(Boolean).join(' : ');
-            return body ? `[${tag}] ${body}` : '';
-        };
-
-        const combinedSteps = [
-            ...prepSteps.map((s: any) => toTaggedLine('Préparation', s)).filter(Boolean),
-            ...cookSteps.map((s: any) => toTaggedLine('Cuisson', s)).filter(Boolean),
-        ];
-
-        return {
-            ...raw,
-            prep_steps: prepSteps,
-            cook_steps: cookSteps,
-            steps: combinedSteps,
-        };
     }
 
     private extractJson(text: string): any {

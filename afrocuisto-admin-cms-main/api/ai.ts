@@ -14,6 +14,11 @@ interface GenerateBody {
   systemPrompt?: string;
   model?: string;
   customApiKey?: string;
+  /** Réponse en JSON strict (Gemini). */
+  json?: boolean;
+  temperature?: number;
+  /** Page à lire par le modèle (Gemini uniquement). */
+  url?: string;
 }
 
 function resolveModel(requested?: string): string {
@@ -64,6 +69,15 @@ export async function POST(request: Request): Promise<Response> {
   const isGemini = model.startsWith('gemini');
   const customBaseUrl = (process.env.AI_BASE_URL || '').trim();
 
+  const temperature = typeof payload.temperature === 'number' ? Math.min(1, Math.max(0, payload.temperature)) : undefined;
+  const url = typeof payload.url === 'string' && /^https?:\/\//i.test(payload.url) ? payload.url : '';
+  if (url && !isGemini) {
+    return Response.json(
+      { error: 'La lecture de liens demande un modèle Gemini. Changez de modèle dans Réglages de l’IA, ou collez le texte de la recette.' },
+      { status: 400 }
+    );
+  }
+
   const provider = isAnthropic ? 'anthropic' : isGemini ? 'gemini' : 'openai';
   const key = getProviderKey(provider, payload.customApiKey);
 
@@ -88,10 +102,10 @@ export async function POST(request: Request): Promise<Response> {
         },
         body: JSON.stringify({
           model,
-          max_tokens: 4096,
+          max_tokens: 8192,
           system: systemPrompt,
           messages: [{ role: 'user', content: prompt || 'Génère les données demandées.' }],
-          temperature: 0.7,
+          temperature: temperature ?? 0.7,
         }),
       });
 
@@ -124,7 +138,7 @@ export async function POST(request: Request): Promise<Response> {
             { role: 'system', content: systemPrompt },
             { role: 'user', content: prompt || 'Génère les données demandées.' },
           ],
-          temperature: 0.7,
+          temperature: temperature ?? 0.7,
         }),
       });
 
@@ -156,6 +170,12 @@ export async function POST(request: Request): Promise<Response> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: `${systemPrompt}\n\nUser request: ${prompt}` }] }],
+          ...(url ? { tools: [{ url_context: {} }] } : {}),
+          generationConfig: {
+            ...(temperature !== undefined ? { temperature } : {}),
+            // Le JSON strict et les outils ne se combinent pas sur tous les modèles.
+            ...(payload.json && !url ? { responseMimeType: 'application/json' } : {}),
+          },
         }),
       });
 
@@ -167,13 +187,18 @@ export async function POST(request: Request): Promise<Response> {
           .join('')
           .trim();
 
+        if (json.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
+          return Response.json({ error: 'La réponse de Gemini a été coupée. Réessayez avec moins de sources.' }, { status: 502 });
+        }
         if (!generatedText) {
           return Response.json(
             { error: 'Gemini a renvoyé une réponse vide ou bloquée.' },
             { status: 502 }
           );
         }
-        return Response.json({ text: generatedText, model: modelName });
+        const pages: { urlRetrievalStatus?: string }[] = json.candidates?.[0]?.urlContextMetadata?.urlMetadata || [];
+        const urlRead = pages.some((page) => page.urlRetrievalStatus === 'URL_RETRIEVAL_STATUS_SUCCESS');
+        return Response.json({ text: generatedText, model: modelName, urlRead });
       }
 
       let message = text;
@@ -188,11 +213,18 @@ export async function POST(request: Request): Promise<Response> {
       message = message.slice(0, 400);
       lastFailure = `HTTP ${response.status} — ${message}`;
 
-      if (response.status === 404 || transientStatuses.has(response.status)) {
+      // 400 avec un lien : ce modèle ne sait pas lire les pages, un autre le peut.
+      if (response.status === 404 || transientStatuses.has(response.status) || (url && response.status === 400 && !/api key/i.test(message))) {
         continue;
       }
 
       console.error('[api/ai] Gemini non-transient error:', response.status, message);
+      if (/api key not valid|api key expired/i.test(message)) {
+        return Response.json(
+          { error: 'Google refuse la clé API Gemini. Remplacez-la dans Réglages de l’IA.' },
+          { status: 400 }
+        );
+      }
       return Response.json(
         { error: `Erreur API Gemini (${response.status}): ${message}` },
         { status: response.status >= 500 ? 502 : response.status }

@@ -151,7 +151,7 @@ export function ImageCropModal({ imageSrc, onCancel, onConfirm }: ImageCropModal
                             <Crop size={17} />
                         </div>
                         <div>
-                            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
+                            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--text-main)' }}>
                                 Recadrer l’image
                             </h3>
                             <p style={{ margin: 0, fontSize: '11.5px', color: 'var(--text-muted)' }}>
@@ -177,7 +177,7 @@ export function ImageCropModal({ imageSrc, onCancel, onConfirm }: ImageCropModal
                                     padding: '6px 12px',
                                     borderRadius: '999px',
                                     fontSize: '12px',
-                                    fontWeight: 700,
+                                    fontWeight: 600,
                                     border: active ? '1.5px solid var(--primary)' : '1px solid var(--border)',
                                     background: active ? 'var(--primary-light)' : 'var(--surface)',
                                     color: active ? 'var(--primary)' : 'var(--text-secondary)',

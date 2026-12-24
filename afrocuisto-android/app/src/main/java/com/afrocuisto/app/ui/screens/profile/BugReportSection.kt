@@ -4,6 +4,7 @@ import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +43,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -59,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -109,6 +112,7 @@ internal fun BugReportSubPage(
     mutedColor: Color,
     onReportSubmitted: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val dismissKeyboard = rememberKeyboardDismisser()
     val haptics = rememberAfroHaptics()
@@ -160,6 +164,167 @@ internal fun BugReportSubPage(
         focusedLabelColor = afroReadableAccent(),
         unfocusedLabelColor = mutedColor
     )
+
+    // 0. Direct Support Contacts Card (WhatsApp & Email)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        border = BorderStroke(1.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = tr("Contacter le support", "Contact support", "Contactar al soporte"),
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = titleColor
+                )
+                Text(
+                    text = tr(
+                        "Écrivez-nous directement sur WhatsApp ou par e-mail",
+                        "Reach us directly on WhatsApp or by email",
+                        "Escríbenos directamente por WhatsApp o correo"
+                    ),
+                    fontSize = 12.sp,
+                    color = mutedColor
+                )
+            }
+
+            // WhatsApp row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(subtleSurfaceColor)
+                    .clickable {
+                        haptics.navigationTap()
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://wa.me/2290151455072")
+                        )
+                        runCatching { context.startActivity(intent) }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF25D366).copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_solar_chat_dots_linear),
+                        contentDescription = null,
+                        tint = Color(0xFF16A34A),
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "WhatsApp",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = mutedColor
+                    )
+                    Text(
+                        text = "+229 01 51 45 50 72",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = titleColor
+                    )
+                }
+                Surface(
+                    shape = ExpressivePillShape,
+                    color = Color(0xFF25D366).copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = tr("Discuter", "Chat", "Chatear"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF16A34A),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            // Email row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(subtleSurfaceColor)
+                    .clickable {
+                        haptics.navigationTap()
+                        val intent = Intent(Intent.ACTION_SENDTO).apply {
+                            data = Uri.parse("mailto:kokotcuisine@gmail.com")
+                            putExtra(
+                                android.content.Intent.EXTRA_SUBJECT,
+                                "Support Kokot ($appVersion)"
+                            )
+                        }
+                        runCatching { context.startActivity(intent) }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(AfroOrange.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_solar_letter_linear),
+                        contentDescription = null,
+                        tint = afroReadableAccent(),
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("E-mail Kokot", "Kokot Email", "Correo Kokot"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = mutedColor
+                    )
+                    Text(
+                        text = "kokotcuisine@gmail.com",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = ExpressivePillShape,
+                    color = AfroOrange.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = tr("Écrire", "Email", "Escribir"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = afroReadableAccent(),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(4.dp))
 
     // 1. Form Card
     Card(

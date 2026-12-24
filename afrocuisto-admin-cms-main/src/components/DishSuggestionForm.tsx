@@ -20,10 +20,10 @@ const inputClassName = {
     width: '100%',
     borderRadius: 16,
     border: '1px solid #e7e5e4',
-    background: '#fff',
+    background: 'var(--surface)',
     padding: '12px 14px',
     fontSize: 14,
-    color: '#1f2937',
+    color: 'var(--text-main)',
     outline: 'none',
     boxSizing: 'border-box' as const,
 };
@@ -32,9 +32,7 @@ const labelClassName = {
     display: 'block',
     marginBottom: 8,
     fontSize: 11,
-    fontWeight: 800,
-    textTransform: 'uppercase' as const,
-    letterSpacing: '0.16em',
+    fontWeight: 600 as const,
     color: '#a8a29e',
 };
 
@@ -214,13 +212,13 @@ const DishSuggestionForm: React.FC<DishSuggestionFormProps> = ({ onSubmit }) => 
             </div>
 
             {message && (
-                <div style={{ borderRadius: 14, background: '#ecfdf5', border: '1px solid #86efac', color: '#166534', padding: '12px 14px', fontSize: 13, fontWeight: 700 }}>
+                <div style={{ borderRadius: 14, background: 'var(--success-soft)', border: '1px solid #86efac', color: '#166534', padding: '12px 14px', fontSize: 13, fontWeight: 600 }}>
                     {message}
                 </div>
             )}
 
             {errorMessage && (
-                <div style={{ borderRadius: 14, background: '#fef2f2', border: '1px solid #fca5a5', color: '#b91c1c', padding: '12px 14px', fontSize: 13, fontWeight: 700 }}>
+                <div style={{ borderRadius: 14, background: 'var(--danger-soft)', border: '1px solid #fca5a5', color: 'var(--danger)', padding: '12px 14px', fontSize: 13, fontWeight: 600 }}>
                     {errorMessage}
                 </div>
             )}
@@ -232,10 +230,10 @@ const DishSuggestionForm: React.FC<DishSuggestionFormProps> = ({ onSubmit }) => 
                     height: 48,
                     borderRadius: 999,
                     border: 'none',
-                    background: !isValid || isSubmitting ? '#d6d3d1' : '#6b0103',
+                    background: !isValid || isSubmitting ? '#d6d3d1' : 'var(--primary)',
                     color: '#fff',
                     fontSize: 14,
-                    fontWeight: 900,
+                    fontWeight: 600,
                     cursor: !isValid || isSubmitting ? 'not-allowed' : 'pointer',
                     boxShadow: !isValid || isSubmitting ? 'none' : '0 6px 18px rgba(24, 22, 21, 0.14)',
                 }}

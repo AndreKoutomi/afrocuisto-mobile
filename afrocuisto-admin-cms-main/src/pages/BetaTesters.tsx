@@ -1,7 +1,8 @@
 import { useEffect, useState, useRef } from 'react';
+import { confirmAction, notify } from '../lib/dialogs';
 import { supabaseAdmin } from '../lib/supabase';
 import {
-    Mail, Search, RefreshCw, Sparkles, Calendar, Globe, Trash2, Users, MoreVertical, Copy, Check
+    Mail, Search, RefreshCw, Sparkles, Calendar, Globe, Trash2, MoreVertical, Copy, Check
 } from '../components/SolarIcons';
 
 interface BetaTester {
@@ -51,14 +52,14 @@ export function BetaTesters() {
     }
 
     const deleteTester = async (id: string) => {
-        if (!confirm('Supprimer cet inscrit de la liste ?')) return;
+        if (!await confirmAction({ title: 'Supprimer cet inscrit ?', message: 'Son adresse sera retirée de la liste d’attente.', confirmLabel: 'Supprimer', danger: true })) return;
         try {
             const { error: delError } = await supabaseAdmin.from('waitlist').delete().eq('id', id);
             if (delError) throw delError;
             fetchTesters();
             setActiveMenu(null);
         } catch (err: any) {
-            alert('Erreur suppression: ' + err.message);
+            notify('Suppression impossible : ' + err.message, 'error');
         }
     };
 
@@ -81,31 +82,26 @@ export function BetaTesters() {
 
     return (
         <div style={{ width: '100%', boxSizing: 'border-box', position: 'relative' }}>
-            {/* ── Header ── */}
-            <div className="flex-responsive" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', gap: '16px' }}>
-                <div>
-                    <h2 style={{ fontSize: '24px', fontWeight: 900, margin: 0 }}>Gérer la Waitlist</h2>
-                    <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9ca3af' }}>Consultez les personnes inscrites via le site web Kokot</p>
-                </div>
-                <div style={{ background: '#fff', padding: '10px 20px', borderRadius: '16px', border: '1px solid #f0f0f0', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Users size={18} color="#6b0103" />
-                    <span style={{ fontWeight: 800 }}>{testers.length} Inscrits</span>
-                </div>
+            <div className="page-head">
+                <p className="page-lede">Les personnes inscrites depuis le site Kokot pour tester l’app.</p>
+                <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>
+                    <strong style={{ fontSize: 22, fontWeight: 600, color: 'var(--text-main)', marginRight: 6 }}>{testers.length}</strong>inscrits
+                </span>
             </div>
 
             {/* ── Toolbar ── */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
                 <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <Search size={16} color="#9ca3af" style={{ position: 'absolute', left: '14px' }} />
+                    <Search size={16} color="var(--text-faint)" style={{ position: 'absolute', left: '14px' }} />
                     <input
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                         placeholder="Rechercher par email..."
                         style={{
                             width: '100%', height: '46px', borderRadius: '14px',
-                            border: '1.5px solid #e5e7eb', background: '#fff',
+                            border: '1.5px solid var(--border)', background: 'var(--surface)',
                             paddingLeft: '42px', paddingRight: '16px',
-                            fontSize: '14px', fontWeight: 500, color: '#374151',
+                            fontSize: '14px', fontWeight: 500, color: 'var(--text-secondary)',
                             outline: 'none', boxSizing: 'border-box',
                         }}
                     />
@@ -114,9 +110,9 @@ export function BetaTesters() {
                     onClick={fetchTesters}
                     style={{
                         width: '46px', height: '46px', borderRadius: '14px',
-                        border: '1.5px solid #e5e7eb', background: '#fff',
+                        border: '1.5px solid var(--border)', background: 'var(--surface)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        cursor: 'pointer', color: '#6b7280', flexShrink: 0,
+                        cursor: 'pointer', color: 'var(--text-muted)', flexShrink: 0,
                     }}
                 >
                     <RefreshCw size={17} />
@@ -125,21 +121,21 @@ export function BetaTesters() {
 
             {/* ── Content ── */}
             {loading ? (
-                <div style={{ padding: '80px', textAlign: 'center', color: '#9ca3af' }}>
+                <div style={{ padding: '80px', textAlign: 'center', color: 'var(--text-faint)' }}>
                     <RefreshCw size={32} className="spinning" style={{ margin: '0 auto 16px' }} />
                     <p>Chargement des inscrits...</p>
                 </div>
             ) : filtered.length === 0 ? (
-                <div style={{ background: '#fff', borderRadius: '28px', padding: '60px', textAlign: 'center', border: '1px dashed #e5e7eb' }}>
-                    <Sparkles size={48} color="#d1d5db" style={{ margin: '0 auto 20px' }} />
-                    <h3 style={{ fontSize: '18px', fontWeight: 800 }}>Aucune inscription</h3>
-                    <p style={{ color: '#9ca3af' }}>Attendez que les premiers utilisateurs s'inscrivent sur le site.</p>
+                <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', padding: '60px', textAlign: 'center', border: '1px dashed var(--border)' }}>
+                    <Sparkles size={48} color="var(--border-strong)" style={{ margin: '0 auto 20px' }} />
+                    <h3 style={{ fontSize: '18px', fontWeight: 600 }}>Aucune inscription</h3>
+                    <p style={{ color: 'var(--text-faint)' }}>Attendez que les premiers utilisateurs s'inscrivent sur le site.</p>
                 </div>
             ) : (
-                <div style={{ background: '#fff', borderRadius: '28px', border: '1px solid #f0f0f0', overflow: 'visible' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px 180px 80px', gap: '12px', padding: '14px 24px', background: '#fafafa', borderBottom: '1px solid #f0f0f0' }}>
+                <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflow: 'visible' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px 180px 80px', gap: '12px', padding: '14px 24px', background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
                         {["Email", "Langue", "Date d'inscription", "Action"].map(h => (
-                            <span key={h} style={{ fontSize: '10px', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase' }}>{h}</span>
+                            <span key={h} style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)' }}>{h}</span>
                         ))}
                     </div>
 
@@ -152,28 +148,28 @@ export function BetaTesters() {
                                 gap: '12px',
                                 padding: '18px 24px',
                                 alignItems: 'center',
-                                borderBottom: idx === filtered.length - 1 ? 'none' : '1px solid #f9fafb',
+                                borderBottom: idx === filtered.length - 1 ? 'none' : '1px solid var(--surface-hover)',
                                 position: 'relative'
                             }}
                         >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <div style={{ width: 32, height: 32, borderRadius: '8px', background: '#fdf2f2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b0103' }}>
+                                <div style={{ width: 32, height: 32, borderRadius: '8px', background: 'var(--primary-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
                                     <Mail size={16} />
                                 </div>
-                                <span style={{ fontSize: '14px', fontWeight: 700 }}>{tester.email}</span>
+                                <span style={{ fontSize: '14px', fontWeight: 600 }}>{tester.email}</span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <Globe size={14} color="#9ca3af" />
+                                <Globe size={14} color="var(--text-faint)" />
                                 <span style={{ fontSize: '13px', fontWeight: 600 }}>{tester.lang || 'FR'}</span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#6b7280' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
                                 <Calendar size={14} />
                                 <span style={{ fontSize: '13px' }}>{new Date(tester.created_at).toLocaleDateString('fr-FR', { dateStyle: 'medium' })}</span>
                             </div>
                             <div style={{ position: 'relative' }}>
                                 <button
                                     onClick={() => setActiveMenu(activeMenu === tester.id ? null : tester.id)}
-                                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: '8px' }}
+                                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '8px' }}
                                 >
                                     <MoreVertical size={18} />
                                 </button>
@@ -182,9 +178,9 @@ export function BetaTesters() {
                                     <div 
                                         ref={menuRef}
                                         style={{
-                                            position: 'absolute', right: 0, top: '40px', background: '#fff',
+                                            position: 'absolute', right: 0, top: '40px', background: 'var(--surface)',
                                             borderRadius: '12px', boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-                                            border: '1px solid #f0f0f0', zIndex: 100, width: '220px', padding: '8px'
+                                            border: '1px solid var(--border)', zIndex: 100, width: '220px', padding: '8px'
                                         }}
                                     >
                                         <button 
@@ -192,23 +188,23 @@ export function BetaTesters() {
                                             style={{
                                                 width: '100%', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px',
                                                 border: 'none', background: 'none', cursor: 'pointer', borderRadius: '8px',
-                                                fontSize: '13px', fontWeight: 600, color: '#374151', textAlign: 'left',
+                                                fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'left',
                                             }}
-                                            onMouseEnter={e => e.currentTarget.style.background = '#f9fafb'}
+                                            onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-hover)'}
                                             onMouseLeave={e => e.currentTarget.style.background = 'none'}
                                         >
-                                            {copiedId === tester.id ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                                            {copiedId === tester.id ? <Check size={14} color="var(--success)" /> : <Copy size={14} />}
                                             {copiedId === tester.id ? 'Lien copié !' : 'Générer lien app'}
                                         </button>
-                                        <div style={{ height: '1px', background: '#f0f0f0', margin: '4px 0' }} />
+                                        <div style={{ height: '1px', background: 'var(--border)', margin: '4px 0' }} />
                                         <button 
                                             onClick={() => deleteTester(tester.id)}
                                             style={{
                                                 width: '100%', padding: '10px', display: 'flex', alignItems: 'center', gap: '10px',
                                                 border: 'none', background: 'none', cursor: 'pointer', borderRadius: '8px',
-                                                fontSize: '13px', fontWeight: 600, color: '#ef4444', textAlign: 'left',
+                                                fontSize: '13px', fontWeight: 600, color: 'var(--danger)', textAlign: 'left',
                                             }}
-                                            onMouseEnter={e => e.currentTarget.style.background = '#fef2f2'}
+                                            onMouseEnter={e => e.currentTarget.style.background = 'var(--danger-soft)'}
                                             onMouseLeave={e => e.currentTarget.style.background = 'none'}
                                         >
                                             <Trash2 size={14} /> Supprimer

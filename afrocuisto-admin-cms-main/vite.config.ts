@@ -84,11 +84,14 @@ function localApiProxyPlugin(): Plugin {
           return
         }
 
-        if (reqUrl.startsWith('/api/backup')) {
+        const isAi = reqUrl.split('?')[0] === '/api/ai'
+        if (isAi || reqUrl.startsWith('/api/backup')) {
           process.env.SUPABASE_URL = supabaseUrl
           process.env.SUPABASE_SERVICE_ROLE_KEY = serviceKey
           process.env.ADMIN_ALLOWED_EMAILS = allowedEmails.join(',')
-          const mod = await server.ssrLoadModule('/api/backup.ts')
+          process.env.GEMINI_API_KEY ||= geminiKey
+          process.env.AI_MODEL ||= defaultModel
+          const mod = await server.ssrLoadModule(isAi ? '/api/ai.ts' : '/api/backup.ts')
           const chunks: Buffer[] = []
           for await (const chunk of req) chunks.push(Buffer.from(chunk))
           const bodyBuf = Buffer.concat(chunks)

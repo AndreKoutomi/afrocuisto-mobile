@@ -332,6 +332,7 @@ class CookingTimerService : Service() {
         persistState(completed)
 
         triggerCompletionVibration()
+        wakeScreenBriefly()
 
         runCatching {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -568,7 +569,7 @@ class CookingTimerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return Notification.Builder(this, CHANNEL_ALARM_ID)
+        val builder = Notification.Builder(this, CHANNEL_ALARM_ID)
             .setSmallIcon(R.drawable.ic_status_stopwatch)
             .setContentTitle("Cuisson terminée • ${state.recipeName}")
             .setContentText("${state.stepTitle} — Votre plat est prêt à être servi.")
@@ -580,7 +581,14 @@ class CookingTimerService : Service() {
             .setColor(AFRO_ORANGE_ARGB)
             .addAction(Notification.Action.Builder(null, "+1 min", addMinPendingIntent).build())
             .addAction(Notification.Action.Builder(null, "Terminer", dismissPendingIntent).build())
-            .build()
+
+        val canFullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            getNotificationManager().canUseFullScreenIntent()
+        if (canFullScreen) {
+            builder.setFullScreenIntent(contentPendingIntent, true)
+        }
+
+        return builder.build()
     }
 
     private fun ensureChannels() {
@@ -687,6 +695,20 @@ class CookingTimerService : Service() {
                 if (it.isHeld) it.release()
             }
             wakeLock = null
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wakeScreenBriefly() {
+        runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isInteractive) {
+                val screenWakeLock = pm.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    "Kokot::NotificationScreenWakeLock"
+                )
+                screenWakeLock.acquire(4_000L)
+            }
         }
     }
 

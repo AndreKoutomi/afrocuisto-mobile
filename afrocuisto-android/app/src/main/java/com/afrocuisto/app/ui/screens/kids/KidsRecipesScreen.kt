@@ -1,5 +1,8 @@
 package com.afrocuisto.app.ui.screens.kids
 
+import com.afrocuisto.app.ui.theme.md_theme_dark_outline
+import com.afrocuisto.app.ui.theme.md_theme_dark_surface
+import com.afrocuisto.app.ui.theme.md_theme_dark_background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,15 +65,15 @@ import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 
 private val KidsYellowPrimary = Color(0xFFFFC93C)
 private val KidsYellowBgLight = Color(0xFFFFF8E1)
-private val KidsYellowBgDark = Color(0xFF1C1708)
+private val KidsYellowBgDark = md_theme_dark_background
 private val KidsInkLight = Color(0xFF3B2F00)
 private val KidsInkDark = Color(0xFFFFF4CC)
 private val KidsCardLight = Color(0xFFFFFFFF)
-private val KidsCardDark = Color(0xFF2A220C)
+private val KidsCardDark = md_theme_dark_surface
 private val KidsBorderLight = Color(0xFFFDE68A)
-private val KidsBorderDark = Color(0xFF5A450A)
+private val KidsBorderDark = md_theme_dark_outline
 private val KidsChipSoftLight = Color(0xFFFEF3C7)
-private val KidsChipSoftDark = Color(0xFF3E300B)
+private val KidsChipSoftDark = Color(0xFF332A14)
 
 @Composable
 fun KidsRecipesScreen(

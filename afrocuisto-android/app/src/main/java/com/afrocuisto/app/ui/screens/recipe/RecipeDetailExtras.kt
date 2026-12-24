@@ -1,5 +1,11 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.theme.isAfroDarkTheme
+import androidx.compose.ui.graphics.lerp
+import com.afrocuisto.app.ui.theme.md_theme_dark_outline
+import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_surface
+import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import com.afrocuisto.app.ui.components.AutoFitButtonText
@@ -141,7 +147,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 
-private val ExtraEmerald = Color(0xFFA30006)
+private val ExtraEmerald: Color get() = AfroCrimson
 
 @Composable
 fun RecipeHeroVideoSlide(
@@ -982,10 +988,10 @@ fun RecipeRatingAndNoteSection(
         else -> tr("Touchez une étoile pour noter", "Tap a star to rate", "Toca una estrella para calificar")
     }
 
-    val lockedSurfaceGrey = if (isDark) Color(0xFF2B2825) else Color(0xFFE2E8F0)
-    val lockedContentGrey = if (isDark) Color(0xFF78736D) else Color(0xFF94A3B8)
-    val lockedStarEmptyGrey = if (isDark) Color(0xFF3E3B37) else Color(0xFFCBD5E1)
-    val lockedFieldBg = if (isDark) Color(0xFF1C1A18) else Color(0xFFF1F5F9)
+    val lockedSurfaceGrey = if (isDark) md_theme_dark_surfaceVariant else Color(0xFFE2E8F0)
+    val lockedContentGrey = if (isDark) Color(0xFF7F777E) else Color(0xFF94A3B8)
+    val lockedStarEmptyGrey = if (isDark) Color(0xFF433E47) else Color(0xFFCBD5E1)
+    val lockedFieldBg = if (isDark) md_theme_dark_surface else Color(0xFFF1F5F9)
 
     val activeStarTint by animateColorAsState(
         targetValue = when {
@@ -1042,7 +1048,7 @@ fun RecipeRatingAndNoteSection(
         targetValue = when (submissionState) {
             ReviewSubmissionState.EDITABLE -> {
                 if (rating > 0) AfroOrange
-                else if (isDark) Color(0xFF2E2A27) else AfroOrange.copy(alpha = 0.35f)
+                else if (isDark) md_theme_dark_outline else AfroOrange.copy(alpha = 0.35f)
             }
             ReviewSubmissionState.SUCCESS -> ExtraEmerald
             ReviewSubmissionState.LOCKED -> AfroOrange.copy(alpha = 0.14f)
@@ -1461,13 +1467,15 @@ fun RecipeSuggestionsSection(
     allRecipes: List<Recipe>,
     isDark: Boolean,
     horizontalPadding: Dp = 22.dp,
+    title: String = "",
+    maxCount: Int = 8,
     onRecipeClick: (String) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val ink = if (isDark) colorScheme.onSurface else Color(0xFF1E1E2D)
     val muted = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF64748B)
 
-    val suggestions = remember(allRecipes, currentRecipe.id, currentRecipe.category, currentRecipe.region) {
+    val suggestions = remember(allRecipes, currentRecipe.id, currentRecipe.category, currentRecipe.region, maxCount) {
         val others = allRecipes.filter { it.id != currentRecipe.id }
         val curCat = currentRecipe.category.trim().lowercase(Locale.FRENCH)
         val curTokens = curCat
@@ -1498,8 +1506,8 @@ fun RecipeSuggestionsSection(
         }
 
         byRegion.ifEmpty {
-            others.sortedByDescending { it.rating }.take(8)
-        }
+            others.sortedByDescending { it.rating }
+        }.take(maxCount)
     }
 
     if (suggestions.isEmpty()) return
@@ -1507,7 +1515,7 @@ fun RecipeSuggestionsSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
             Text(
-                text = tr("Suggestions pour vous", "Suggestions for you", "Sugerencias para ti"),
+                text = title.ifBlank { tr("Suggestions pour vous", "Suggestions for you", "Sugerencias para ti") },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = ink
@@ -1574,7 +1582,8 @@ fun rememberDominantDishColor(
     }
 
     val animatedColor by animateColorAsState(
-        targetValue = extractedColor,
+        // Dish colours are too vivid on a dark page: keep the hue, lower the light.
+        targetValue = if (isAfroDarkTheme()) lerp(extractedColor, MaterialTheme.colorScheme.surface, 0.58f) else extractedColor,
         animationSpec = tween(durationMillis = 380),
         label = "dominantDishColor"
     )

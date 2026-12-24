@@ -12,12 +12,13 @@
  */
 
 import { useEffect, useState, useMemo } from 'react';
+import { confirmAction, notify } from '../lib/dialogs';
 import { supabaseAdmin } from '../lib/supabase';
 import { AdminSelect } from '../components/AdminSelect';
 import {
     Star, MessageSquare, Trash2, Calendar, Utensils,
-    RefreshCw, TrendingUp, Filter, Search,
-    Award, AlertCircle, Quote
+    RefreshCw, TrendingUp, Search,
+    Award, AlertCircle
 } from '../components/SolarIcons';
 
 interface Review {
@@ -32,11 +33,11 @@ interface Review {
 }
 
 const RATING_COLORS: Record<number, { bg: string; border: string; text: string; label: string }> = {
-    5: { bg: '#f0fdf4', border: '#86efac', text: '#15803d', label: 'Excellent' },
-    4: { bg: '#f0f9ff', border: '#7dd3fc', text: '#0369a1', label: 'Très bien' },
-    3: { bg: '#fffbeb', border: '#fcd34d', text: '#b45309', label: 'Correct' },
-    2: { bg: '#fff7ed', border: '#fdba74', text: '#c2410c', label: 'Décevant' },
-    1: { bg: '#fef2f2', border: '#fca5a5', text: '#dc2626', label: 'Mauvais' },
+    5: { bg: 'var(--success-soft)', border: '#86efac', text: 'var(--success)', label: 'Excellent' },
+    4: { bg: 'var(--info-soft)', border: '#7dd3fc', text: 'var(--info)', label: 'Très bien' },
+    3: { bg: 'var(--warning-soft)', border: '#fcd34d', text: 'var(--warning)', label: 'Correct' },
+    2: { bg: 'var(--warning-soft)', border: '#fdba74', text: 'var(--warning)', label: 'Décevant' },
+    1: { bg: 'var(--danger-soft)', border: '#fca5a5', text: 'var(--danger)', label: 'Mauvais' },
 };
 
 function getInitials(name: string) {
@@ -44,14 +45,9 @@ function getInitials(name: string) {
 }
 
 function getAvatarGradient(name: string) {
-    const palettes = [
-        ['#6b0103', '#a30006'], ['#F94D00', '#a30006'],
-        ['#059669', '#34d399'], ['#d97706', '#fbbf24'],
-        ['#7c3aed', '#a78bfa'], ['#0891b2', '#22d3ee'],
-        ['#db2777', '#f472b6'], ['#65a30d', '#a3e635'],
-    ];
-    const idx = (name?.charCodeAt(0) || 0) % palettes.length;
-    return `linear-gradient(135deg, ${palettes[idx][0]}, ${palettes[idx][1]})`;
+    // Flat, quiet tones: avatars should not compete with the content.
+    const tones = ['#7a6f66', '#5f6b66', '#7c5f55', '#66615b', '#6b0103'];
+    return tones[(name?.charCodeAt(0) || 0) % tones.length];
 }
 
 export function Feedback() {
@@ -81,14 +77,14 @@ export function Feedback() {
     }
 
     async function deleteReview(id: string) {
-        if (!confirm('Supprimer définitivement cet avis ?')) return;
+        if (!await confirmAction({ title: 'Supprimer cet avis ?', message: 'Cette action est définitive.', confirmLabel: 'Supprimer', danger: true })) return;
         setDeleting(id);
         try {
             const { error } = await supabaseAdmin.from('reviews').delete().eq('id', id);
             if (error) throw error;
             setReviews(prev => prev.filter(r => r.id !== id));
         } catch {
-            alert('Erreur lors de la suppression.');
+            notify('L’avis n’a pas pu être supprimé.', 'error');
         } finally {
             setDeleting(null);
         }
@@ -137,8 +133,8 @@ export function Feedback() {
     // ── Loading ───────────────────────────────────────────────────────────────
     if (loading) return (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 16 }}>
-            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid #f3f4f6', borderTopColor: '#6b0103', animation: 'spin 0.8s linear infinite' }} />
-            <p style={{ color: '#9ca3af', fontWeight: 600, fontSize: 14 }}>Chargement des retours clients...</p>
+            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid var(--fill)', borderTopColor: 'var(--primary)', animation: 'spin 0.8s linear infinite' }} />
+            <p style={{ color: 'var(--text-faint)', fontWeight: 600, fontSize: 14 }}>Chargement des retours clients...</p>
         </div>
     );
 
@@ -146,128 +142,73 @@ export function Feedback() {
         <div style={{ width: '100%', boxSizing: 'border-box', paddingBottom: 60 }}>
 
             {/* ══ HERO STATS ══════════════════════════════════════════════════ */}
-            <div className="grid-responsive-stats" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 20, marginBottom: 28 }}>
+            <div className="stat-row">
 
-                {/* Score global */}
-                <div style={{
-                    gridColumn: 'span 1',
-                    background: 'linear-gradient(135deg, #6b0103 0%, #a30006 60%, #ffa552 100%)',
-                    borderRadius: 28, padding: '28px 24px',
-                    display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                    boxShadow: '0 8px 32px rgba(0, 0, 0, 0.15)',
-                    color: '#fff', position: 'relative', overflow: 'hidden',
-                }}>
-                    <div style={{ position: 'absolute', right: -20, top: -20, width: 120, height: 120, borderRadius: '50%', background: 'rgba(255,255,255,0.05)' }} />
-                    <div style={{ position: 'absolute', right: 20, bottom: -30, width: 90, height: 90, borderRadius: '50%', background: 'rgba(255,255,255,0.06)' }} />
-                    <p style={{ margin: 0, fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: 'rgba(255,255,255,0.55)' }}>Score Global</p>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, marginTop: 16 }}>
-                            <span style={{ fontSize: 52, fontWeight: 900, lineHeight: 1, letterSpacing: '-2px' }}>
-                                {stats.avg > 0 ? stats.avg.toFixed(1) : '—'}
-                            </span>
-                            {stats.avg > 0 && <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', paddingBottom: 8 }}>/ 5</span>}
-                        </div>
-                        <div style={{ display: 'flex', gap: 3, marginTop: 10 }}>
-                            {[1, 2, 3, 4, 5].map(i => (
-                                <div key={i} style={{ flex: 1, height: 4, borderRadius: 4, background: i <= Math.round(stats.avg) ? '#fbbf24' : 'rgba(255,255,255,0.15)' }} />
-                            ))}
-                        </div>
-                    </div>
+                <div className="stat-tile">
+                    <span className="stat-tile-label"><Star size={15} />Note moyenne</span>
+                    <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                        <span className="stat-tile-value">{stats.avg > 0 ? stats.avg.toFixed(1).replace('.', ',') : '—'}</span>
+                        {stats.avg > 0 && <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>sur 5</span>}
+                    </span>
                 </div>
 
-                {/* Total avis */}
-                <div style={{ background: '#fff', borderRadius: 28, padding: '24px', border: '1px solid #f0f0f0', boxShadow: '0 1px 8px rgba(0,0,0,0.04)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                        <div style={{ width: 40, height: 40, borderRadius: 12, background: '#fdf2f2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <MessageSquare size={18} color="#6b0103" />
-                        </div>
-                        <p style={{ margin: 0, fontSize: 10, fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.6px' }}>Avis reçus</p>
-                    </div>
-                    <span style={{ fontSize: 42, fontWeight: 900, color: '#111827', letterSpacing: '-1px', lineHeight: 1 }}>{stats.total}</span>
-                    <p style={{ margin: '6px 0 0', fontSize: 12, color: '#9ca3af', fontWeight: 500 }}>
+                <div className="stat-tile">
+                    <span className="stat-tile-label"><MessageSquare size={15} />Avis reçus</span>
+                    <span className="stat-tile-value">{stats.total}</span>
+                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
                         {stats.total === 0 ? 'Aucun avis' : `${reviews.filter(r => r.comment).length} avec commentaire`}
-                    </p>
+                    </span>
                 </div>
 
-                {/* Top plat */}
-                <div style={{ background: '#fff', borderRadius: 28, padding: '24px', border: '1px solid #f0f0f0', boxShadow: '0 1px 8px rgba(0,0,0,0.04)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-                        <div style={{ width: 40, height: 40, borderRadius: 12, background: '#FFF7ED', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Award size={18} color="#6b0103" />
-                        </div>
-                        <p style={{ margin: 0, fontSize: 10, fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.6px' }}>Plat le + évalué</p>
-                    </div>
+                <div className="stat-tile">
+                    <span className="stat-tile-label"><Award size={15} />Plat le plus noté</span>
                     {stats.topRecipe ? (
                         <>
-                            <p style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#111827', lineHeight: 1.25 }}>{stats.topRecipe[0]}</p>
-                            <p style={{ margin: '6px 0 0', fontSize: 12, color: '#9ca3af', fontWeight: 500 }}>{stats.topRecipe[1]} avis</p>
+                            <span style={{ fontSize: 19, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--text-main)', lineHeight: 1.25 }}>{stats.topRecipe[0]}</span>
+                            <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{stats.topRecipe[1]} avis</span>
                         </>
                     ) : (
-                        <p style={{ margin: 0, fontSize: 14, color: '#d1d5db', fontStyle: 'italic' }}>—</p>
+                        <span className="stat-tile-value">—</span>
                     )}
                 </div>
 
-                {/* Distribution */}
-                <div style={{ background: '#fff', borderRadius: 28, padding: '24px', border: '1px solid #f0f0f0', boxShadow: '0 1px 8px rgba(0,0,0,0.04)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-                        <div style={{ width: 40, height: 40, borderRadius: 12, background: '#FFFBEB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <TrendingUp size={18} color="#d97706" />
-                        </div>
-                        <p style={{ margin: 0, fontSize: 10, fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.6px' }}>Distribution</p>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div className="stat-tile">
+                    <span className="stat-tile-label"><TrendingUp size={15} />Répartition</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 2 }}>
                         {stats.dist.map(({ rating, count, pct }) => (
                             <div key={rating} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', width: 8, textAlign: 'right', flexShrink: 0 }}>{rating}</span>
-                                <Star size={10} color="#fbbf24" fill="#fbbf24" style={{ flexShrink: 0 }} />
-                                <div style={{ flex: 1, height: 6, borderRadius: 99, background: '#f3f4f6', overflow: 'hidden' }}>
-                                    <div style={{ height: '100%', width: `${pct}%`, borderRadius: 99, background: rating >= 4 ? '#6b0103' : rating === 3 ? '#fbbf24' : '#ef4444', transition: 'width 0.6s ease' }} />
+                                <span style={{ fontSize: 12, color: 'var(--text-muted)', width: 8, textAlign: 'right', flexShrink: 0 }}>{rating}</span>
+                                <div style={{ flex: 1, height: 4, borderRadius: 99, background: 'var(--fill)', overflow: 'hidden' }}>
+                                    <div style={{ height: '100%', width: `${pct}%`, borderRadius: 99, background: rating >= 4 ? 'var(--primary)' : 'var(--text-faint)', transition: 'width 0.6s var(--ease)' }} />
                                 </div>
-                                <span style={{ fontSize: 11, fontWeight: 700, color: '#374151', width: 26, textAlign: 'right', flexShrink: 0 }}>{count}</span>
+                                <span style={{ fontSize: 12, color: 'var(--text-secondary)', width: 20, textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{count}</span>
                             </div>
                         ))}
                     </div>
                 </div>
             </div>
 
-            {/* ══ TOOLBAR ═════════════════════════════════════════════════════ */}
-            <div className="flex-responsive" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
-                {/* Search */}
-                <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <Search size={15} color="#9ca3af" style={{ position: 'absolute', left: 14 }} />
-                    <input
-                        value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        placeholder="Rechercher par utilisateur, plat ou commentaire..."
-                        style={{ width: '100%', height: 44, borderRadius: 14, border: '1.5px solid #e5e7eb', background: '#fff', paddingLeft: 40, paddingRight: 16, fontSize: 13, fontWeight: 500, color: '#374151', outline: 'none', boxSizing: 'border-box' }}
-                    />
-                </div>
-
-                {/* Rating filter pills */}
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', overflowX: 'auto', paddingBottom: '4px' }}>
-                    <Filter size={14} color="#9ca3af" />
-                    {(['all', 5, 4, 3, 2, 1] as const).map(r => (
-                        <button
-                            key={r}
-                            onClick={() => setFilterRating(r)}
-                            style={{
-                                height: 36, borderRadius: 99, border: '1.5px solid',
-                                padding: '0 12px', cursor: 'pointer',
-                                fontSize: 12, fontWeight: 800, transition: 'all 0.15s',
-                                borderColor: filterRating === r ? '#6b0103' : '#e5e7eb',
-                                background: filterRating === r ? '#6b0103' : '#fff',
-                                color: filterRating === r ? '#fff' : '#6b7280',
-                                display: 'flex', alignItems: 'center', gap: 4,
-                                whiteSpace: 'nowrap'
-                            }}
-                        >
-                            {r === 'all' ? 'Tous' : <><Star size={10} fill="currentColor" />{r}</>}
-                        </button>
-                    ))}
-                </div>
-
-                <div className="flex-responsive" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-                    {/* Sort */}
+            <div className="toolbar">
+                <label className="search-field" style={{ flex: 1 }}>
+                    <Search size={15} />
+                    <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher un utilisateur, un plat ou un commentaire" aria-label="Rechercher un avis" />
+                </label>
+                <div className="toolbar-end">
+                    <div className="segmented" role="tablist" aria-label="Filtrer par note">
+                        {(['all', 5, 4, 3, 2, 1] as const).map(r => (
+                            <button
+                                key={r}
+                                type="button"
+                                role="tab"
+                                aria-selected={filterRating === r}
+                                onClick={() => setFilterRating(r)}
+                                className={`segmented-item ${filterRating === r ? 'is-active' : ''}`}
+                                style={{ padding: '0 11px' }}
+                            >
+                                {r === 'all' ? 'Toutes' : `${r} ★`}
+                            </button>
+                        ))}
+                    </div>
                     <AdminSelect
                         ariaLabel="Trier les avis"
                         value={sortBy}
@@ -278,15 +219,9 @@ export function Feedback() {
                             { value: 'rating_asc', label: 'Notes basses' },
                         ]}
                         style={{ flex: '0 0 auto' }}
-                        triggerStyle={{ height: '44px', minWidth: '184px', fontSize: '13px', fontWeight: 700 }}
+                        triggerStyle={{ height: '36px', minWidth: '170px', borderRadius: '999px' }}
                     />
-
-                    {/* Refresh */}
-                    <button
-                        onClick={fetchReviews}
-                        title="Actualiser"
-                        style={{ width: 44, height: 44, borderRadius: 14, border: '1.5px solid #e5e7eb', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#6b7280', flexShrink: 0 }}
-                    >
+                    <button onClick={fetchReviews} className="row-action" title="Actualiser" aria-label="Actualiser">
                         <RefreshCw size={16} />
                     </button>
                 </div>
@@ -294,17 +229,17 @@ export function Feedback() {
 
             {/* ══ REVIEWS ═════════════════════════════════════════════════════ */}
             {filtered.length === 0 ? (
-                <div style={{ background: '#fff', borderRadius: 32, padding: 80, textAlign: 'center', border: '1px dashed #e5e7eb' }}>
-                    <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#f9fafb', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
+                <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', padding: 80, textAlign: 'center', border: '1px dashed var(--border)' }}>
+                    <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'var(--surface-hover)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
                         {reviews.length === 0
-                            ? <MessageSquare size={32} color="#d1d5db" />
-                            : <AlertCircle size={32} color="#d1d5db" />
+                            ? <MessageSquare size={32} color="var(--border-strong)" />
+                            : <AlertCircle size={32} color="var(--border-strong)" />
                         }
                     </div>
-                    <h3 style={{ fontSize: 20, fontWeight: 800, color: '#111827', margin: '0 0 10px' }}>
+                    <h3 style={{ fontSize: 20, fontWeight: 600, color: 'var(--text-main)', margin: '0 0 10px' }}>
                         {reviews.length === 0 ? 'Aucun retour pour le moment' : 'Aucun résultat'}
                     </h3>
-                    <p style={{ color: '#9ca3af', fontSize: 14, maxWidth: 380, margin: '0 auto' }}>
+                    <p style={{ color: 'var(--text-faint)', fontSize: 14, maxWidth: 380, margin: '0 auto' }}>
                         {reviews.length === 0
                             ? 'Les avis laissés par les utilisateurs depuis l\'application mobile apparaîtront ici.'
                             : `Aucun avis ne correspond à vos filtres actuels.`
@@ -313,12 +248,12 @@ export function Feedback() {
                 </div>
             ) : (
                 <>
-                    <p style={{ fontSize: 12, color: '#9ca3af', fontWeight: 600, marginBottom: 16 }}>
+                    <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>
                         {filtered.length} avis affiché{filtered.length > 1 ? 's' : ''}
                         {filterRating !== 'all' && ` · Note : ${filterRating}★`}
                         {search && ` · "${search}"`}
                     </p>
-                    <div className="grid-responsive-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20 }}>
+                    <div className="grid-responsive-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
                         {filtered.map(review => {
                             const rc = RATING_COLORS[review.rating] || RATING_COLORS[3];
                             const isDeleting = deleting === review.id;
@@ -326,18 +261,13 @@ export function Feedback() {
                                 <div
                                     key={review.id}
                                     style={{
-                                        background: '#fff', borderRadius: 28,
-                                        border: '1px solid #f0f0f0',
-                                        boxShadow: '0 2px 12px rgba(0,0,0,0.05)',
+                                        background: 'var(--surface)', borderRadius: 'var(--radius-lg)',
+                                        border: '1px solid var(--border)',
+                                        boxShadow: 'var(--shadow-soft)',
                                         display: 'flex', flexDirection: 'column',
                                         overflow: 'hidden',
-                                        transition: 'box-shadow 0.2s, transform 0.2s',
                                     }}
-                                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.boxShadow = '0 8px 32px rgba(0,0,0,0.10)'; (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)'; }}
-                                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.boxShadow = '0 2px 12px rgba(0,0,0,0.05)'; (e.currentTarget as HTMLElement).style.transform = 'translateY(0)'; }}
                                 >
-                                    {/* Top accent bar */}
-                                    <div style={{ height: 4, background: `linear-gradient(90deg, ${rc.border}, ${rc.text}20)` }} />
 
                                     <div style={{ padding: '20px 22px 22px', flex: 1, display: 'flex', flexDirection: 'column' }}>
 
@@ -348,58 +278,42 @@ export function Feedback() {
                                                     {[1, 2, 3, 4, 5].map(i => (
                                                         <Star
                                                             key={i} size={16}
-                                                            fill={i <= review.rating ? '#fbbf24' : 'none'}
-                                                            color={i <= review.rating ? '#fbbf24' : '#e5e7eb'}
+                                                            fill={i <= review.rating ? 'var(--text-main)' : 'none'}
+                                                            color={i <= review.rating ? 'var(--text-main)' : 'var(--border-strong)'}
                                                             strokeWidth={1.5}
                                                         />
                                                     ))}
                                                 </div>
-                                                <span style={{
-                                                    display: 'inline-block', fontSize: 10, fontWeight: 800,
-                                                    padding: '3px 10px', borderRadius: 99,
-                                                    background: rc.bg, border: `1px solid ${rc.border}`, color: rc.text,
-                                                    textTransform: 'uppercase', letterSpacing: '0.5px',
-                                                }}>
-                                                    {rc.label}
-                                                </span>
+                                                <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{rc.label}</span>
                                             </div>
                                             <button
                                                 onClick={() => deleteReview(review.id)}
                                                 disabled={isDeleting}
-                                                style={{
-                                                    width: 34, height: 34, borderRadius: '50%', border: 'none',
-                                                    background: isDeleting ? '#fef2f2' : '#f9fafb',
-                                                    color: isDeleting ? '#ef4444' : '#d1d5db',
-                                                    cursor: isDeleting ? 'not-allowed' : 'pointer',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    transition: 'all 0.15s', flexShrink: 0,
-                                                }}
-                                                onMouseEnter={e => { if (!isDeleting) { (e.currentTarget as HTMLElement).style.background = '#fef2f2'; (e.currentTarget as HTMLElement).style.color = '#ef4444'; } }}
-                                                onMouseLeave={e => { if (!isDeleting) { (e.currentTarget as HTMLElement).style.background = '#f9fafb'; (e.currentTarget as HTMLElement).style.color = '#d1d5db'; } }}
-                                                title="Supprimer"
+                                                className="row-action is-danger"
+                                                title="Supprimer l’avis"
+                                                aria-label="Supprimer l’avis"
                                             >
-                                                <Trash2 size={15} />
+                                                <Trash2 size={16} />
                                             </button>
                                         </div>
 
                                         {/* Comment */}
-                                        <div style={{ flex: 1, marginBottom: 20, position: 'relative', paddingLeft: 20 }}>
-                                            <Quote size={16} color="#e5e7eb" style={{ position: 'absolute', left: 0, top: 0 }} />
-                                            <p style={{ margin: 0, fontSize: 13, fontWeight: 500, color: review.comment ? '#374151' : '#d1d5db', lineHeight: 1.65, fontStyle: review.comment ? 'normal' : 'italic' }}>
+                                        <div style={{ flex: 1, marginBottom: 20 }}>
+                                                                                        <p style={{ margin: 0, fontSize: 15, fontWeight: 400, color: review.comment ? 'var(--text-main)' : 'var(--border-strong)', lineHeight: 1.65, fontStyle: review.comment ? 'normal' : 'italic' }}>
                                                 {review.comment || 'Aucun commentaire laissé'}
                                             </p>
                                         </div>
 
                                         {/* Footer */}
-                                        <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                        <div style={{ borderTop: '1px solid var(--border)', paddingTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
                                             {/* Recipe */}
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                                <div style={{ width: 30, height: 30, borderRadius: 10, background: '#FFF7ED', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                    <Utensils size={13} color="#6b0103" />
+                                                <div style={{ width: 30, height: 30, borderRadius: 10, background: 'var(--fill)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                    <Utensils size={14} color="var(--text-muted)" />
                                                 </div>
                                                 <div>
-                                                    <p style={{ margin: 0, fontSize: 10, fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Plat évalué</p>
-                                                    <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#111827', lineHeight: 1.2 }}>{review.recipe_name}</p>
+                                                    <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: 'var(--text-faint)' }}>Plat évalué</p>
+                                                    <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.2 }}>{review.recipe_name}</p>
                                                 </div>
                                             </div>
 
@@ -410,13 +324,13 @@ export function Feedback() {
                                                         width: 28, height: 28, borderRadius: '50%', flexShrink: 0,
                                                         background: getAvatarGradient(review.user_name),
                                                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                        fontSize: 10, fontWeight: 900, color: '#fff',
+                                                        fontSize: 12, fontWeight: 600, color: '#fff',
                                                     }}>
                                                         {getInitials(review.user_name)}
                                                     </div>
-                                                    <span style={{ fontSize: 12, fontWeight: 700, color: '#374151' }}>{review.user_name}</span>
+                                                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{review.user_name}</span>
                                                 </div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#9ca3af' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--text-faint)' }}>
                                                     <Calendar size={11} />
                                                     <span style={{ fontSize: 11, fontWeight: 600 }}>
                                                         {new Date(review.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' })}

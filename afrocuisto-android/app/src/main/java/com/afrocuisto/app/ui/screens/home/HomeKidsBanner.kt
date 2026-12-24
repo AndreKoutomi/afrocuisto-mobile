@@ -80,17 +80,18 @@ fun HomeKidsBanner(
     title: String,
     config: KidsBannerConfig,
     fallbackImage: String?,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val bg = config.backgroundColor
     val effectiveImage = config.imageUrl.ifBlank { fallbackImage.orEmpty() }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .heightIn(min = 164.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .heightIn(min = 176.dp)
+            .clip(RoundedCornerShape(30.dp))
             .background(bg)
     ) {
         if (effectiveImage.isNotBlank()) {
@@ -117,7 +118,7 @@ fun HomeKidsBanner(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp)
+                .padding(20.dp)
         ) {
             if (config.badge.isNotBlank()) {
                 Surface(
@@ -139,9 +140,10 @@ fun HomeKidsBanner(
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
-                lineHeight = 25.sp,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
+                lineHeight = 29.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )

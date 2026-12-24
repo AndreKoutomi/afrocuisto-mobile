@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { notify, showInfo } from '../lib/dialogs';
 import { supabase, supabaseAdmin } from '../lib/supabase';
 import { AdminSelect } from '../components/AdminSelect';
 import { useNavigate, useParams, Link } from 'react-router-dom';
@@ -109,6 +110,9 @@ const INITIAL_STATE = {
     origine_humaine: '',
     video_url: '',
     is_kids: false,
+    is_featured: false,
+    diaspora_substitutes: '',
+    suggested_sides: [] as string[],
     ingredients: [] as IngredientItem[],
     prep_steps: [] as string[],
     cook_steps: [] as string[],
@@ -130,9 +134,9 @@ const DIFFICULTIES = ['Très Facile', 'Facile', 'Intermédiaire', 'Moyen', 'Diff
 /* ── reusable style tokens ── */
 const inputStyle: React.CSSProperties = {
     height: '46px', width: '100%',
-    borderRadius: '12px', border: '1.5px solid #e5e7eb',
-    fontSize: '14px', fontWeight: 600, color: '#111827',
-    backgroundColor: '#fff', padding: '0 14px', outline: 'none',
+    borderRadius: '12px', border: '1.5px solid var(--border)',
+    fontSize: '14px', fontWeight: 600, color: 'var(--text-main)',
+    backgroundColor: 'var(--surface)', padding: '0 14px', outline: 'none',
     transition: 'border-color 0.2s', boxSizing: 'border-box',
 };
 
@@ -141,24 +145,24 @@ const textareaStyle: React.CSSProperties = {
 };
 
 const labelStyle: React.CSSProperties = {
-    display: 'block', fontSize: '11px', fontWeight: 800,
-    color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '8px',
+    display: 'block', fontSize: '12px', fontWeight: 600,
+    color: 'var(--text-muted)', marginBottom: '8px',
 };
 
 const cardStyle: React.CSSProperties = {
-    background: '#fff', borderRadius: '20px',
-    border: '1px solid #f0f0f0', boxShadow: '0 1px 6px rgba(0,0,0,0.04)',
+    background: 'var(--surface)', borderRadius: '20px',
+    border: '1px solid var(--border)', boxShadow: 'var(--shadow-soft)',
     overflow: 'hidden',
 };
 
-const sectionHeader = (icon: React.ReactNode, title: string, subtitle: string, iconBg: string) => (
-    <div style={{ padding: '20px 24px', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <div style={{ width: '36px', height: '36px', borderRadius: '11px', background: iconBg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+const sectionHeader = (icon: React.ReactNode, title: string, subtitle: string, _iconBg?: string) => (
+    <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--fill)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             {icon}
         </div>
         <div>
-            <p style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#111827' }}>{title}</p>
-            <p style={{ margin: 0, fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>{subtitle}</p>
+            <p style={{ margin: 0, fontSize: '16px', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-main)' }}>{title}</p>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>{subtitle}</p>
         </div>
     </div>
 );
@@ -318,14 +322,14 @@ export function RecipeForm() {
             setFormData(prev => ({ ...prev, image: data.publicUrl }));
         } catch (err) {
             console.error('Upload error:', err);
-            alert("Erreur lors du téléchargement de l'image.");
+            notify('L’image n’a pas pu être envoyée.', 'error');
         } finally {
             setUploading(false);
         }
     };
 
     const handleAIFill = async () => {
-        if (!formData.name.trim()) { alert("Entrez d'abord le nom du plat."); return; }
+        if (!formData.name.trim()) { notify('Entrez d’abord le nom du plat.', 'error'); return; }
         setAiLoading(true);
         setAiError('');
         try {
@@ -336,19 +340,19 @@ export function RecipeForm() {
                 const steps = mergeRecipePhaseSteps(prepSteps, cookSteps);
                 setFormData(prev => ({
                     ...prev,
-                    alias: data.alias ?? prev.alias,
-                    region: data.region ?? prev.region,
-                    category: data.category ?? prev.category,
-                    difficulty: data.difficulty ?? prev.difficulty,
-                    prep_time: data.prep_time ?? prev.prep_time,
-                    cook_time: data.cook_time ?? prev.cook_time,
-                    description: data.description ?? prev.description,
-                    technique_title: data.technique_title ?? prev.technique_title,
-                    technique_description: data.technique_description ?? prev.technique_description,
-                    benefits: data.benefits ?? prev.benefits,
-                    style: data.style ?? prev.style,
-                    type: data.type ?? prev.type,
-                    base: data.base ?? prev.base,
+                    alias: data.alias || prev.alias,
+                    region: data.region || prev.region,
+                    category: data.category || prev.category,
+                    difficulty: data.difficulty || prev.difficulty,
+                    prep_time: data.prep_time || prev.prep_time,
+                    cook_time: data.cook_time || prev.cook_time,
+                    description: data.description || prev.description,
+                    technique_title: data.technique_title || prev.technique_title,
+                    technique_description: data.technique_description || prev.technique_description,
+                    benefits: data.benefits || prev.benefits,
+                    style: data.style || prev.style,
+                    type: data.type || prev.type,
+                    base: data.base || prev.base,
                     name: prev.name,
                     ingredients,
                     prep_steps: prepSteps,
@@ -358,6 +362,13 @@ export function RecipeForm() {
                 setAiPrefilled(true);
                 if (ingredients.length === 0 || steps.length === 0) {
                     setAiError('La fiche a été générée, mais les ingrédients ou les étapes sont incomplets. Réessayez pour compléter la recette.');
+                } else if (!data.sourceCount) {
+                    setAiError('Aucune source trouvée pour ce plat : l’IA a écrit de mémoire. Vérifiez toute la fiche, ou passez par « Générer avec l’IA » dans Recettes pour donner un lien.');
+                } else if (data.toCheck > 0 || data.warnings.length > 0) {
+                    setAiError([
+                        data.toCheck > 0 ? `${data.toCheck} élément${data.toCheck > 1 ? 's ne sont pas confirmés' : ' n’est pas confirmé'} par les sources : relisez la fiche.` : '',
+                        ...data.warnings,
+                    ].filter(Boolean).join(' '));
                 }
             } else {
                 setAiError(error || 'La génération IA a échoué. Réessayez.');
@@ -376,6 +387,7 @@ export function RecipeForm() {
         const cleanData = {
             ...formData,
             ingredients: (formData.ingredients || []).filter(i => i.name.trim().length > 0),
+            suggested_sides: (formData.suggested_sides || []).map(side => side.trim()).filter(Boolean),
             steps: mergedSteps,
         };
         // `servings`, `prep_steps`, and `cook_steps` are UI/wizard helpers and not columns in recipes.
@@ -422,7 +434,11 @@ export function RecipeForm() {
                 const retry = await trySave(dataFallback);
                 if (!retry.error) {
                     await publishNewRecipeNotification();
-                    alert('✅ Recette sauvegardée.\n\n⚠️ Certains champs (vidéo / enfants) n\'ont pas pu être enregistrés car les colonnes n\'existent pas encore dans la base de données.\n\nPour activer ces fonctionnalités, exécutez ce SQL dans Supabase :\nALTER TABLE recipes ADD COLUMN IF NOT EXISTS is_kids BOOLEAN NOT NULL DEFAULT false;\nALTER TABLE recipes ADD COLUMN IF NOT EXISTS video_url TEXT;');
+                    await showInfo({
+                        title: 'Recette enregistrée, sauf certains champs',
+                        message: 'La vidéo et l’option « Recette Enfants » n’ont pas pu être enregistrées : leurs colonnes n’existent pas encore dans la base. Pour les activer, exécutez ce SQL dans Supabase :',
+                        code: 'ALTER TABLE recipes ADD COLUMN IF NOT EXISTS is_kids BOOLEAN NOT NULL DEFAULT false;\nALTER TABLE recipes ADD COLUMN IF NOT EXISTS video_url TEXT;',
+                    });
                     navigate('/recipes');
                     return;
                 }
@@ -435,7 +451,7 @@ export function RecipeForm() {
         } catch (err) {
             console.error('Save error:', err);
             const message = err instanceof Error ? err.message : String(err || 'Erreur inconnue');
-            alert(`Erreur lors de la sauvegarde : ${message}`);
+            notify(`Enregistrement impossible : ${message}`, 'error');
         } finally {
             setLoading(false);
         }
@@ -452,13 +468,13 @@ export function RecipeForm() {
                     <Link to="/recipes" style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         width: '40px', height: '40px', borderRadius: '12px',
-                        background: '#f3f4f6', border: 'none', color: '#374151',
+                        background: 'var(--fill)', border: 'none', color: 'var(--text-secondary)',
                         textDecoration: 'none', transition: 'background 0.15s',
                     }}>
                         <ArrowLeft size={18} />
                     </Link>
                     <div>
-                        <p style={{ margin: 0, fontSize: '11px', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Recettes</p>
+                        <p style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)' }}>Recettes</p>
 
 
                     </div>
@@ -471,7 +487,7 @@ export function RecipeForm() {
                         display: 'inline-flex', alignItems: 'center', gap: '8px',
                         background: 'var(--primary)', color: '#fff', border: 'none',
                         borderRadius: '14px', padding: '12px 24px',
-                        fontSize: '14px', fontWeight: 700, cursor: loading ? 'not-allowed' : 'pointer',
+                        fontSize: '14px', fontWeight: 600, cursor: loading ? 'not-allowed' : 'pointer',
                         opacity: loading ? 0.7 : 1,
                         boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15)',
                     }}
@@ -491,19 +507,19 @@ export function RecipeForm() {
                     {aiPrefilled && (
                         <div style={{
                             borderRadius: '16px',
-                            background: '#fdf2f2',
-                            border: '1.5px solid #fed7aa',
+                            background: 'var(--primary-soft)',
+                            border: '1.5px solid var(--warning-soft)',
                             padding: '14px 18px',
                             display: 'flex', alignItems: 'center', gap: '12px',
                         }}>
-                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'linear-gradient(135deg, #a30006, #6b0103)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'linear-gradient(135deg, var(--primary), var(--primary))', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                                 <Sparkles size={16} color="#fff" />
                             </div>
                             <div style={{ flex: 1 }}>
-                                <p style={{ margin: 0, fontSize: '13px', fontWeight: 800, color: '#9a3412' }}>Pré-rempli par l'Assistant IA ✨</p>
-                                <p style={{ margin: '2px 0 0', fontSize: '11px', color: '#ea580c' }}>Vérifiez et complétez les champs — ajoutez notamment une photo du plat.</p>
+                                <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: 'var(--warning)' }}>Pré-rempli par l'Assistant IA ✨</p>
+                                <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--warning)' }}>Vérifiez et complétez les champs — ajoutez notamment une photo du plat.</p>
                             </div>
-                            <button onClick={() => setAiPrefilled(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: '4px' }}>
+                            <button onClick={() => setAiPrefilled(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-faint)', padding: '4px' }}>
                                 <X size={15} />
                             </button>
                         </div>
@@ -511,7 +527,7 @@ export function RecipeForm() {
 
                     {/* Panel: Identity */}
                     <div style={cardStyle}>
-                        {sectionHeader(<ChefHat size={18} color="var(--primary)" />, 'Identité du Plat', 'Nom, alias et classification', '#fdf2f2')}
+                        {sectionHeader(<ChefHat size={18} color="var(--primary)" />, 'Identité du plat', 'Nom, alias et classification', 'var(--primary-soft)')}
                         <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
                             <Field label="Nom de la recette *">
                                 <div style={{ display: 'flex', gap: '10px' }}>
@@ -524,8 +540,8 @@ export function RecipeForm() {
                                             ...inputStyle,
                                             width: 'auto',
                                             padding: '0 16px',
-                                            background: aiLoading ? '#f3f4f6' : 'linear-gradient(135deg, #a30006, #6b0103)',
-                                            color: aiLoading ? '#9ca3af' : '#fff',
+                                            background: aiLoading ? 'var(--fill)' : 'linear-gradient(135deg, var(--primary), var(--primary))',
+                                            color: aiLoading ? 'var(--text-faint)' : '#fff',
                                             border: 'none',
                                             cursor: aiLoading ? 'not-allowed' : 'pointer',
                                             display: 'flex', alignItems: 'center', gap: '8px',
@@ -537,10 +553,10 @@ export function RecipeForm() {
                                     </button>
                                 </div>
                                 {aiError && (
-                                    <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginTop: '8px', padding: '10px 12px', borderRadius: '10px', background: '#fff7ed', color: '#9a3412', fontSize: '12px', lineHeight: 1.5 }}>
+                                    <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginTop: '8px', padding: '10px 12px', borderRadius: '10px', background: 'var(--warning-soft)', color: 'var(--warning)', fontSize: '12px', lineHeight: 1.5 }}>
                                         <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '1px' }} />
                                         <span style={{ flex: 1 }}>{aiError}</span>
-                                        <button type="button" onClick={handleAIFill} disabled={aiLoading} style={{ border: 0, background: 'transparent', color: '#c2410c', fontSize: '12px', fontWeight: 800, cursor: aiLoading ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>
+                                        <button type="button" onClick={handleAIFill} disabled={aiLoading} style={{ border: 0, background: 'transparent', color: 'var(--warning)', fontSize: '12px', fontWeight: 600, cursor: aiLoading ? 'wait' : 'pointer', whiteSpace: 'nowrap' }}>
                                             Réessayer
                                         </button>
                                     </div>
@@ -585,7 +601,7 @@ export function RecipeForm() {
 
                     {/* Panel: Description */}
                     <div style={cardStyle}>
-                        {sectionHeader(<BookOpen size={18} color="var(--primary)" />, "Détails de la Recette", "Description, technique et bénéfices", "#fdf2f2")}
+                        {sectionHeader(<BookOpen size={18} color="var(--primary)" />, "Détails de la recette", "Description, technique et bénéfices", "var(--primary-soft)")}
                         <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
                             <Field label="Description / Introduction">
                                 <textarea
@@ -616,6 +632,50 @@ export function RecipeForm() {
                                 />
                             </Field>
 
+                            <Field label="Alternative diaspora">
+                                <textarea
+                                    name="diaspora_substitutes"
+                                    value={formData.diaspora_substitutes || ''}
+                                    onChange={handleChange}
+                                    rows={2}
+                                    placeholder="Ex: Hors d’Afrique, remplacez la farine de maïs locale par de la polenta fine."
+                                    style={textareaStyle}
+                                />
+                            </Field>
+                            <Field label="Accompagnements recommandés (un par ligne)">
+                                <textarea
+                                    value={(formData.suggested_sides || []).join('\n')}
+                                    onChange={e => setFormData(prev => ({ ...prev, suggested_sides: e.target.value.split('\n') }))}
+                                    rows={3}
+                                    placeholder={'Sauce piment\nJus de bissap'}
+                                    style={textareaStyle}
+                                />
+                            </Field>
+
+                            <label
+                                htmlFor="recipe_is_featured"
+                                style={{
+                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+                                    padding: '14px 16px', borderRadius: '14px', marginBottom: '14px', cursor: 'pointer',
+                                    background: formData.is_featured ? 'color-mix(in srgb, var(--primary) 8%, transparent)' : 'var(--surface-hover)',
+                                    border: formData.is_featured ? '1.5px solid var(--primary)' : '1px solid var(--border)',
+                                }}
+                            >
+                                <div>
+                                    <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)' }}>Mettre en avant</div>
+                                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                                        Proposée dans le grand carrousel de l’accueil quand aucune recette n’y est choisie à la main.
+                                    </div>
+                                </div>
+                                <input
+                                    id="recipe_is_featured"
+                                    type="checkbox"
+                                    checked={Boolean(formData.is_featured)}
+                                    onChange={e => setFormData(prev => ({ ...prev, is_featured: e.target.checked }))}
+                                    style={{ width: '20px', height: '20px', accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
+                                />
+                            </label>
+
                             {/* ── Recette dédiée aux enfants ── */}
                             <div
                                 style={{
@@ -625,19 +685,19 @@ export function RecipeForm() {
                                     gap: '12px',
                                     padding: '14px 16px',
                                     borderRadius: '14px',
-                                    background: Boolean((formData as any).is_kids) ? '#FEF9C3' : '#F9FAFB',
-                                    border: Boolean((formData as any).is_kids) ? '1.5px solid #F5A800' : '1px solid #E5E7EB',
+                                    background: Boolean((formData as any).is_kids) ? '#FEF9C3' : 'var(--surface-hover)',
+                                    border: Boolean((formData as any).is_kids) ? '1.5px solid #F5A800' : '1px solid var(--border)',
                                     marginBottom: '14px',
                                 }}
                             >
                                 <div>
                                     <label
                                         htmlFor="recipe_is_kids"
-                                        style={{ display: 'block', fontSize: '14px', fontWeight: 700, color: '#111827', cursor: 'pointer' }}
+                                        style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--text-main)', cursor: 'pointer' }}
                                     >
                                         Recette dédiée aux enfants
                                     </label>
-                                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>
+                                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
                                         Activée : la recette n’apparaît QUE dans la page Enfants de l’app.
                                     </div>
                                 </div>
@@ -674,7 +734,7 @@ export function RecipeForm() {
                                         }
                                         if (!embedId) return null;
                                         return (
-                                            <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1.5px solid #e5e7eb', aspectRatio: '16/9', position: 'relative', background: '#000' }}>
+                                            <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1.5px solid var(--border)', aspectRatio: '16/9', position: 'relative', background: '#000' }}>
                                                 <iframe
                                                     src={`https://www.youtube.com/embed/${embedId}`}
                                                     style={{ width: '100%', height: '100%', border: 'none', position: 'absolute', inset: 0 }}
@@ -684,7 +744,7 @@ export function RecipeForm() {
                                             </div>
                                         );
                                     })()}
-                                    <p style={{ fontSize: '11px', color: '#9ca3af', fontStyle: 'italic', margin: 0 }}>
+                                    <p style={{ fontSize: '12px', color: 'var(--text-faint)', fontStyle: 'italic', margin: 0 }}>
                                         Copiez l'URL complète de la vidéo YouTube. Elle sera affichée sur la page détail du plat dans l'app.
                                     </p>
                                 </div>
@@ -694,16 +754,16 @@ export function RecipeForm() {
 
                     {/* Panel: Ingrédients */}
                     <div style={cardStyle}>
-                        <div style={{ padding: '20px 24px', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                        <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--fill)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div style={{ width: '36px', height: '36px', borderRadius: '11px', background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                    <ShoppingBasket size={18} color="#059669" />
+                                <div style={{ width: '36px', height: '36px', borderRadius: '11px', background: 'var(--success-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                    <ShoppingBasket size={18} color="var(--success)" />
                                 </div>
                                 <div>
-                                    <p style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#111827' }}>
+                                    <p style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--text-main)' }}>
                                         Ingrédients ({formData.ingredients.length})
                                     </p>
-                                    <p style={{ margin: 0, fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>
+                                    <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-faint)', fontWeight: 500 }}>
                                         Ajoutez, modifiez ou retirez les ingrédients du plat
                                     </p>
                                 </div>
@@ -720,7 +780,7 @@ export function RecipeForm() {
 
                         <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                             {formData.ingredients.length === 0 ? (
-                                <div style={{ textAlign: 'center', padding: '24px', borderRadius: '12px', background: '#f9fafb', border: '1px dashed #e5e7eb', color: '#9ca3af', fontSize: '13px' }}>
+                                <div style={{ textAlign: 'center', padding: '24px', borderRadius: '12px', background: 'var(--surface-hover)', border: '1px dashed var(--border)', color: 'var(--text-faint)', fontSize: '13px' }}>
                                     Aucun ingrédient ajouté. Cliquez sur « Ajouter un ingrédient » pour commencer.
                                 </div>
                             ) : (
@@ -730,8 +790,8 @@ export function RecipeForm() {
                                         style={{
                                             padding: '12px',
                                             borderRadius: '14px',
-                                            border: '1px solid #e5e7eb',
-                                            background: '#fafafa',
+                                            border: '1px solid var(--border)',
+                                            background: 'var(--surface-hover)',
                                             display: 'flex',
                                             flexDirection: 'column',
                                             gap: '10px',
@@ -762,7 +822,7 @@ export function RecipeForm() {
                                                 title="Retirer cet ingrédient"
                                                 style={{
                                                     width: '36px', height: '36px', borderRadius: '10px',
-                                                    background: '#fee2e2', color: '#ef4444', border: 'none',
+                                                    background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none',
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                                                 }}
                                             >
@@ -776,7 +836,7 @@ export function RecipeForm() {
                                                 placeholder="Substitut diaspora (optionnel)"
                                                 style={{ ...inputStyle, height: '34px', fontSize: '12px', flex: '1 1 200px' }}
                                             />
-                                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: '#4b5563', cursor: 'pointer' }}>
+                                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', cursor: 'pointer' }}>
                                                 <input
                                                     type="checkbox"
                                                     checked={Boolean(ing.isOptional)}
@@ -798,20 +858,20 @@ export function RecipeForm() {
                         const phaseList = isPrep ? formData.prep_steps : formData.cook_steps;
                         return (
                             <div key={phase} style={cardStyle}>
-                                <div style={{ padding: '20px 24px', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                                <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--fill)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                         <div style={{
                                             width: '36px', height: '36px', borderRadius: '11px',
-                                            background: isPrep ? '#fcece8' : '#fff7ed',
+                                            background: isPrep ? 'var(--primary-soft)' : 'var(--warning-soft)',
                                             display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                                         }}>
-                                            {isPrep ? <ListOrdered size={18} color="#6b0103" /> : <Flame size={18} color="#c2410c" />}
+                                            {isPrep ? <ListOrdered size={18} color="var(--primary)" /> : <Flame size={18} color="var(--warning)" />}
                                         </div>
                                         <div>
-                                            <p style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#111827' }}>
+                                            <p style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--text-main)' }}>
                                                 {isPrep ? `Étapes de préparation (${phaseList.length})` : `Étapes de cuisson (${phaseList.length})`}
                                             </p>
-                                            <p style={{ margin: 0, fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>
+                                            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-faint)', fontWeight: 500 }}>
                                                 {isPrep
                                                     ? 'Nettoyage, découpe, mélange, marinade, dressage (affiché dans le bouton Préparation)'
                                                     : 'Ébullition, friture, mijotage, four, vapeur (affiché dans le bouton Cuisson)'}
@@ -830,7 +890,7 @@ export function RecipeForm() {
 
                                 <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                                     {phaseList.length === 0 ? (
-                                        <div style={{ textAlign: 'center', padding: '24px', borderRadius: '12px', background: '#f9fafb', border: '1px dashed #e5e7eb', color: '#9ca3af', fontSize: '13px' }}>
+                                        <div style={{ textAlign: 'center', padding: '24px', borderRadius: '12px', background: 'var(--surface-hover)', border: '1px dashed var(--border)', color: 'var(--text-faint)', fontSize: '13px' }}>
                                             {isPrep
                                                 ? 'Aucune étape de préparation ajoutée.'
                                                 : 'Aucune étape de cuisson ajoutée (laisser vide si recette sans cuisson).'}
@@ -845,15 +905,15 @@ export function RecipeForm() {
                                                     gap: '10px',
                                                     padding: '12px',
                                                     borderRadius: '14px',
-                                                    border: '1px solid #e5e7eb',
-                                                    background: '#fafafa',
+                                                    border: '1px solid var(--border)',
+                                                    background: 'var(--surface-hover)',
                                                 }}
                                             >
                                                 <div style={{
                                                     width: '28px', height: '28px', borderRadius: '9px',
-                                                    background: isPrep ? '#6b0103' : '#a30006', color: '#fff',
+                                                    background: isPrep ? 'var(--primary)' : 'var(--primary)', color: '#fff',
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    fontSize: '12px', fontWeight: 800, flexShrink: 0, marginTop: '4px',
+                                                    fontSize: '12px', fontWeight: 600, flexShrink: 0, marginTop: '4px',
                                                 }}>
                                                     {idx + 1}
                                                 </div>
@@ -872,7 +932,7 @@ export function RecipeForm() {
                                                         title="Monter"
                                                         style={{
                                                             width: '30px', height: '28px', borderRadius: '8px',
-                                                            border: '1px solid #e5e7eb', background: '#fff',
+                                                            border: '1px solid var(--border)', background: 'var(--surface)',
                                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                             cursor: idx === 0 ? 'not-allowed' : 'pointer', opacity: idx === 0 ? 0.4 : 1,
                                                         }}
@@ -886,7 +946,7 @@ export function RecipeForm() {
                                                         title="Descendre"
                                                         style={{
                                                             width: '30px', height: '28px', borderRadius: '8px',
-                                                            border: '1px solid #e5e7eb', background: '#fff',
+                                                            border: '1px solid var(--border)', background: 'var(--surface)',
                                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                             cursor: idx === phaseList.length - 1 ? 'not-allowed' : 'pointer',
                                                             opacity: idx === phaseList.length - 1 ? 0.4 : 1,
@@ -900,10 +960,10 @@ export function RecipeForm() {
                                                         title={isPrep ? 'Basculer vers Cuisson' : 'Basculer vers Préparation'}
                                                         style={{
                                                             width: '30px', height: '28px', borderRadius: '8px',
-                                                            border: '1px solid #e5e7eb', background: '#fff',
-                                                            color: isPrep ? '#c2410c' : '#6b0103',
+                                                            border: '1px solid var(--border)', background: 'var(--surface)',
+                                                            color: isPrep ? 'var(--warning)' : 'var(--primary)',
                                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                            cursor: 'pointer', fontSize: '11px', fontWeight: 800,
+                                                            cursor: 'pointer', fontSize: '12px', fontWeight: 600,
                                                         }}
                                                     >
                                                         {isPrep ? <Flame size={13} /> : <ListOrdered size={13} />}
@@ -914,7 +974,7 @@ export function RecipeForm() {
                                                         title="Supprimer cette étape"
                                                         style={{
                                                             width: '30px', height: '28px', borderRadius: '8px',
-                                                            background: '#fee2e2', color: '#ef4444', border: 'none',
+                                                            background: 'var(--danger-soft)', color: 'var(--danger)', border: 'none',
                                                             display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                                                         }}
                                                     >
@@ -935,10 +995,10 @@ export function RecipeForm() {
 
                     {/* Panel: Image */}
                     <div style={cardStyle}>
-                        {sectionHeader(<Globe size={18} color="#059669" />, "Informations Culturelles", "Origine et contexte historique", "#ecfdf5")}
+                        {sectionHeader(<Globe size={18} color="var(--primary)" />, "Informations culturelles", "Origine et contexte historique", "var(--success-soft)")}
                         <div style={{ padding: '20px' }}>
                             {formData.image ? (
-                                <div style={{ position: 'relative', borderRadius: '14px', overflow: 'hidden', background: '#f3f4f6', border: '1px solid var(--border)' }}>
+                                <div style={{ position: 'relative', borderRadius: '14px', overflow: 'hidden', background: 'var(--fill)', border: '1px solid var(--border)' }}>
                                     <img
                                         src={formData.image}
                                         alt="Aperçu"
@@ -953,7 +1013,7 @@ export function RecipeForm() {
                                             style={{
                                                 height: '30px', padding: '0 10px', borderRadius: '999px',
                                                 background: 'rgba(0,0,0,0.55)', border: 'none',
-                                                cursor: 'pointer', color: '#fff', fontSize: '11.5px', fontWeight: 700,
+                                                cursor: 'pointer', color: '#fff', fontSize: '11.5px', fontWeight: 600,
                                                 display: 'flex', alignItems: 'center', gap: '5px',
                                                 backdropFilter: 'blur(4px)',
                                             }}
@@ -980,23 +1040,23 @@ export function RecipeForm() {
                                 <label style={{
                                     display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                                     gap: '10px', padding: '32px 20px',
-                                    background: '#fafafa', border: '2px dashed #e5e7eb',
+                                    background: 'var(--surface-hover)', border: '2px dashed var(--border)',
                                     borderRadius: '14px', cursor: 'pointer', transition: 'border-color 0.2s',
                                 }}>
                                     <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
                                     {uploading ? (
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#6b7280' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
                                             <div className="loader" style={{ width: 16, height: 16 }} />
                                             <span style={{ fontSize: '13px', fontWeight: 600 }}>Téléchargement...</span>
                                         </div>
                                     ) : (
                                         <>
-                                            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                <ImagePlus size={22} color="#9ca3af" />
+                                            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'var(--fill)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                <ImagePlus size={22} color="var(--text-faint)" />
                                             </div>
                                             <div style={{ textAlign: 'center' }}>
-                                                <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#374151' }}>Cliquer pour uploader</p>
-                                                <p style={{ margin: '3px 0 0', fontSize: '11px', color: '#9ca3af' }}>JPG, PNG, GIF — max 5 MB</p>
+                                                <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>Cliquer pour uploader</p>
+                                                <p style={{ margin: '3px 0 0', fontSize: '12px', color: 'var(--text-faint)' }}>JPG, PNG, GIF — max 5 MB</p>
                                             </div>
                                         </>
                                     )}
@@ -1010,7 +1070,7 @@ export function RecipeForm() {
                                     value={formData.image || ''}
                                     onChange={handleChange}
                                     placeholder="https://..."
-                                    style={{ ...inputStyle, fontSize: '12px', color: '#6b7280' }}
+                                    style={{ ...inputStyle, fontSize: '12px', color: 'var(--text-muted)' }}
                                 />
                             </div>
                         </div>
@@ -1018,11 +1078,11 @@ export function RecipeForm() {
 
                     {/* Panel: Details */}
                     <div style={cardStyle}>
-                        {sectionHeader(<Flame size={18} color="#f97316" />, "Préparation & Cuisson", "Détails de temps et difficulté", "#fff7ed")}
+                        {sectionHeader(<Flame size={18} color="var(--primary)" />, "Préparation et cuisson", "Détails de temps et difficulté", "var(--warning-soft)")}
                         <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                             <Field label="Région / Origine">
                                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                                    <Globe size={15} color="#9ca3af" style={{ position: 'absolute', left: '13px' }} />
+                                    <Globe size={15} color="var(--text-faint)" style={{ position: 'absolute', left: '13px' }} />
                                     <input name="region" value={formData.region || ''} onChange={handleChange} placeholder="Ex: Bénin Sud, Côte d'Ivoire..." style={{ ...inputStyle, paddingLeft: '36px' }} />
                                 </div>
                             </Field>
@@ -1041,13 +1101,13 @@ export function RecipeForm() {
                             <div className="grid-2-cols">
                                 <Field label="Temps de Prépa.">
                                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                                        <Clock size={14} color="#9ca3af" style={{ position: 'absolute', left: '12px' }} />
+                                        <Clock size={14} color="var(--text-faint)" style={{ position: 'absolute', left: '12px' }} />
                                         <input name="prep_time" value={formData.prep_time || ''} onChange={handleChange} placeholder="15 min" style={{ ...inputStyle, paddingLeft: '34px' }} />
                                     </div>
                                 </Field>
                                 <Field label="Temps de Cuisson">
                                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                                        <Flame size={14} color="#9ca3af" style={{ position: 'absolute', left: '12px' }} />
+                                        <Flame size={14} color="var(--text-faint)" style={{ position: 'absolute', left: '12px' }} />
                                         <input name="cook_time" value={formData.cook_time || ''} onChange={handleChange} placeholder="45 min" style={{ ...inputStyle, paddingLeft: '34px' }} />
                                     </div>
                                 </Field>
@@ -1056,10 +1116,10 @@ export function RecipeForm() {
                     </div>
 
                     {/* Complétude rapide */}
-                    <div style={{ background: '#fdf2f2', borderRadius: '16px', padding: '16px 18px', border: '1px solid #fed7aa' }}>
+                    <div style={{ background: 'var(--primary-soft)', borderRadius: '16px', padding: '16px 18px', border: '1px solid var(--warning-soft)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                             <Tag size={14} color="var(--primary)" />
-                            <span style={{ fontSize: '11px', fontWeight: 800, color: '#9a3412', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Complétion du profil</span>
+                            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--warning)' }}>Complétion du profil</span>
                         </div>
                         {[
                             { label: 'Nom', done: !!formData.name, icon: <ChefHat size={12} /> },
@@ -1076,12 +1136,12 @@ export function RecipeForm() {
                                     width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0,
                                     background: f.done ? 'var(--primary)' : 'rgba(107, 1, 3, 0.15)',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    color: f.done ? '#fff' : '#6b0103',
+                                    color: f.done ? '#fff' : 'var(--primary)',
                                 }}>
                                     {f.icon}
                                 </div>
-                                <span style={{ fontSize: '12px', fontWeight: 600, color: f.done ? '#9a3412' : '#6b0103' }}>{f.label}</span>
-                                {f.done && <span style={{ marginLeft: 'auto', fontSize: '10px', fontWeight: 800, color: 'var(--primary)' }}>✓</span>}
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: f.done ? 'var(--warning)' : 'var(--primary)' }}>{f.label}</span>
+                                {f.done && <span style={{ marginLeft: 'auto', fontSize: '12px', fontWeight: 600, color: 'var(--primary)' }}>✓</span>}
                             </div>
                         ))}
                         <div style={{ marginTop: '12px', height: '6px', borderRadius: '99px', background: 'rgba(107, 1, 3, 0.1)', overflow: 'hidden' }}>

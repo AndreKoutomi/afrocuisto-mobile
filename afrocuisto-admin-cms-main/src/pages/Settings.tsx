@@ -266,7 +266,7 @@ export function SettingsPage() {
                             <KeyRound size={20} />
                         </div>
                         <div>
-                            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: 'var(--text-main)' }}>
+                            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: 'var(--text-main)' }}>
                                 Configuration API Gemini
                             </h2>
                             <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
@@ -381,11 +381,11 @@ export function SettingsPage() {
                     <Sparkles size={18} />
                 </div>
                 <div>
-                    <h3 style={{ margin: '0 0 4px', fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>
+                    <h3 style={{ margin: '0 0 4px', fontSize: '14px', fontWeight: 600, color: 'var(--text-main)' }}>
                         Fonctionnalités alimentées par Gemini
                     </h3>
                     <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                        Cette configuration contrôle l’assistant de création de recettes (<strong>Générer par IA</strong>) ainsi que le remplissage automatique des fiches dans le formulaire recette.
+                        Cette configuration contrôle l’assistant de création de recettes (<strong>Générer avec l’IA</strong>) ainsi que le remplissage automatique des fiches dans le formulaire recette.
                     </p>
                 </div>
             </div>

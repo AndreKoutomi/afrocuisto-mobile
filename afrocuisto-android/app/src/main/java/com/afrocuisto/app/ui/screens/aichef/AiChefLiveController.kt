@@ -51,6 +51,7 @@ data class GeminiLiveUiState(
     val showCaptions: Boolean = true,
     val showQuickPrompts: Boolean = false,
     val showVoiceSheet: Boolean = false,
+    val isCameraOn: Boolean = false,
     val hasMicPermission: Boolean = false,
     val speechAvailable: Boolean = true,
     val isRealtimeWebSocketConnected: Boolean = false,
@@ -119,6 +120,7 @@ class AiChefLiveController(
             override fun onConnected() {
                 if (isReleased) return
                 isUsingWebSocket = true
+                hadRealtimeSession = true
                 _uiState.update {
                     it.copy(
                         isRealtimeWebSocketConnected = true,
@@ -144,6 +146,8 @@ class AiChefLiveController(
                 if (isReleased) return
                 _uiState.update {
                     it.copy(
+                        // Answered: the question must not come back once the answer ends.
+                        userTranscript = "",
                         state = GeminiLiveState.SPEAKING,
                         aiSpokenCharIndex = 0,
                         statusHint = "Parlez à tout moment pour interrompre"
@@ -209,7 +213,7 @@ class AiChefLiveController(
                 val wasConnecting = _uiState.value.state == GeminiLiveState.CONNECTING
                 isUsingWebSocket = false
                 _uiState.update {
-                    it.copy(isRealtimeWebSocketConnected = false)
+                    it.copy(isRealtimeWebSocketConnected = false, isCameraOn = false)
                 }
                 if (wasConnecting) {
                     beginFallbackLiveGreeting()
@@ -221,6 +225,7 @@ class AiChefLiveController(
     )
 
     private var isUsingWebSocket = false
+    private var hadRealtimeSession = false
     private var currentApiKey: String = ""
     private var speechRecognizer: SpeechRecognizer? = null
     private var usingOnDeviceRecognizer = false
@@ -965,10 +970,32 @@ class AiChefLiveController(
                     statusHint = "En attente"
                 )
             }
+        } else if (hadRealtimeSession && currentApiKey.isNotEmpty() && NetworkMonitor.isOnline.value) {
+            // The server drops idle sessions during a long pause: open a fresh one, without greeting again.
+            _uiState.update {
+                it.copy(isPaused = false, state = GeminiLiveState.CONNECTING, statusHint = "Reconnexion...")
+            }
+            liveWsClient.setPaused(false, checkMicPermission())
+            liveWsClient.connect(
+                apiKey = currentApiKey,
+                voiceProfile = _uiState.value.selectedVoice,
+                hasMicPermission = checkMicPermission(),
+                initialGreetingPrompt = null
+            )
         } else {
             _uiState.update { it.copy(isPaused = false) }
             transitionToFallbackListening()
         }
+    }
+
+    /** The camera needs the realtime session: the offline fallback only handles speech. */
+    fun setCameraOn(on: Boolean) {
+        if (isReleased) return
+        _uiState.update { it.copy(isCameraOn = on && it.isRealtimeWebSocketConnected) }
+    }
+
+    fun sendCameraFrame(jpeg: ByteArray) {
+        if (!isReleased && isUsingWebSocket && _uiState.value.isCameraOn) liveWsClient.sendVideoFrame(jpeg)
     }
 
     fun toggleCaptions() {

@@ -138,7 +138,7 @@ export function AnimatedCounter({
  */
 export function AnimatedAreaChart({
   points = [2, 4, 3.5, 6, 5.2, 7.4, 8.5],
-  color = '#6b0103',
+  color = 'var(--primary)',
   id = 'recipes-area',
 }: {
   points?: number[];
@@ -223,7 +223,7 @@ export function AnimatedAreaChart({
 /**
  * 2. Animated Mobile Layout Tracks Graphic (Sections actives Card)
  */
-export function AnimatedLayoutGraphic({ color = '#10b981' }: { color?: string }) {
+export function AnimatedLayoutGraphic({ color = 'var(--success)' }: { color?: string }) {
   const bars = [
     { y: 6, w: 112, delay: 0 },
     { y: 20, w: 144, delay: 0.14 },
@@ -247,7 +247,7 @@ export function AnimatedLayoutGraphic({ color = '#10b981' }: { color?: string })
             y={b.y}
             height="7"
             rx="3.5"
-            fill={i === 1 ? color : i === 0 ? '#34d399' : 'rgba(16, 185, 129, 0.45)'}
+            fill={i === 1 ? color : 'var(--fill-strong)'}
             initial={{ width: 0 }}
             animate={{ width: [b.w * 0.88, b.w, b.w * 0.88] }}
             transition={{
@@ -268,7 +268,7 @@ export function AnimatedLayoutGraphic({ color = '#10b981' }: { color?: string })
 /**
  * 3. Animated Multi-Column Rhythm Histogram (Utilisateurs Card)
  */
-export function AnimatedHistogramGraphic({ color = '#f59e0b' }: { color?: string }) {
+export function AnimatedHistogramGraphic({ color = 'var(--warning)' }: { color?: string }) {
   const heights = [16, 26, 20, 32, 24, 38, 30, 40];
 
   return (
@@ -290,7 +290,7 @@ export function AnimatedHistogramGraphic({ color = '#f59e0b' }: { color?: string
               x={x}
               width="11"
               rx="5.5"
-              fill={isPeak ? color : 'rgba(245, 158, 11, 0.45)'}
+              fill={isPeak ? color : 'var(--fill-strong)'}
               initial={{ y: 42, height: 0 }}
               animate={{
                 y: [42 - h, 42 - Math.min(40, h + (isPeak ? 3 : 1)), 42 - h],
@@ -313,13 +313,13 @@ export function AnimatedHistogramGraphic({ color = '#f59e0b' }: { color?: string
 /**
  * 4. Animated Dual Harmonic Spline Wave (Suggestions Card)
  */
-export function AnimatedDualWaveGraphic({ color = '#6b0103' }: { color?: string }) {
+export function AnimatedDualWaveGraphic({ color = 'var(--primary)' }: { color?: string }) {
   return (
     <svg viewBox="0 0 160 44" style={{ width: '100%', height: 44, display: 'block', overflow: 'visible' }} aria-hidden="true">
       <motion.path
         d="M 2 30 C 32 10, 56 38, 84 22 C 112 6, 134 28, 158 14"
         fill="none"
-        stroke="rgba(107, 1, 3, 0.28)"
+        stroke="var(--border-strong)"
         strokeWidth="2"
         strokeDasharray="4 4"
         initial={{ pathLength: 0 }}
@@ -361,8 +361,8 @@ export function AnimatedDualWaveGraphic({ color = '#6b0103' }: { color?: string 
  * 5. Animated Concentric Radar & Health Arc Graphic (Bugs Card)
  */
 export function AnimatedRadarGraphic({ hasAlert }: { hasAlert: boolean }) {
-  const color = hasAlert ? '#ef4444' : '#10b981';
-  const soft = hasAlert ? 'rgba(239, 68, 68, 0.22)' : 'rgba(16, 185, 129, 0.22)';
+  const color = hasAlert ? 'var(--danger)' : 'var(--text-faint)';
+  const soft = hasAlert ? 'var(--danger-soft)' : 'var(--fill-strong)';
   const baseHeights = hasAlert ? [24, 16, 28, 18, 26, 20] : [14, 18, 15, 20, 16, 19];
 
   return (
@@ -477,10 +477,10 @@ export function AnimatedDonutRing({
           lineHeight: 1.1,
         }}
       >
-        <span style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
+        <span style={{ fontSize: 20, fontWeight: 600, color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
           {total}
         </span>
-        <span style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        <span style={{ fontSize: 9.5, fontWeight: 600, color: 'var(--text-muted)' }}>
           Actifs
         </span>
       </div>

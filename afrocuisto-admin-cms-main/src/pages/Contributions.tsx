@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { notify } from '../lib/dialogs';
 import { supabaseAdmin } from '../lib/supabase';
 import {
     RefreshCw, Utensils, Calendar, ChevronRight,
@@ -77,16 +78,16 @@ export function Contributions() {
 
             // Notification visuelle
             const messages = {
-                approved: 'Suggestion approuvée !',
+                approved: 'Suggestion approuvée.',
                 rejected: 'Suggestion rejetée.',
                 pending: 'Suggestion remise en attente.'
             };
-            alert(messages[action]);
+            notify(messages[action]);
 
             // Rafraîchir localement
             setSuggestions(prev => prev.map(s => s.id === id ? { ...s, status: action } : s));
         } catch (err: any) {
-            alert('Erreur: ' + err.message);
+            notify('Mise à jour impossible : ' + err.message, 'error');
         } finally {
             setProcessingAction(null);
         }
@@ -104,8 +105,8 @@ export function Contributions() {
 
     if (loading) return (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 16 }}>
-            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid #f3f4f6', borderTopColor: '#6b0103', animation: 'spin 0.8s linear infinite' }} />
-            <p style={{ color: '#9ca3af', fontWeight: 600, fontSize: 14 }}>Chargement des contributions...</p>
+            <div style={{ width: 48, height: 48, borderRadius: '50%', border: '3px solid var(--fill)', borderTopColor: 'var(--primary)', animation: 'spin 0.8s linear infinite' }} />
+            <p style={{ color: 'var(--text-faint)', fontWeight: 600, fontSize: 14 }}>Chargement des contributions...</p>
         </div>
     );
 
@@ -119,20 +120,20 @@ export function Contributions() {
                     style={{
                         display: 'flex', alignItems: 'center', gap: 8,
                         background: 'none', border: 'none', cursor: 'pointer',
-                        color: '#6b7280', fontSize: 14, fontWeight: 700,
+                        color: 'var(--text-muted)', fontSize: 14, fontWeight: 600,
                         marginBottom: 24, padding: 0
                     }}
                 >
                     <ArrowLeft size={18} /> Retour à la liste
                 </button>
 
-                <div style={{ background: '#fff', borderRadius: 32, border: '1px solid #f0f0f0', overflow: 'hidden', boxShadow: '0 10px 40px rgba(0,0,0,0.03)' }}>
+                <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--shadow-soft)' }}>
                     {/* Header Détail */}
                     <div className="flex-responsive" style={{ padding: '40px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '20px' }}>
                         <div>
-                            <span style={{ fontSize: 11, fontWeight: 900, color: '#6b0103', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Suggestion Reçue</span>
-                            <h2 style={{ fontSize: 32, fontWeight: 900, margin: '8px 0 0', color: '#111827' }}>{selectedSuggestion.name}</h2>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, color: '#9ca3af', fontSize: 13, fontWeight: 600, flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--primary)' }}>Suggestion Reçue</span>
+                            <h2 style={{ fontSize: 32, fontWeight: 600, margin: '8px 0 0', color: 'var(--text-main)' }}>{selectedSuggestion.name}</h2>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, color: 'var(--text-faint)', fontSize: 13, fontWeight: 600, flexWrap: 'wrap' }}>
                                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Calendar size={14} /> Reçu le {new Date(selectedSuggestion.created_at).toLocaleDateString('fr-FR')}</span>
                                 {selectedSuggestion.region && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><MapPin size={14} /> {selectedSuggestion.region}</span>}
                             </div>
@@ -143,9 +144,9 @@ export function Contributions() {
                                 onClick={() => handleAction(selectedSuggestion.id, 'pending')}
                                 style={{
                                     padding: '12px 24px', borderRadius: 16,
-                                    background: selectedSuggestion.status === 'pending' ? '#f8fafc' : '#f1f5f9',
-                                    color: selectedSuggestion.status === 'pending' ? '#475569' : '#64748b',
-                                    border: 'none', fontWeight: 700, fontSize: 13,
+                                    background: selectedSuggestion.status === 'pending' ? 'var(--surface-hover)' : 'var(--fill)',
+                                    color: selectedSuggestion.status === 'pending' ? 'var(--text-secondary)' : 'var(--text-muted)',
+                                    border: 'none', fontWeight: 600, fontSize: 13,
                                     cursor: selectedSuggestion.status === 'pending' ? 'default' : 'pointer',
                                     display: 'flex', alignItems: 'center', gap: 8
                                 }}
@@ -158,9 +159,9 @@ export function Contributions() {
                                 onClick={() => handleAction(selectedSuggestion.id, 'approved')}
                                 style={{
                                     padding: '12px 24px', borderRadius: 16,
-                                    background: selectedSuggestion.status === 'approved' ? '#f0fdf4' : '#f0f9ff',
-                                    color: selectedSuggestion.status === 'approved' ? '#15803d' : '#0369a1',
-                                    border: 'none', fontWeight: 700, fontSize: 13,
+                                    background: selectedSuggestion.status === 'approved' ? 'var(--success-soft)' : 'var(--info-soft)',
+                                    color: selectedSuggestion.status === 'approved' ? 'var(--success)' : 'var(--info)',
+                                    border: 'none', fontWeight: 600, fontSize: 13,
                                     cursor: selectedSuggestion.status === 'approved' ? 'default' : 'pointer',
                                     display: 'flex', alignItems: 'center', gap: 8
                                 }}
@@ -173,9 +174,9 @@ export function Contributions() {
                                 onClick={() => handleAction(selectedSuggestion.id, 'rejected')}
                                 style={{
                                     padding: '12px 24px', borderRadius: 16,
-                                    background: selectedSuggestion.status === 'rejected' ? '#fff1f2' : '#fef2f2',
+                                    background: selectedSuggestion.status === 'rejected' ? 'var(--primary-soft)' : 'var(--danger-soft)',
                                     color: selectedSuggestion.status === 'rejected' ? '#be123c' : '#991b1b',
-                                    border: 'none', fontWeight: 700, fontSize: 13,
+                                    border: 'none', fontWeight: 600, fontSize: 13,
                                     cursor: selectedSuggestion.status === 'rejected' ? 'default' : 'pointer',
                                     display: 'flex', alignItems: 'center', gap: 8
                                 }}
@@ -191,8 +192,8 @@ export function Contributions() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
                             {selectedSuggestion.image && (
                                 <section>
-                                    <h4 style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', color: '#9ca3af', marginBottom: 12, letterSpacing: '0.05em' }}>Photo suggérée</h4>
-                                    <div style={{ position: 'relative', borderRadius: 32, overflow: 'hidden', border: '1px solid #f0f0f0', boxShadow: '0 20px 50px rgba(0,0,0,0.1)' }}>
+                                    <h4 style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-faint)', marginBottom: 12 }}>Photo suggérée</h4>
+                                    <div style={{ position: 'relative', borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border)', boxShadow: '0 20px 50px rgba(0,0,0,0.1)' }}>
                                         <img 
                                             src={selectedSuggestion.image} 
                                             alt="Suggestion" 
@@ -203,50 +204,50 @@ export function Contributions() {
                             )}
                             
                             <section>
-                                <h4 style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', color: '#9ca3af', marginBottom: 12, letterSpacing: '0.05em' }}>Description du plat</h4>
-                                <p style={{ fontSize: 16, lineHeight: 1.8, color: '#374151', margin: 0 }}>{parsed.mainDescription || 'Aucune description fournie.'}</p>
+                                <h4 style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-faint)', marginBottom: 12 }}>Description du plat</h4>
+                                <p style={{ fontSize: 16, lineHeight: 1.8, color: 'var(--text-secondary)', margin: 0 }}>{parsed.mainDescription || 'Aucune description fournie.'}</p>
                             </section>
 
                             <section>
-                                <h4 style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', color: '#9ca3af', marginBottom: 16, letterSpacing: '0.05em' }}>Ingrédients proposés</h4>
-                                <div style={{ background: '#f9fafb', padding: 24, borderRadius: 24, border: '1px solid #f3f4f6' }}>
-                                    <p style={{ fontSize: 15, lineHeight: 1.6, color: '#1f2937', margin: 0, whiteSpace: 'pre-wrap' }}>{selectedSuggestion.ingredients}</p>
+                                <h4 style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-faint)', marginBottom: 16 }}>Ingrédients proposés</h4>
+                                <div style={{ background: 'var(--surface-hover)', padding: 24, borderRadius: 'var(--radius-lg)', border: '1px solid var(--fill)' }}>
+                                    <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--text-main)', margin: 0, whiteSpace: 'pre-wrap' }}>{selectedSuggestion.ingredients}</p>
                                 </div>
                             </section>
                         </div>
 
                         {/* Colonne Droite : Infos Submitter */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-                            <div style={{ background: '#fdfdff', padding: 24, borderRadius: 24, border: '1.5px solid #ececf3' }}>
-                                <h4 style={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', color: '#6366f1', marginBottom: 20 }}>Auteur de la suggestion</h4>
+                            <div style={{ background: '#fdfdff', padding: 24, borderRadius: 'var(--radius-lg)', border: '1.5px solid #ececf3' }}>
+                                <h4 style={{ fontSize: 11, fontWeight: 600, color: 'var(--info)', marginBottom: 20 }}>Auteur de la suggestion</h4>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                        <div style={{ width: 40, height: 40, borderRadius: 12, background: '#6366f115', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6366f1' }}>
+                                        <div style={{ width: 40, height: 40, borderRadius: 12, background: '#6366f115', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--info)' }}>
                                             <User size={20} />
                                         </div>
                                         <div>
-                                            <p style={{ margin: 0, fontSize: 10, fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase' }}>Nom complet</p>
-                                            <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#111827' }}>{selectedSuggestion.submitter_name || 'Anonyme'}</p>
+                                            <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: 'var(--text-faint)' }}>Nom complet</p>
+                                            <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--text-main)' }}>{selectedSuggestion.submitter_name || 'Anonyme'}</p>
                                         </div>
                                     </div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                        <div style={{ width: 40, height: 40, borderRadius: 12, background: '#6366f115', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6366f1' }}>
+                                        <div style={{ width: 40, height: 40, borderRadius: 12, background: '#6366f115', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--info)' }}>
                                             <Mail size={20} />
                                         </div>
                                         <div>
-                                            <p style={{ margin: 0, fontSize: 10, fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase' }}>Email</p>
-                                            <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#111827' }}>{selectedSuggestion.submitter_email || 'Non renseigné'}</p>
+                                            <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: 'var(--text-faint)' }}>Email</p>
+                                            <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--text-main)' }}>{selectedSuggestion.submitter_email || 'Non renseigné'}</p>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <div style={{ background: '#f8fafc', padding: 24, borderRadius: 24, border: '1px solid #f1f5f9' }}>
-                                <h4 style={{ fontSize: 11, fontWeight: 900, textTransform: 'uppercase', color: '#475569', marginBottom: 20 }}>Détails techniques</h4>
+                            <div style={{ background: 'var(--surface-hover)', padding: 24, borderRadius: 'var(--radius-lg)', border: '1px solid var(--fill)' }}>
+                                <h4 style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 20 }}>Détails techniques</h4>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                                    {selectedSuggestion.category && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span style={{ color: '#64748b' }}>Catégorie</span><span style={{ fontWeight: 700, color: '#1e293b' }}>{selectedSuggestion.category}</span></div>}
-                                    {selectedSuggestion.cooking_time && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span style={{ color: '#64748b' }}>Temps de prép</span><span style={{ fontWeight: 700, color: '#1e293b' }}>{selectedSuggestion.cooking_time}</span></div>}
-                                    {selectedSuggestion.region && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span style={{ color: '#64748b' }}>Région d'origine</span><span style={{ fontWeight: 700, color: '#1e293b' }}>{selectedSuggestion.region}</span></div>}
+                                    {selectedSuggestion.category && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span style={{ color: 'var(--text-muted)' }}>Catégorie</span><span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{selectedSuggestion.category}</span></div>}
+                                    {selectedSuggestion.cooking_time && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span style={{ color: 'var(--text-muted)' }}>Temps de prép</span><span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{selectedSuggestion.cooking_time}</span></div>}
+                                    {selectedSuggestion.region && <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span style={{ color: 'var(--text-muted)' }}>Région d'origine</span><span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{selectedSuggestion.region}</span></div>}
                                 </div>
                             </div>
                         </div>
@@ -287,7 +288,7 @@ export function Contributions() {
                                     border: isActive ? '1px solid transparent' : '1px solid var(--border)',
                                     background: isActive ? 'var(--text-main)' : 'var(--surface)',
                                     color: isActive ? 'var(--surface)' : 'var(--text-secondary)',
-                                    fontWeight: 700, fontSize: '12.5px', cursor: 'pointer',
+                                    fontWeight: 600, fontSize: '12.5px', cursor: 'pointer',
                                     transition: 'all 0.2s', whiteSpace: 'nowrap'
                                 }}
                             >
@@ -310,11 +311,11 @@ export function Contributions() {
             </div>
 
             {suggestions.length === 0 ? (
-                <div className="card" style={{ borderRadius: 24, padding: '64px 24px', borderStyle: 'dashed', textAlign: 'center' }}>
+                <div className="card" style={{ borderRadius: 'var(--radius-lg)', padding: '64px 24px', borderStyle: 'dashed', textAlign: 'center' }}>
                     <div style={{ width: 58, height: 58, borderRadius: 18, background: 'var(--surface-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', margin: '0 auto 16px' }}>
                         <Utensils size={28} />
                     </div>
-                    <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>Aucune contribution</h3>
+                    <h3 style={{ fontSize: 17, fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>Aucune contribution</h3>
                     <p style={{ color: 'var(--text-muted)', maxWidth: 360, margin: '8px auto 0', fontSize: 13 }}>
                         Les plats suggérés par vos utilisateurs apparaîtront ici pour validation.
                     </p>
@@ -332,7 +333,7 @@ export function Contributions() {
                             }}
                             onClick={() => setSelectedId(suggestion.id)}
                         >
-                            <div style={{ width: 48, height: 48, borderRadius: 16, background: '#6b010310', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b0103', flexShrink: 0, overflow: 'hidden' }}>
+                            <div style={{ width: 48, height: 48, borderRadius: 16, background: '#6b010310', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', flexShrink: 0, overflow: 'hidden' }}>
                                 {suggestion.image ? (
                                     <img src={suggestion.image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                 ) : (
@@ -342,19 +343,18 @@ export function Contributions() {
 
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 2 }}>
-                                    <h4 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{suggestion.name}</h4>
-                                    {suggestion.region && <span style={{ padding: '2px 8px', borderRadius: 6, background: '#f8fafc', fontSize: 10, fontWeight: 700, color: '#64748b' }}>{suggestion.region}</span>}
+                                    <h4 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{suggestion.name}</h4>
+                                    {suggestion.region && <span style={{ padding: '2px 8px', borderRadius: 6, background: 'var(--surface-hover)', fontSize: 12, fontWeight: 600, color: 'var(--text-muted)' }}>{suggestion.region}</span>}
                                     <span style={{
                                         padding: '2px 8px', borderRadius: 6,
-                                        background: suggestion.status === 'approved' ? '#f0fdf4' : suggestion.status === 'rejected' ? '#fff1f2' : '#f9fafb',
-                                        fontSize: '9px', fontWeight: 800,
-                                        color: suggestion.status === 'approved' ? '#166534' : suggestion.status === 'rejected' ? '#991b1b' : '#64748b',
-                                        textTransform: 'uppercase'
+                                        background: suggestion.status === 'approved' ? 'var(--success-soft)' : suggestion.status === 'rejected' ? 'var(--primary-soft)' : 'var(--surface-hover)',
+                                        fontSize: '12px', fontWeight: 600,
+                                        color: suggestion.status === 'approved' ? '#166534' : suggestion.status === 'rejected' ? '#991b1b' : 'var(--text-muted)'
                                     }}>
                                         {suggestion.status === 'approved' ? 'Approuvée' : suggestion.status === 'rejected' ? 'Rejetée' : 'En attente'}
                                     </span>
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 12, color: '#9ca3af' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 12, color: 'var(--text-faint)' }}>
                                     <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}><User size={13} /> {suggestion.submitter_name || 'Anonyme'}</span>
                                     <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Calendar size={13} /> {new Date(suggestion.created_at).toLocaleDateString('fr-FR')}</span>
                                 </div>
@@ -364,8 +364,8 @@ export function Contributions() {
                                 onClick={(e) => { e.stopPropagation(); setSelectedId(suggestion.id); }}
                                 className="mobile-full-width"
                                 style={{
-                                    padding: '10px 20px', borderRadius: 12, border: '1px solid #e5e7eb',
-                                    background: '#fff', color: '#111827', fontSize: 13, fontWeight: 700,
+                                    padding: '10px 20px', borderRadius: 12, border: '1px solid var(--border)',
+                                    background: 'var(--surface)', color: 'var(--text-main)', fontSize: 13, fontWeight: 600,
                                     cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
                                     transition: 'all 0.2s', justifyContent: 'center'
                                 }}

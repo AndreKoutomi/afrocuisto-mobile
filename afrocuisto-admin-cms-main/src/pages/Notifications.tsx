@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { confirmAction, notify } from '../lib/dialogs';
 import { Bell, Send, Trash2, CheckCircle2, AlertCircle, Eye, EyeOff, RefreshCw } from '../components/SolarIcons';
 import { supabaseAdmin } from '../lib/supabase';
 import { AdminSelect } from '../components/AdminSelect';
@@ -97,10 +98,12 @@ export function Notifications() {
     };
 
     const deleteNotification = async (id: string) => {
-        if (!window.confirm('Supprimer cette notification ?')) return;
+        if (!await confirmAction({ title: 'Supprimer cette notification ?', message: 'Cette action est définitive.', confirmLabel: 'Supprimer', danger: true })) return;
         const { error: delErr } = await supabaseAdmin.from('app_notifications').delete().eq('id', id);
         if (!delErr) {
             setNotifications(prev => prev.filter(n => n.id !== id));
+        } else {
+            notify('Suppression impossible : ' + delErr.message, 'error');
         }
     };
 
@@ -109,12 +112,12 @@ export function Notifications() {
             <div className="grid-form-layout" style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '24px', alignItems: 'start' }}>
                 <form onSubmit={handleSend} className="card" style={{ padding: '24px', borderRadius: '20px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
-                        <div style={{ width: 38, height: 38, borderRadius: '12px', background: '#fff7ed', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div style={{ width: 38, height: 38, borderRadius: '12px', background: 'var(--warning-soft)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <Bell size={18} />
                         </div>
                         <div>
-                            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Nouvelle Notification App</h2>
-                            <p style={{ margin: 0, fontSize: '12px', color: '#6b7280' }}>Table <code style={{ fontSize: 11 }}>app_notifications</code></p>
+                            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 600 }}>Nouvelle notification</h2>
+                            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>Envoyée à tous les utilisateurs de l’app.</p>
                         </div>
                     </div>
 
@@ -124,7 +127,7 @@ export function Notifications() {
                                 key={tpl.label}
                                 type="button"
                                 onClick={() => setForm({ title: tpl.title, body: tpl.body, action_route: tpl.action_route })}
-                                style={{ padding: '6px 12px', borderRadius: '999px', border: '1px solid #e5e7eb', background: '#f9fafb', fontSize: '12px', fontWeight: 700, cursor: 'pointer', color: '#374151' }}
+                                style={{ padding: '6px 12px', borderRadius: '999px', border: '1px solid var(--border)', background: 'var(--surface-hover)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', color: 'var(--text-secondary)' }}
                             >
                                 {tpl.label}
                             </button>
@@ -132,41 +135,41 @@ export function Notifications() {
                     </div>
 
                     {error && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '12px', background: '#fef2f2', color: '#dc2626', fontSize: '13px', fontWeight: 600, marginBottom: '14px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '12px', background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: '13px', fontWeight: 600, marginBottom: '14px' }}>
                             <AlertCircle size={16} /> {error}
                         </div>
                     )}
                     {success && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '12px', background: '#f0fdf4', color: '#15803d', fontSize: '13px', fontWeight: 600, marginBottom: '14px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', borderRadius: '12px', background: 'var(--success-soft)', color: 'var(--success)', fontSize: '13px', fontWeight: 600, marginBottom: '14px' }}>
                             <CheckCircle2 size={16} /> {success}
                         </div>
                     )}
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                         <div>
-                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>Titre *</label>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Titre *</label>
                             <input
                                 type="text"
                                 required
                                 value={form.title}
                                 onChange={e => setForm({ ...form, title: e.target.value })}
                                 placeholder="Ex: Nouvelle recette béninoise"
-                                style={{ width: '100%', padding: '11px 14px', borderRadius: '12px', border: '1.5px solid #e5e7eb', fontSize: '14px', boxSizing: 'border-box', outline: 'none' }}
+                                style={{ width: '100%', padding: '11px 14px', borderRadius: '12px', border: '1.5px solid var(--border)', fontSize: '14px', boxSizing: 'border-box', outline: 'none' }}
                             />
                         </div>
                         <div>
-                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>Message *</label>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Message *</label>
                             <textarea
                                 rows={4}
                                 required
                                 value={form.body}
                                 onChange={e => setForm({ ...form, body: e.target.value })}
                                 placeholder="Contenu affiché aux utilisateurs..."
-                                style={{ width: '100%', padding: '11px 14px', borderRadius: '12px', border: '1.5px solid #e5e7eb', fontSize: '14px', boxSizing: 'border-box', outline: 'none', resize: 'vertical' }}
+                                style={{ width: '100%', padding: '11px 14px', borderRadius: '12px', border: '1.5px solid var(--border)', fontSize: '14px', boxSizing: 'border-box', outline: 'none', resize: 'vertical' }}
                             />
                         </div>
                         <div>
-                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>Route d’action (optionnel)</label>
+                            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>Route d’action (optionnel)</label>
                             <AdminSelect
                                 ariaLabel="Route d’action de la notification"
                                 value={form.action_route}
@@ -179,7 +182,7 @@ export function Notifications() {
                         <button
                             type="submit"
                             disabled={sending}
-                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 700, fontSize: '14px', cursor: 'pointer', marginTop: '6px' }}
+                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px 20px', borderRadius: '12px', border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 600, fontSize: '14px', cursor: 'pointer', marginTop: '6px' }}
                         >
                             <Send size={16} /> {sending ? 'Publication...' : 'Publier la notification'}
                         </button>
@@ -188,19 +191,19 @@ export function Notifications() {
 
                 <div className="card" style={{ padding: '24px', borderRadius: '20px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>Historique ({notifications.length})</h3>
+                        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Historique ({notifications.length})</h3>
                         <button
                             onClick={fetchNotifications}
-                            style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 12px', borderRadius: '10px', border: '1px solid #e5e7eb', background: '#fff', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                            style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--surface)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
                         >
                             <RefreshCw size={14} /> Actualiser
                         </button>
                     </div>
 
                     {loading ? (
-                        <p style={{ color: '#9ca3af', textAlign: 'center', padding: '32px 0' }}>Chargement...</p>
+                        <p style={{ color: 'var(--text-faint)', textAlign: 'center', padding: '32px 0' }}>Chargement...</p>
                     ) : notifications.length === 0 ? (
-                        <p style={{ color: '#9ca3af', textAlign: 'center', padding: '32px 0' }}>Aucune notification publiée.</p>
+                        <p style={{ color: 'var(--text-faint)', textAlign: 'center', padding: '32px 0' }}>Aucune notification publiée.</p>
                     ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                             {notifications.map(item => (
@@ -209,26 +212,26 @@ export function Notifications() {
                                     style={{
                                         padding: '14px 16px',
                                         borderRadius: '14px',
-                                        border: '1px solid #f0f0f0',
-                                        background: item.is_active ? '#fff' : '#f9fafb',
+                                        border: '1px solid var(--border)',
+                                        background: item.is_active ? '#fff' : 'var(--surface-hover)',
                                         opacity: item.is_active ? 1 : 0.7,
                                     }}
                                 >
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
                                         <div style={{ flex: 1 }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                                <span style={{ fontWeight: 800, fontSize: '14px', color: '#111827' }}>{item.title}</span>
-                                                <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: item.is_active ? '#dcfce7' : '#e5e7eb', color: item.is_active ? '#15803d' : '#6b7280' }}>
+                                                <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text-main)' }}>{item.title}</span>
+                                                <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '999px', background: item.is_active ? 'var(--success-soft)' : 'var(--border)', color: item.is_active ? 'var(--success)' : 'var(--text-muted)' }}>
                                                     {item.is_active ? 'Active' : 'Inactive'}
                                                 </span>
                                                 {item.action_route && (
-                                                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '999px', background: '#eff6ff', color: '#2563eb' }}>
+                                                    <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '999px', background: 'var(--info-soft)', color: 'var(--info)' }}>
                                                         Route: {item.action_route}
                                                     </span>
                                                 )}
                                             </div>
-                                            <p style={{ margin: '6px 0 4px', fontSize: '13px', color: '#4b5563' }}>{item.body}</p>
-                                            <span style={{ fontSize: '11px', color: '#9ca3af' }}>
+                                            <p style={{ margin: '6px 0 4px', fontSize: '13px', color: 'var(--text-secondary)' }}>{item.body}</p>
+                                            <span style={{ fontSize: '12px', color: 'var(--text-faint)' }}>
                                                 {new Date(item.created_at).toLocaleString('fr-FR')}
                                             </span>
                                         </div>
@@ -236,14 +239,14 @@ export function Notifications() {
                                             <button
                                                 onClick={() => toggleActive(item)}
                                                 title={item.is_active ? 'Désactiver' : 'Activer'}
-                                                style={{ padding: '7px', borderRadius: '9px', border: '1px solid #e5e7eb', background: '#fff', cursor: 'pointer' }}
+                                                style={{ padding: '7px', borderRadius: '9px', border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer' }}
                                             >
                                                 {item.is_active ? <EyeOff size={14} /> : <Eye size={14} />}
                                             </button>
                                             <button
                                                 onClick={() => deleteNotification(item.id)}
                                                 title="Supprimer"
-                                                style={{ padding: '7px', borderRadius: '9px', border: '1px solid #fee2e2', background: '#fff5f5', color: '#ef4444', cursor: 'pointer' }}
+                                                style={{ padding: '7px', borderRadius: '9px', border: '1px solid var(--danger-soft)', background: 'var(--primary-soft)', color: 'var(--danger)', cursor: 'pointer' }}
                                             >
                                                 <Trash2 size={14} />
                                             </button>

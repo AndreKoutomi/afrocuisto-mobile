@@ -7,9 +7,11 @@ import android.net.Uri
 import android.util.Base64
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.afrocuisto.app.BuildConfig
 import com.afrocuisto.app.data.model.CommunityGroup
+import com.afrocuisto.app.data.model.CommunityModeration
 import com.afrocuisto.app.data.model.CommunityPost
 import com.afrocuisto.app.data.model.CommunityStory
 import com.afrocuisto.app.data.model.PostComment
@@ -18,6 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -52,6 +57,9 @@ class CommunityRepository(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val postsKey = stringPreferencesKey("posts_v1")
     private val storiesKey = stringPreferencesKey("stories_v1")
+    private val hiddenPostsKey = stringSetPreferencesKey("hidden_posts_v1")
+    private val mutedAuthorsKey = stringSetPreferencesKey("muted_authors_v1")
+    private val reportedPostsKey = stringSetPreferencesKey("reported_posts_v1")
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
     private val httpClient = OkHttpClient.Builder()
@@ -62,6 +70,19 @@ class CommunityRepository(context: Context) {
         .build()
 
     private val currentSession = MutableStateFlow(AuthSessionState())
+
+    /** Session courante : sert à savoir quels posts et commentaires appartiennent à l’utilisateur. */
+    val session: StateFlow<AuthSessionState> = currentSession.asStateFlow()
+
+    val moderation: Flow<CommunityModeration> = appContext.communityDataStore.data
+        .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
+        .map { preferences ->
+            CommunityModeration(
+                hiddenPostIds = preferences[hiddenPostsKey].orEmpty(),
+                mutedAuthors = preferences[mutedAuthorsKey].orEmpty(),
+                reportedPostIds = preferences[reportedPostsKey].orEmpty()
+            )
+        }
 
     val posts: Flow<List<CommunityPost>> = appContext.communityDataStore.data
         .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
@@ -113,6 +134,7 @@ class CommunityRepository(context: Context) {
                 val comment = PostComment(
                     id = obj.str("id").orEmpty(),
                     postId = postId,
+                    authorId = obj.str("author_id"),
                     authorName = obj.str("author_name") ?: "Gourmet Afro",
                     authorAvatar = obj.str("author_avatar"),
                     authorRole = obj.str("author_role"),
@@ -155,8 +177,15 @@ class CommunityRepository(context: Context) {
                 val totalLikes = if (reactionCounts.isNotEmpty()) reactionCounts.values.sum() else obj.intVal("likes_count")
                 val myReaction = myReactionByPost[id]
 
+                val createdMs = parseIsoUtcMillis(obj.str("created_at"))
+                val updatedMs = parseIsoUtcMillis(obj.str("updated_at"))
+                val tags = (obj["tags"] as? JsonArray)
+                    ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
+                    .orEmpty()
+
                 CommunityPost(
                     id = id,
+                    authorId = obj.str("author_id"),
                     authorName = obj.str("author_name") ?: "Gourmet Afro",
                     authorAvatar = obj.str("author_avatar"),
                     authorRole = obj.str("author_role") ?: "Gourmet Passionné",
@@ -168,6 +197,7 @@ class CommunityRepository(context: Context) {
                     recipeImage = obj.str("recipe_image"),
                     region = obj.str("region"),
                     type = obj.str("type") ?: "general",
+                    tags = tags,
                     likesCount = totalLikes,
                     commentsCount = comments.size.coerceAtLeast(obj.intVal("comments_count")),
                     sharesCount = obj.intVal("shares_count"),
@@ -176,6 +206,7 @@ class CommunityRepository(context: Context) {
                     reactionCounts = reactionCounts,
                     isBookmarked = id in bookmarkedIds,
                     createdAt = formatRelativeTime(obj.str("created_at")),
+                    isEdited = createdMs != null && updatedMs != null && updatedMs - createdMs > 60_000L,
                     comments = comments
                 )
             }
@@ -331,15 +362,18 @@ class CommunityRepository(context: Context) {
         authorName: String,
         authorAvatar: String?,
         authorRole: String,
-        authorCountry: String
+        authorCountry: String,
+        postType: String? = null
     ) {
-        val text = content.trim()
+        val text = content.trim().take(MAX_POST_LENGTH)
         if (text.isBlank()) return
         val newId = UUID.randomUUID().toString()
         val cleanName = authorName.trim().ifBlank { "Gourmet Afro" }
         val cleanRecipeName = recipeName?.trim()?.takeIf(String::isNotBlank)
         val cleanRecipeId = recipeId?.trim()?.takeIf(String::isNotBlank)
-        val type = if (cleanRecipeName == null) "general" else "recipe"
+        val type = postType?.takeIf { it in POST_TYPES }
+            ?: if (cleanRecipeName == null) "general" else "recipe"
+        val tags = extractHashtags(text)
 
         val post = CommunityPost(
             id = newId,
@@ -354,6 +388,8 @@ class CommunityRepository(context: Context) {
             recipeImage = null,
             region = authorCountry,
             type = type,
+            tags = tags,
+            authorId = currentSession.value.userId.takeIf { currentSession.value.isAuthenticated },
             createdAt = "À l’instant"
         )
         updatePosts { listOf(post) + it }
@@ -377,6 +413,7 @@ class CommunityRepository(context: Context) {
                 cleanRecipeName?.let { put("recipe_name", it) }
                 put("region", authorCountry)
                 put("type", type)
+                put("tags", JsonArray(tags.map { JsonPrimitive(it) }))
             }.toString()
             val code = postRequest("$baseUrl/rest/v1/community_posts", anonKey, session.accessToken, payload)
             if (code in 200..299) {
@@ -393,6 +430,7 @@ class CommunityRepository(context: Context) {
         val comment = PostComment(
             id = newId,
             postId = postId,
+            authorId = currentSession.value.userId.takeIf { currentSession.value.isAuthenticated },
             authorName = cleanName,
             authorAvatar = authorAvatar,
             content = text,
@@ -463,6 +501,114 @@ class CommunityRepository(context: Context) {
                 anonKey,
                 session.accessToken
             )
+        }
+    }
+
+    /** Le texte d’un post ne peut être modifié que par son auteur (politique posts_update_own). */
+    fun editPost(postId: String, newContent: String) {
+        val text = newContent.trim().take(MAX_POST_LENGTH)
+        if (text.isBlank()) return
+        val tags = extractHashtags(text)
+        updatePosts { posts ->
+            posts.map { post ->
+                if (post.id == postId) post.copy(content = text, tags = tags, isEdited = true) else post
+            }
+        }
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            val payload = buildJsonObject {
+                put("content", text)
+                put("tags", JsonArray(tags.map { JsonPrimitive(it) }))
+            }.toString()
+            patchRequest(
+                "$baseUrl/rest/v1/community_posts?id=eq.${Uri.encode(postId)}&author_id=eq.${Uri.encode(session.userId)}",
+                anonKey,
+                session.accessToken,
+                payload
+            )
+        }
+    }
+
+    /** Un commentaire se supprime mais ne se modifie pas (aucune politique UPDATE côté serveur). */
+    fun deleteComment(postId: String, commentId: String) {
+        updatePosts { posts ->
+            posts.map { post ->
+                if (post.id != postId) return@map post
+                val remaining = post.comments.filterNot { it.id == commentId }
+                post.copy(
+                    comments = remaining,
+                    commentsCount = (post.commentsCount - (post.comments.size - remaining.size)).coerceAtLeast(remaining.size)
+                )
+            }
+        }
+        val session = currentSession.value
+        if (!session.isAuthenticated) return
+        scope.launch {
+            val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+            val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+            if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@launch
+            deleteRequest(
+                "$baseUrl/rest/v1/post_comments?id=eq.${Uri.encode(commentId)}&author_id=eq.${Uri.encode(session.userId)}",
+                anonKey,
+                session.accessToken
+            )
+        }
+    }
+
+    /**
+     * Envoie un signalement à la modération (table post_reports, statut « pending ») et masque le
+     * post sur cet appareil. Renvoie true si le signalement a bien été transmis.
+     */
+    suspend fun reportPost(postId: String, reason: String): Boolean = withContext(Dispatchers.IO) {
+        appContext.communityDataStore.edit { preferences ->
+            preferences[reportedPostsKey] = preferences[reportedPostsKey].orEmpty() + postId
+            preferences[hiddenPostsKey] = preferences[hiddenPostsKey].orEmpty() + postId
+        }
+        val session = currentSession.value
+        if (!session.isAuthenticated) return@withContext false
+        val baseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+        val anonKey = BuildConfig.SUPABASE_ANON_KEY.trim()
+        if (!baseUrl.startsWith("https://") || anonKey.isBlank()) return@withContext false
+        val payload = buildJsonObject {
+            put("post_id", postId)
+            put("reporter_id", session.userId)
+            put("reason", reason.take(300))
+        }.toString()
+        postRequest("$baseUrl/rest/v1/post_reports", anonKey, session.accessToken, payload) in 200..299
+    }
+
+    fun setPostHidden(postId: String, hidden: Boolean) {
+        scope.launch {
+            appContext.communityDataStore.edit { preferences ->
+                val current = preferences[hiddenPostsKey].orEmpty()
+                preferences[hiddenPostsKey] = if (hidden) current + postId else current - postId
+            }
+        }
+    }
+
+    /** Clé d’auteur : son identifiant si connu, sinon son nom (anciens posts). */
+    fun authorKey(post: CommunityPost): String =
+        post.authorId?.takeIf { it.isNotBlank() }?.let { "id:$it" } ?: "name:${post.authorName.trim().lowercase()}"
+
+    fun setAuthorMuted(authorKey: String, muted: Boolean) {
+        scope.launch {
+            appContext.communityDataStore.edit { preferences ->
+                val current = preferences[mutedAuthorsKey].orEmpty()
+                preferences[mutedAuthorsKey] = if (muted) current + authorKey else current - authorKey
+            }
+        }
+    }
+
+    fun clearHiddenContent() {
+        scope.launch {
+            appContext.communityDataStore.edit { preferences ->
+                preferences[hiddenPostsKey] = preferences[reportedPostsKey].orEmpty()
+                preferences[mutedAuthorsKey] = emptySet()
+            }
         }
     }
 
@@ -670,6 +816,18 @@ class CommunityRepository(context: Context) {
         httpClient.newCall(req).execute().use { it.code }
     }.getOrDefault(-1)
 
+    private fun patchRequest(url: String, anonKey: String, bearer: String, payload: String): Int = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .addHeader("apikey", anonKey)
+            .addHeader("Authorization", "Bearer $bearer")
+            .addHeader("Content-Type", "application/json")
+            .addHeader("Prefer", "return=minimal")
+            .patch(payload.toRequestBody(jsonMediaType))
+            .build()
+        httpClient.newCall(req).execute().use { it.code }
+    }.getOrDefault(-1)
+
     private fun deleteRequest(url: String, anonKey: String, bearer: String): Int = runCatching {
         val req = Request.Builder()
             .url(url)
@@ -735,6 +893,15 @@ class CommunityRepository(context: Context) {
     }
 
     companion object {
+        const val MAX_POST_LENGTH = 1000
+        const val MAX_COMMENT_LENGTH = 500
+        val POST_TYPES = setOf("general", "recipe", "question", "tip")
+
+        private val hashtagRegex = Regex("#([\\p{L}\\p{N}_]{2,30})")
+
+        fun extractHashtags(text: String): List<String> =
+            hashtagRegex.findAll(text).map { it.groupValues[1].lowercase() }.distinct().take(8).toList()
+
         fun getMockPosts(): List<CommunityPost> = emptyList()
 
         fun getMockStories(): List<CommunityStory> = emptyList()

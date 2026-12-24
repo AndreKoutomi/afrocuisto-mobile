@@ -1,5 +1,8 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.theme.afroScrim
+import com.afrocuisto.app.ui.components.EditorialSearchButton
+import com.afrocuisto.app.ui.components.EditorialSearchReveal
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import com.afrocuisto.app.ui.components.AutoFitButtonText
@@ -90,7 +93,6 @@ import com.afrocuisto.app.data.repository.MealPlanRepository
 import com.afrocuisto.app.data.repository.PlannedMealEntry
 import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.ui.components.AfroHapticKind
-import com.afrocuisto.app.ui.components.EditorialSearchBar
 import com.afrocuisto.app.ui.components.RecipeImageOrSkeleton
 import com.afrocuisto.app.ui.components.afroSpringClickable
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
@@ -1303,6 +1305,7 @@ private fun AddMealRecipeBottomSheet(
     val mutedColor = colorScheme.onSurfaceVariant
 
     var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var selectedSlot by remember { mutableStateOf(MEAL_SLOT_SPECS[1].label) }
 
     val filtered = remember(recipes, query) {
@@ -1334,7 +1337,7 @@ private fun AddMealRecipeBottomSheet(
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = sheetBg,
-        scrimColor = Color(0xFF0F172A).copy(alpha = 0.45f)
+        scrimColor = afroScrim()
     ) {
         Box(
             modifier = Modifier
@@ -1348,7 +1351,8 @@ private fun AddMealRecipeBottomSheet(
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = tr("Planifier une recette", "Plan a recipe", "Planificar receta"),
                         fontSize = 18.sp,
@@ -1361,6 +1365,8 @@ private fun AddMealRecipeBottomSheet(
                         fontSize = 12.5.sp,
                         color = mutedColor
                     )
+                }
+                EditorialSearchButton(open = searchOpen, onToggle = { searchOpen = !searchOpen; if (!searchOpen) query = "" })
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1415,7 +1421,10 @@ private fun AddMealRecipeBottomSheet(
                     }
                 }
 
-                EditorialSearchBar(
+                EditorialSearchReveal(
+                    open = searchOpen,
+                    onClose = { searchOpen = false },
+                    topSpacing = 0.dp,
                     value = query,
                     onValueChange = { query = it },
                     placeholder = tr("Rechercher un plat...", "Search a dish...", "Buscar un plato...")

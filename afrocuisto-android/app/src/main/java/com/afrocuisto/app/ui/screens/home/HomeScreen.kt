@@ -85,6 +85,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,7 +97,9 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -144,7 +147,8 @@ import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.AfroPullToRefreshBox
 import com.afrocuisto.app.ui.components.AppNotificationBottomSheet
-import com.afrocuisto.app.ui.components.AiModeBorderGlowPill
+import com.afrocuisto.app.ui.components.LocalMagicPortal
+import com.afrocuisto.app.ui.components.MagicFridgeButton
 import com.afrocuisto.app.ui.components.AppleAiGlowCard
 import com.afrocuisto.app.ui.components.ProductLikeButton
 import com.afrocuisto.app.ui.components.afroCardPressMotion
@@ -177,6 +181,7 @@ fun HomeScreen(
     onNavigateToKids: () -> Unit = {},
     carouselAutoScroll: Boolean = true,
     avatarUrl: String = "",
+    userName: String = "",
     repository: RecipeRepository = remember { RecipeRepository() },
     homeScrollState: ScrollState = rememberScrollState()
 ) {
@@ -217,17 +222,23 @@ fun HomeScreen(
         }
     }
 
+    val homeSettings = remember(homeSections) {
+        homeSections.pageSettings(SECTION_HOME_SETTINGS, HomeSettings())
+    }
+
     val heroSection = remember(homeSections) {
         homeSections.firstOrNull { it.sectionType == "carousel_hero" }
     }
 
-    val carouselRecipes = remember(recipes, heroSection) {
-        if (heroSection != null && heroSection.itemIds.isNotEmpty()) {
+    val carouselRecipes = remember(recipes, heroSection, homeSettings) {
+        val heroIds = heroSection?.itemIds.orEmpty().filterNot { it.startsWith("__") }
+        if (heroIds.isNotEmpty()) {
             val byId = recipes.associateBy { it.id }
-            heroSection.itemIds.mapNotNull { byId[it] }.ifEmpty { recipes.take(5) }
+            heroIds.mapNotNull { byId[it] }.ifEmpty { recipes.take(homeSettings.heroCount.coerceIn(1, 20)) }
         } else {
+            val count = homeSettings.heroCount.coerceIn(1, 20)
             val feat = recipes.filter { it.isFeatured }
-            if (feat.size >= 3) feat else recipes.take(5)
+            if (feat.size >= 3) feat.take(count) else recipes.take(count)
         }
     }
 
@@ -236,8 +247,8 @@ fun HomeScreen(
     val smoothFling = rememberSmoothFlingBehavior()
     val showHeaderDivider by remember { derivedStateOf { scrollState.value > 4 } }
 
-    val canvasBg = if (isDark) colorScheme.background else Color(0xFFF8F9FA)
-    val headerBg = if (isDark) colorScheme.background else Color(0xFFF8F9FA)
+    val canvasBg = colorScheme.background
+    val headerBg = colorScheme.background
     val titleColor = if (isDark) colorScheme.onBackground else Color(0xFF1E1E2D)
     val subtitleColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF64748B)
     val borderColor = if (isDark) colorScheme.outline else Color(0xFFE2E8F0)
@@ -245,6 +256,8 @@ fun HomeScreen(
     val isTablet = widthClass != AfroWindowWidthClass.COMPACT
     val gridColumns = adaptiveGridColumns(widthClass)
     val placeholderColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF94A3B8)
+    val ambient = rememberHomeAmbient(carouselRecipes)
+    val carouselInView = remember(scrollState) { { scrollState.value < scrollState.viewportSize * 0.7f } }
 
     Column(
         modifier = Modifier
@@ -347,7 +360,7 @@ fun HomeScreen(
                         Box(modifier = Modifier.weight(1f)) {
                             if (searchQuery.isEmpty()) {
                                 Text(
-                                    text = "Plat, pays ou ingrédient...",
+                                    text = homeSettings.searchPlaceholder.ifBlank { "Plat, pays ou ingrédient..." },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = placeholderColor,
@@ -445,52 +458,42 @@ fun HomeScreen(
                 .verticalScroll(state = scrollState, flingBehavior = smoothFling)
         ) {
             // 3. Faithful Portrait Dish Carousel with Apple-style Smooth Auto-Scroll
-            if (!isSearching && carouselRecipes.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-
-                AppleAutoScrollDishCarousel(
-                    recipes = carouselRecipes,
-                    favoriteIds = favoriteIds,
-                    autoScrollEnabled = carouselAutoScroll,
-                    onToggleFavorite = { repository.toggleFavorite(it) },
-                    onRecipeClick = onNavigateToRecipeDetail
-                )
+            if (!isSearching) {
+                Column(Modifier.fillMaxWidth().homeAmbientLight(ambient, isDark)) {
+                    if (homeSettings.showGreeting) {
+                        HomeGreeting(
+                            userName = userName,
+                            customTitle = homeSettings.greetingTitle,
+                            showDate = homeSettings.showDate,
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
+                    }
+                    if (carouselRecipes.isNotEmpty()) {
+                        AppleAutoScrollDishCarousel(
+                            recipes = carouselRecipes,
+                            favoriteIds = favoriteIds,
+                            autoScrollEnabled = carouselAutoScroll,
+                            onToggleFavorite = { repository.toggleFavorite(it) },
+                            onRecipeClick = onNavigateToRecipeDetail,
+                            ambient = ambient,
+                            isInView = carouselInView
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(26.dp))
+                }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // 6. Sections dynamiques configurées depuis l'Admin CMS (ou repli par défaut)
             val dynamicBodySections = remember(homeSections, heroSection) {
-                homeSections.filter { it.id != heroSection?.id }
+                withRecommendedSections(
+                    homeSections.filter { it.id != heroSection?.id && it.sectionType !in PAGE_SETTINGS_TYPES }
+                )
             }
 
             if (isSearching) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_solar_star_linear),
-                            contentDescription = null,
-                            tint = titleColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Recettes (${filteredRecipes.size})",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = titleColor,
-                            modifier = Modifier.nexaTitleEmphasis()
-                        )
-                    }
-                }
+                HomeSectionHeader(title = "Recettes (${filteredRecipes.size})", onSeeAll = null)
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -527,11 +530,11 @@ fun HomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = HomeGutter),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             rowRecipes.forEach { recipe ->
-                                Box(modifier = Modifier.weight(1f)) {
+                                Box(Modifier.weight(1f)) {
                                     SunRecipeCard(
                                         recipe = recipe,
                                         isFavorite = favoriteIds.contains(recipe.id),
@@ -551,10 +554,12 @@ fun HomeScreen(
                 val recipesById = remember(recipes) { recipes.associateBy { it.id } }
 
                 dynamicBodySections.forEach { section: HomeSection ->
-                    val sectionRecipes = if (section.itemIds.isEmpty()) {
+                    // Items that start with "__" hold settings, not recipes.
+                    val pickedIds = section.itemIds.filterNot { it.startsWith("__") }
+                    val sectionRecipes = if (pickedIds.isEmpty()) {
                         popularRecipes
                     } else {
-                        section.itemIds.mapNotNull { recipesById[it] }
+                        pickedIds.mapNotNull { recipesById[it] }
                     }
 
                     when (section.sectionType) {
@@ -571,23 +576,77 @@ fun HomeScreen(
                             }
                         }
 
+                        SECTION_CATEGORY_CIRCLES -> {
+                            HomeCategoryCircles(
+                                title = section.title,
+                                config = remember(section) { section.smartConfig() },
+                                recipes = popularRecipes,
+                                onOpen = onNavigateToCategory,
+                                modifier = Modifier.homeReveal(scrollState)
+                            )
+                            Spacer(modifier = Modifier.height(30.dp))
+                        }
+
+                        SECTION_SMART_COLLECTIONS -> {
+                            HomeSmartCollections(
+                                title = section.title,
+                                config = remember(section) { section.smartConfig() },
+                                recipes = popularRecipes,
+                                columns = gridColumns,
+                                onOpen = onNavigateToCategory,
+                                modifier = Modifier.homeReveal(scrollState)
+                            )
+                            Spacer(modifier = Modifier.height(32.dp))
+                        }
+
+                        SECTION_TIME_PICKER -> {
+                            HomeTimePicker(
+                                title = section.title,
+                                config = remember(section) { section.smartConfig() },
+                                recipes = section.pickedRecipes(recipesById) ?: popularRecipes,
+                                favoriteIds = favoriteIds,
+                                onToggleFavorite = { repository.toggleFavorite(it) },
+                                onRecipeClick = onNavigateToRecipeDetail,
+                                modifier = Modifier.homeReveal(scrollState)
+                            )
+                            Spacer(modifier = Modifier.height(32.dp))
+                        }
+
+                        SECTION_TOP_RANKED -> {
+                            HomeTopRanked(
+                                title = section.title,
+                                config = remember(section) { section.smartConfig() },
+                                picked = remember(section, recipesById) { section.pickedRecipes(recipesById) },
+                                recipes = popularRecipes,
+                                favoriteIds = favoriteIds,
+                                onToggleFavorite = { repository.toggleFavorite(it) },
+                                onRecipeClick = onNavigateToRecipeDetail,
+                                modifier = Modifier.homeReveal(scrollState)
+                            )
+                            Spacer(modifier = Modifier.height(32.dp))
+                        }
+
                         "express_horizontal" -> {
+                            val listContent = remember(section) { section.content(RecipeListContent()) }
                             HomeExpressRecipesSection(
                                 recipes = sectionRecipes,
+                                maxCount = listContent.count.coerceIn(1, 30),
                                 favoriteIds = favoriteIds,
                                 onToggleFavorite = { repository.toggleFavorite(it) },
                                 onNavigateToRecipeDetail = onNavigateToRecipeDetail,
-                                onNavigateToRecipes = onNavigateToRecipes,
+                                onNavigateToRecipes = if (listContent.showSeeAll) onNavigateToRecipes else null,
                                 titleColor = titleColor,
                                 subtitleColor = subtitleColor,
                                 borderColor = borderColor,
-                                sectionTitle = section.title.ifBlank { "Prêt en un éclair" }
+                                sectionTitle = section.title.ifBlank { "Prêt en un éclair" },
+                                modifier = Modifier.homeReveal(scrollState)
                             )
-                            Spacer(modifier = Modifier.height(22.dp))
+                            Spacer(modifier = Modifier.height(32.dp))
                         }
 
                         "daily_menu" -> {
                             HomeDailyMenuSection(
+                                content = remember(section) { section.content(DailyMenuContent()) },
                                 recipes = sectionRecipes.ifEmpty { recipes },
                                 favoriteIds = favoriteIds,
                                 onToggleFavorite = { repository.toggleFavorite(it) },
@@ -608,6 +667,7 @@ fun HomeScreen(
                             ) {
                                 Box(modifier = if (isTablet) Modifier.widthIn(max = 760.dp) else Modifier.fillMaxWidth()) {
                                     HomeTerroirAtlasSection(
+                                        content = remember(section) { section.content(TerroirContent()) },
                                         recipes = sectionRecipes.ifEmpty { recipes },
                                         favoriteIds = favoriteIds,
                                         onToggleFavorite = { repository.toggleFavorite(it) },
@@ -623,6 +683,7 @@ fun HomeScreen(
 
                         "chef_secrets" -> {
                             HomeChefSecretsSection(
+                                content = remember(section) { section.content(ChefSecretsContent()) },
                                 onNavigateToRecipeDetail = onNavigateToRecipeDetail,
                                 onNavigateToAiChef = onNavigateToAiChef,
                                 titleColor = titleColor,
@@ -638,6 +699,7 @@ fun HomeScreen(
                             ) {
                                 Box(modifier = if (isTablet) Modifier.widthIn(max = 760.dp) else Modifier.fillMaxWidth()) {
                                     HomeWeeklyChallengeSection(
+                                        content = remember(section) { section.content(WeeklyChallengeContent()) },
                                         onNavigateToRecipeDetail = onNavigateToRecipeDetail,
                                         onNavigateToCommunity = onNavigateToCommunity,
                                         onNavigateToMarket = onNavigateToMarket,
@@ -655,9 +717,10 @@ fun HomeScreen(
                                 title = section.title.ifBlank { "Coin des Petits Chefs" },
                                 config = remember(section) { parseKidsBannerConfig(section) },
                                 fallbackImage = kidsRecipes.firstOrNull()?.image,
-                                onOpen = onNavigateToKids
+                                onOpen = onNavigateToKids,
+                                modifier = Modifier.homeReveal(scrollState)
                             )
-                            Spacer(modifier = Modifier.height(22.dp))
+                            Spacer(modifier = Modifier.height(32.dp))
                         }
 
                         "title" -> {
@@ -671,138 +734,42 @@ fun HomeScreen(
                         else -> {
                             // "popular_grid" ou toute autre section grille de recettes
                             if (sectionRecipes.isNotEmpty()) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 20.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_solar_star_linear),
-                                            contentDescription = null,
-                                            tint = titleColor,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = section.title.ifBlank { "Les Plus Populaires" },
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = titleColor,
-                                            modifier = Modifier.nexaTitleEmphasis()
-                                        )
-                                    }
-                                    Text(
-                                        text = tr("Tout voir", "See all", "Ver todo"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = afroReadableAccent(),
-                                        modifier = Modifier.afroSpringClickable(
-                                            pressedScale = 0.90f,
-                                            haptic = AfroHapticKind.NONE
-                                        ) { onNavigateToRecipes() }
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                sectionRecipes.take(8).chunked(gridColumns).forEach { rowRecipes ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 20.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        rowRecipes.forEach { recipe ->
-                                            Box(modifier = Modifier.weight(1f)) {
-                                                SunRecipeCard(
-                                                    recipe = recipe,
-                                                    isFavorite = favoriteIds.contains(recipe.id),
-                                                    onToggleFavorite = { repository.toggleFavorite(recipe.id) },
-                                                    onClick = { onNavigateToRecipeDetail(recipe.id) }
-                                                )
-                                            }
-                                        }
-                                        repeat(gridColumns - rowRecipes.size) {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                }
-
+                                val listContent = remember(section) { section.content(RecipeListContent()) }
+                                HomeSectionHeader(
+                                    title = section.title.ifBlank { "Les Plus Populaires" },
+                                    onSeeAll = if (listContent.showSeeAll) onNavigateToRecipes else null,
+                                    modifier = Modifier.homeReveal(scrollState)
+                                )
                                 Spacer(modifier = Modifier.height(10.dp))
+                                HomeRecipeSelection(
+                                    recipes = remember(sectionRecipes, listContent) { sectionRecipes.take(listContent.count.coerceIn(1, 30)) },
+                                    favoriteIds = favoriteIds,
+                                    columns = gridColumns,
+                                    scroll = scrollState,
+                                    onToggleFavorite = { repository.toggleFavorite(it) },
+                                    onRecipeClick = onNavigateToRecipeDetail
+                                )
+                                Spacer(modifier = Modifier.height(20.dp))
                             }
                         }
                     }
                 }
             } else {
                 // Repli par défaut si aucune section dynamique n'est configurée en base
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_solar_star_linear),
-                            contentDescription = null,
-                            tint = titleColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = tr("Les Plus Populaires", "Most Popular", "Los más populares"),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = titleColor,
-                            modifier = Modifier.nexaTitleEmphasis()
-                        )
-                    }
-                    Text(
-                        text = tr("Tout voir", "See all", "Ver todo"),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = afroReadableAccent(),
-                        modifier = Modifier.afroSpringClickable(
-                            pressedScale = 0.90f,
-                            haptic = AfroHapticKind.NONE
-                        ) { onNavigateToRecipes() }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                popularRecipes.take(8).chunked(gridColumns).forEach { rowRecipes ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        rowRecipes.forEach { recipe ->
-                            Box(modifier = Modifier.weight(1f)) {
-                                SunRecipeCard(
-                                    recipe = recipe,
-                                    isFavorite = favoriteIds.contains(recipe.id),
-                                    onToggleFavorite = { repository.toggleFavorite(recipe.id) },
-                                    onClick = { onNavigateToRecipeDetail(recipe.id) }
-                                )
-                            }
-                        }
-                        repeat(gridColumns - rowRecipes.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
+                HomeSectionHeader(
+                    title = tr("Les Plus Populaires", "Most Popular", "Los más populares"),
+                    onSeeAll = onNavigateToRecipes,
+                    modifier = Modifier.homeReveal(scrollState)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                HomeRecipeSelection(
+                    recipes = remember(popularRecipes) { popularRecipes.take(8) },
+                    favoriteIds = favoriteIds,
+                    columns = gridColumns,
+                    scroll = scrollState,
+                    onToggleFavorite = { repository.toggleFavorite(it) },
+                    onRecipeClick = onNavigateToRecipeDetail
+                )
 
                 if (recipes.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(14.dp))
@@ -873,8 +840,8 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Home1FridgeBanner(
-                        onClickWithBounds = { rect ->
+                    MagicFridgeButton(
+                        onClick = { rect ->
                             if (onNavigateToAiChefWithBounds != null) {
                                 onNavigateToAiChefWithBounds(rect)
                             } else {
@@ -917,7 +884,9 @@ private fun AppleAutoScrollDishCarousel(
     favoriteIds: Set<String>,
     autoScrollEnabled: Boolean = true,
     onToggleFavorite: (String) -> Unit,
-    onRecipeClick: (String) -> Unit
+    onRecipeClick: (String) -> Unit,
+    ambient: HomeAmbient? = null,
+    isInView: () -> Boolean = { true }
 ) {
     val itemCount = recipes.size
     if (itemCount == 0) return
@@ -945,6 +914,21 @@ private fun AppleAutoScrollDishCarousel(
     )
     val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
 
+    if (ambient != null) {
+        LaunchedEffect(pagerState, recipes) {
+            ambient.source = {
+                val page = pagerState.currentPage
+                val offset = pagerState.currentPageOffsetFraction
+                val next = if (offset >= 0f) page + 1 else page - 1
+                Triple(
+                    recipes[page.mod(itemCount)].id,
+                    recipes[next.mod(itemCount)].id,
+                    offset.absoluteValue.coerceIn(0f, 1f)
+                )
+            }
+        }
+    }
+
     // Silently keep virtual index centered when idle so loop never hits an edge even after thousands of swipes
     LaunchedEffect(itemCount) {
         if (!isLooping) return@LaunchedEffect
@@ -969,10 +953,18 @@ private fun AppleAutoScrollDishCarousel(
         }
     }
 
+    val portal = LocalMagicPortal.current
+    val dwell = remember { mutableFloatStateOf(0f) }
+
     // Forward-only seamless auto-advance (never rewinds backwards; pauses immediately on touch)
     LaunchedEffect(itemCount, isDragged, pagerState.settledPage, autoScrollEnabled) {
+        dwell.floatValue = 0f
         if (!isLooping || !autoScrollEnabled || isDragged) return@LaunchedEffect
-        delay(4400L)
+        // Ten steps a second are enough for a 26 dp bar, and leave the screen idle in between.
+        while (dwell.floatValue < 1f) {
+            delay(100L)
+            if (isInView() && !portal.isActive) dwell.floatValue += 100f / 5200f
+        }
         if (!isDragged && !pagerState.isScrollInProgress) {
             pagerState.animateScrollToPage(
                 page = pagerState.currentPage + 1,
@@ -1012,9 +1004,10 @@ private fun AppleAutoScrollDishCarousel(
             contentPadding = if (isTablet) {
                 PaddingValues(horizontal = 24.dp, vertical = 18.dp)
             } else {
-                PaddingValues(horizontal = 24.dp, vertical = 18.dp)
+                // Carte centrale plus étroite : les cartes voisines dépassent sur les côtés.
+                PaddingValues(horizontal = 44.dp, vertical = 18.dp)
             },
-            pageSpacing = if (isTablet) 8.dp else 6.dp,
+            pageSpacing = if (isTablet) 8.dp else 10.dp,
             beyondViewportPageCount = if (isTablet) 3 else 2,
             flingBehavior = flingBehavior,
             key = { page ->
@@ -1072,6 +1065,8 @@ private fun AppleAutoScrollDishCarousel(
         if (itemCount > 1) {
             Spacer(modifier = Modifier.height(2.dp))
 
+            val barColor = if (isDark) Color.White else AfroBurgundy
+
             // Interactive Animated Pill Pagination Indicator
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1080,7 +1075,7 @@ private fun AppleAutoScrollDishCarousel(
                 for (index in 0 until itemCount) {
                     val isSelected = index == activeRealIndex
                     val pillWidth by animateDpAsState(
-                        targetValue = if (isSelected) 22.dp else 6.dp,
+                        targetValue = if (isSelected) 26.dp else 6.dp,
                         animationSpec = spring(
                             dampingRatio = 0.80f,
                             stiffness = Spring.StiffnessMedium
@@ -1088,12 +1083,10 @@ private fun AppleAutoScrollDishCarousel(
                         label = "carouselIndicatorWidth"
                     )
                     val pillColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            AfroBurgundy
-                        } else if (isDark) {
-                            Color.White.copy(alpha = 0.22f)
+                        targetValue = if (isDark) {
+                            Color.White.copy(alpha = if (isSelected) 0.28f else 0.20f)
                         } else {
-                            Color(0xFFCBD5E1)
+                            Color.Black.copy(alpha = if (isSelected) 0.16f else 0.12f)
                         },
                         animationSpec = tween(200),
                         label = "carouselIndicatorColor"
@@ -1105,6 +1098,17 @@ private fun AppleAutoScrollDishCarousel(
                             .height(6.dp)
                             .clip(CircleShape)
                             .background(pillColor)
+                            .drawBehind {
+                                // The active bar fills up until the next dish arrives.
+                                if (isSelected) {
+                                    val filled = if (autoScrollEnabled) dwell.floatValue.coerceIn(0f, 1f) else 1f
+                                    drawRoundRect(
+                                        color = barColor,
+                                        size = Size(size.height + (size.width - size.height) * filled, size.height),
+                                        cornerRadius = CornerRadius(size.height / 2f)
+                                    )
+                                }
+                            }
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
@@ -1167,7 +1171,7 @@ private fun PortraitDishCarouselCard(
     val descriptionText = recipe.description?.takeIf { it.isNotBlank() }
         ?: "Spécialité authentique de ${recipe.region.ifBlank { "terroir africain" }}, préparée avec des épices et ingrédients frais."
 
-    val frameBorderColor = Color.White
+    val frameBorderColor = Color.White.copy(alpha = if (isDark) 0.10f else 0.35f)
 
     val photoParallax: GraphicsLayerScope.() -> Unit = {
         val offset = pageOffsetProvider().coerceIn(-1f, 1f)
@@ -1189,8 +1193,8 @@ private fun PortraitDishCarouselCard(
                 scaleX = pressScale
                 scaleY = pressScale
             },
-        shape = RoundedCornerShape(32.dp),
-        border = BorderStroke(3.dp, frameBorderColor),
+        shape = RoundedCornerShape(36.dp),
+        border = BorderStroke(1.dp, frameBorderColor),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1B1B)),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 8.dp,
@@ -1210,25 +1214,19 @@ private fun PortraitDishCarouselCard(
             )
 
             // 2. Liquid-glass progressive blur: light blur ramps in first, heavy blur takes over toward the bottom
+            // Two layers are enough for a continuous ramp, and a third of the GPU work is saved.
             LiquidGlassBlurLayer(
                 model = imageModel,
-                blurRadius = 6.dp,
-                fadeStart = 0.54f,
+                blurRadius = 9.dp,
+                fadeStart = 0.50f,
                 fadeFull = 0.64f,
                 photoParallax = photoParallax
             )
             LiquidGlassBlurLayer(
                 model = imageModel,
-                blurRadius = 16.dp,
+                blurRadius = 28.dp,
                 fadeStart = 0.60f,
-                fadeFull = 0.72f,
-                photoParallax = photoParallax
-            )
-            LiquidGlassBlurLayer(
-                model = imageModel,
-                blurRadius = 32.dp,
-                fadeStart = 0.68f,
-                fadeFull = 0.84f,
+                fadeFull = 0.80f,
                 photoParallax = photoParallax
             )
 
@@ -1240,10 +1238,10 @@ private fun PortraitDishCarouselCard(
                         Brush.verticalGradient(
                             colorStops = arrayOf(
                                 0.0f to Color.Transparent,
-                                0.56f to Color.Transparent,
-                                0.72f to Color.Black.copy(alpha = 0.14f),
-                                0.88f to Color.Black.copy(alpha = 0.30f),
-                                1.0f to Color.Black.copy(alpha = 0.42f)
+                                0.48f to Color.Transparent,
+                                0.66f to Color.Black.copy(alpha = 0.26f),
+                                0.84f to Color.Black.copy(alpha = 0.44f),
+                                1.0f to Color.Black.copy(alpha = 0.56f)
                             )
                         )
                     )
@@ -1276,22 +1274,30 @@ private fun PortraitDishCarouselCard(
                     text = recipe.name,
                     modifier = Modifier.nexaTitleEmphasis(),
                     color = Color.White,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 24.sp,
-                    maxLines = 2,
+                    fontSize = 29.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.7).sp,
+                    lineHeight = 34.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                HomeRecipeFacts(
+                    recipe = recipe,
+                    color = Color.White.copy(alpha = 0.92f),
+                    extra = recipe.region.substringBefore("(").trim()
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = descriptionText,
-                    color = Color.White.copy(alpha = 0.95f),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    lineHeight = 13.sp,
-                    maxLines = 3,
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
 
@@ -1301,7 +1307,7 @@ private fun PortraitDishCarouselCard(
                     onClick = onClick,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
+                        .height(48.dp),
                     shape = RoundedCornerShape(50),
                     color = Color.White
                 ) {
@@ -1309,8 +1315,8 @@ private fun PortraitDishCarouselCard(
                         Text(
                             text = tr("Voir la recette", "View recipe", "Ver receta"),
                             color = Color(0xFF111111),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -1356,83 +1362,6 @@ private fun LiquidGlassBlurLayer(
                 .fillMaxSize()
                 .graphicsLayer(block = photoParallax)
         )
-    }
-}
-@Composable
-private fun Home1FridgeBanner(
-    onClickWithBounds: (Rect?) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var pillBounds by remember { mutableStateOf<Rect?>(null) }
-    val snowflakeTransition = rememberInfiniteTransition(label = "snowflakeSpin")
-    val snowflakeRotation by snowflakeTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 180f,
-        animationSpec = infiniteRepeatable(
-            animation = keyframes {
-                durationMillis = 2200
-                0f at 0 using FastOutSlowInEasing
-                180f at 800
-                180f at 2200
-            },
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "snowflakeRotate"
-    )
-    val snowflakeScale by snowflakeTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = keyframes {
-                durationMillis = 2200
-                1f at 0 using FastOutSlowInEasing
-                0.92f at 400 using FastOutSlowInEasing
-                1f at 800
-                1f at 2200
-            },
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "snowflakeScale"
-    )
-
-    AiModeBorderGlowPill(
-        onClick = { onClickWithBounds(pillBounds) },
-        containerColor = AfroOrange,
-        modifier = modifier
-            .widthIn(min = 208.dp, max = 268.dp)
-            .height(58.dp)
-            .onGloballyPositioned { coords ->
-                pillBounds = coords.boundsInRoot()
-            }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .padding(horizontal = 26.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_snowflake_animated),
-                contentDescription = "Ouvrir Frigo Magique",
-                tint = Color.White,
-                modifier = Modifier
-                    .size(22.dp)
-                    .graphicsLayer {
-                        rotationZ = snowflakeRotation
-                        scaleX = snowflakeScale
-                        scaleY = snowflakeScale
-                    }
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            AutoFitButtonText(
-                text = tr("Frigo Magique", "Magic Fridge", "Nevera Mágica"),
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.3).sp
-            )
-        }
     }
 }
 
@@ -1590,7 +1519,7 @@ fun SunRecipeCard(
     val borderColor = if (isDark) colorScheme.outline else Color(0xFFE2E8F0)
     val titleColor = if (isDark) colorScheme.onSurface else Color(0xFF000000)
     val bodyColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF1E1E2D)
-    val ratingPillBg = if (isDark) Color(0xFF0B0B0F) else Color(0xFF000000)
+    val ratingPillBg = if (isDark) colorScheme.surfaceContainerHighest else Color(0xFF000000)
 
     val ratingFormatted = String.format(Locale.FRANCE, "%.1f", recipe.rating)
     val shortCat = recipe.category.substringBefore(" &").ifBlank { "Plat" }

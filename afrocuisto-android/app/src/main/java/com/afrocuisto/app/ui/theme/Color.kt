@@ -1,5 +1,8 @@
 package com.afrocuisto.app.ui.theme
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 
 // ============================================================================
@@ -9,14 +12,22 @@ import androidx.compose.ui.graphics.Color
 
 // Brand Crimson, Burgundy & Aubergine Spectrum (Zero Orange)
 val AfroAubergine = Color(0xFF1C0113)
-val AfroBurgundy = Color(0xFF6B0103)
-val AfroCrimson = Color(0xFFA30006)
+private val BurgundyLight = Color(0xFF6B0103)
+private val CrimsonLight = Color(0xFFA30006)
+
+/**
+ * Set by [AfrocuistoTheme]. #6B0103 disappears on a near-black page, so in dark mode every
+ * brand fill uses a brighter shade of the same hue that still carries white text (> 7:1).
+ */
+internal var brandOnDark by mutableStateOf(false)
+val AfroBurgundy: Color get() = if (brandOnDark) Color(0xFF8E161B) else BurgundyLight
+val AfroCrimson: Color get() = if (brandOnDark) Color(0xFFB3282D) else CrimsonLight
 val AfroCrimsonSoft = Color(0xFFF5D5CE)
 val AfroCrimsonContainer = Color(0xFFFCECE8)
 
 // Legacy token aliases mapped to #6B0103 (Primary Dominant) & #A30006 (Crimson Accent)
-val AfroOrange = AfroBurgundy
-val AfroOrangeLight = AfroCrimson
+val AfroOrange: Color get() = AfroBurgundy
+val AfroOrangeLight: Color get() = AfroCrimson
 val AfroOrangeDark = AfroAubergine
 val AfroOrangeContainer = AfroCrimsonContainer
 val OnAfroOrange = Color(0xFFFFFFFF)
@@ -34,7 +45,7 @@ val TextMutedLight = Color(0xFFA3949B)
 val BorderSubtleLight = Color(0xFFEDE4E6)
 
 // M3 Light Theme Tokens
-val md_theme_light_primary = AfroBurgundy
+val md_theme_light_primary = BurgundyLight
 val md_theme_light_onPrimary = OnAfroOrange
 val md_theme_light_primaryContainer = AfroCrimsonContainer
 val md_theme_light_onPrimaryContainer = AfroAubergine
@@ -44,10 +55,10 @@ val md_theme_light_onSecondary = Color(0xFFFFFFFF)
 val md_theme_light_secondaryContainer = Color(0xFFF5EFEF)
 val md_theme_light_onSecondaryContainer = Color(0xFF2D1221)
 
-val md_theme_light_tertiary = AfroCrimson
+val md_theme_light_tertiary = CrimsonLight
 val md_theme_light_onTertiary = Color(0xFFFFFFFF)
 val md_theme_light_tertiaryContainer = AfroCrimsonContainer
-val md_theme_light_onTertiaryContainer = AfroBurgundy
+val md_theme_light_onTertiaryContainer = BurgundyLight
 
 val md_theme_light_error = Color(0xFFDC2626)
 val md_theme_light_onError = Color(0xFFFFFFFF)
@@ -69,65 +80,70 @@ val md_theme_light_surfaceContainer = Color(0xFFF5EFEF)
 val md_theme_light_surfaceContainerHigh = Color(0xFFEDE4E6)
 val md_theme_light_surfaceContainerHighest = Color(0xFFE3D7DA)
 
-// M3 Dark Theme Tokens (Premium Obsidian Charcoal — high-contrast neutral accent for text & icons)
+// M3 Dark Theme Tokens: one neutral ramp for the whole app. Depth comes from lighter surfaces:
+// background 0F0E10 < card 1A181C < raised 252228 < highest 302C34. Every screen palette points here.
 val AfroDarkAccentOnSurface = Color(0xFFF6F4F5)
 val md_theme_dark_primary = AfroDarkAccentOnSurface
-val md_theme_dark_onPrimary = Color(0xFF141215)
-val md_theme_dark_primaryContainer = Color(0xFF2B272D)
+val md_theme_dark_onPrimary = Color(0xFF1A181C)
+val md_theme_dark_primaryContainer = Color(0xFF2D2930)
 val md_theme_dark_onPrimaryContainer = Color(0xFFF6F4F5)
 
 val md_theme_dark_secondary = Color(0xFFF6F4F5)
-val md_theme_dark_onSecondary = Color(0xFF0E0D0F)
-val md_theme_dark_secondaryContainer = Color(0xFF232025)
+val md_theme_dark_onSecondary = Color(0xFF0F0E10)
+val md_theme_dark_secondaryContainer = Color(0xFF252228)
 val md_theme_dark_onSecondaryContainer = Color(0xFFF6F4F5)
 
-val md_theme_dark_tertiary = AfroBurgundy
+val md_theme_dark_tertiary = Color(0xFF8E161B)
 val md_theme_dark_onTertiary = Color(0xFFFFFFFF)
-val md_theme_dark_tertiaryContainer = Color(0xFF2A0407)
+val md_theme_dark_tertiaryContainer = Color(0xFF2D1416)
 val md_theme_dark_onTertiaryContainer = AfroCrimsonSoft
 
 val md_theme_dark_error = Color(0xFFF87171)
 val md_theme_dark_onError = Color(0xFF7F1D1D)
 
-val md_theme_dark_background = Color(0xFF0E0D0F)
+val md_theme_dark_background = Color(0xFF0F0E10)
 val md_theme_dark_onBackground = Color(0xFFF6F4F5)
 
-val md_theme_dark_surface = Color(0xFF141215)
+val md_theme_dark_surface = Color(0xFF1A181C)
 val md_theme_dark_onSurface = Color(0xFFF6F4F5)
-val md_theme_dark_surfaceVariant = Color(0xFF1F1C21)
-val md_theme_dark_onSurfaceVariant = Color(0xFF9E979D)
-val md_theme_dark_outline = Color(0xFF2C272E)
-val md_theme_dark_outlineVariant = Color(0xFF211D23)
+val md_theme_dark_surfaceVariant = Color(0xFF252228)
+val md_theme_dark_onSurfaceVariant = Color(0xFFA8A1A7)
+val md_theme_dark_outline = Color(0xFF322E36)
+val md_theme_dark_outlineVariant = Color(0xFF262329)
 
-val md_theme_dark_surfaceContainerLowest = Color(0xFF09080A)
-val md_theme_dark_surfaceContainerLow = Color(0xFF121013)
-val md_theme_dark_surfaceContainer = Color(0xFF18161A)
-val md_theme_dark_surfaceContainerHigh = Color(0xFF211E23)
-val md_theme_dark_surfaceContainerHighest = Color(0xFF2A262D)
+/** Long-form text, between onSurface and onSurfaceVariant. */
+val AfroDarkBody = Color(0xFFD2CCD1)
+
+val md_theme_dark_surfaceContainerLowest = Color(0xFF0B0A0C)
+val md_theme_dark_surfaceContainerLow = Color(0xFF151317)
+val md_theme_dark_surfaceContainer = Color(0xFF1A181C)
+val md_theme_dark_surfaceContainerHigh = Color(0xFF252228)
+val md_theme_dark_surfaceContainerHighest = Color(0xFF302C34)
 
 // Rating & Semantic Colors
 val StarGold = Color(0xFFF59E0B)
-val AccentGold = AfroBurgundy
+val AccentGold: Color get() = AfroBurgundy
 val AccentGreen = Color(0xFF22C55E)
 val AccentEmerald = Color(0xFF10B981)
-val LikeRed = AfroCrimson
+/** Red used as text or icon, hence the lighter dark-mode value. */
+val LikeRed: Color get() = if (brandOnDark) Color(0xFFFF7B7B) else CrimsonLight
 
 val DifficultyEasy = Color(0xFF10B981)
-val DifficultyMedium = AfroBurgundy
-val DifficultyHard = AfroCrimson
+val DifficultyMedium: Color get() = AfroBurgundy
+val DifficultyHard: Color get() = AfroCrimson
 
 // Backward-compatible aliases
-val SunYellow = AfroBurgundy
+val SunYellow: Color get() = AfroBurgundy
 val SunYellowDark = AfroAubergine
-val SunYellowLight = AfroCrimson
+val SunYellowLight: Color get() = AfroCrimson
 val SunYellowContainer = AfroCrimsonContainer
 val OnSunYellow = OnAfroOrange
 
-val PrimaryOrange = AfroBurgundy
-val PrimaryOrangeLight = AfroCrimson
+val PrimaryOrange: Color get() = AfroBurgundy
+val PrimaryOrangeLight: Color get() = AfroCrimson
 val PrimaryOrangeDark = AfroAubergine
 
-val PrimaryLight = AfroBurgundy
+val PrimaryLight: Color get() = AfroBurgundy
 val PrimaryDark = AfroAubergine
 val PrimaryContainer = AfroCrimsonContainer
 val OnPrimaryContainer = AfroAubergine

@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_surface
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import com.afrocuisto.app.ui.components.AutoFitButtonText
@@ -131,7 +133,7 @@ fun FacebookStoriesStrip(
     onOpenBucket: (Int) -> Unit
 ) {
     val cardShape = RoundedCornerShape(16.dp)
-    val footerBg = if (isDark) Color(0xFF242526) else cardSurface
+    val footerBg = if (isDark) md_theme_dark_surfaceVariant else cardSurface
 
     LazyRow(
         contentPadding = PaddingValues(horizontal = 18.dp),
@@ -160,7 +162,7 @@ fun FacebookStoriesStrip(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(0.66f)
-                                .background(if (isDark) Color(0xFF141215) else Color(0xFFF3EFEF)),
+                                .background(if (isDark) md_theme_dark_surface else Color(0xFFF3EFEF)),
                             contentAlignment = Alignment.Center
                         ) {
                             if (!currentUserAvatar.isNullOrBlank()) {

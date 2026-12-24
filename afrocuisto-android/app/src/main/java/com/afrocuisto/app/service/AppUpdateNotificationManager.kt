@@ -18,23 +18,31 @@ object AppUpdateNotificationManager {
 
     const val EXTRA_OPEN_UPDATES = "open_app_updates"
 
-    private const val CHANNEL_ID = "afrocuisto_app_updates"
+    // Nouveau canal en importance normale : plus de bandeau surgissant ni de vibration.
+    // L'ancien canal (importance haute) est supprimé à la création du nouveau.
+    private const val CHANNEL_ID = "afrocuisto_app_updates_quiet"
+    private const val LEGACY_CHANNEL_ID = "afrocuisto_app_updates"
     private const val NOTIFICATION_ID = 4201
     private const val ACCENT_RED = 0xFF6B0103.toInt()
     private const val PREFS_NAME = "afrocuisto_update_notif_prefs"
     private const val KEY_LAST_NOTIFIED_VERSION = "last_notified_version_code"
+    private const val KEY_LAST_READY_NOTIFIED_VERSION = "last_ready_notified_version_code"
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.getNotificationChannel(LEGACY_CHANNEL_ID) != null) {
+                runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
+            }
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
                     "Mises à jour de l'application",
-                    NotificationManager.IMPORTANCE_HIGH
+                    NotificationManager.IMPORTANCE_LOW
                 ).apply {
                     description = "Notifie lorsqu'une nouvelle version de Kokot est disponible"
-                    enableVibration(true)
+                    enableVibration(false)
+                    setSound(null, null)
                     setShowBadge(true)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
@@ -57,8 +65,11 @@ object AppUpdateNotificationManager {
         }
 
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val lastNotifiedCode = prefs.getInt(KEY_LAST_NOTIFIED_VERSION, -1)
-        if (!isReadyToInstall && lastNotifiedCode >= release.versionCode) {
+        // Une seule notification par version et par état (disponible / prête). Si elle a été
+        // balayée, elle n'est pas reposée à chaque lancement : l'écran Mises à jour reste
+        // accessible depuis le profil.
+        val prefKey = if (isReadyToInstall) KEY_LAST_READY_NOTIFIED_VERSION else KEY_LAST_NOTIFIED_VERSION
+        if (prefs.getInt(prefKey, -1) >= release.versionCode) {
             return
         }
 
@@ -99,7 +110,9 @@ object AppUpdateNotificationManager {
             .setContentIntent(openPendingIntent)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSilent(true)
+            .setOngoing(false)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setShowWhen(true)
@@ -107,7 +120,11 @@ object AppUpdateNotificationManager {
 
         runCatching {
             nm.notify(NOTIFICATION_ID, notification)
-            prefs.edit().putInt(KEY_LAST_NOTIFIED_VERSION, release.versionCode).apply()
+            prefs.edit()
+                .putInt(prefKey, release.versionCode)
+                // Prête implique disponible : on ne renverra pas l'annonce « disponible » ensuite.
+                .putInt(KEY_LAST_NOTIFIED_VERSION, maxOf(prefs.getInt(KEY_LAST_NOTIFIED_VERSION, -1), release.versionCode))
+                .apply()
         }
     }
 

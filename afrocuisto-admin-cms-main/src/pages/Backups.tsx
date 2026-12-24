@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { confirmAction } from '../lib/dialogs';
 import { AdminSelect } from '../components/AdminSelect';
 import {
     AlertCircle,
@@ -205,7 +206,7 @@ export function BackupsPage() {
             setFeedback({ type: 'error', message: 'Désépinglez cette sauvegarde avant de la supprimer.' });
             return;
         }
-        if (!window.confirm(`Supprimer définitivement le snapshot ${snap.id} ?`)) return;
+        if (!await confirmAction({ title: 'Supprimer cette sauvegarde ?', message: `${snap.id} sera supprimée définitivement.`, confirmLabel: 'Supprimer', danger: true })) return;
         setBusyId(snap.id);
         try {
             const res = await deleteBackupSnapshot(snap.id);
@@ -309,7 +310,7 @@ export function BackupsPage() {
                     </div>
                     <div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Protection des données</div>
-                        <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)' }}>
                             {configDraft?.encryptBackups ? 'AES-256-GCM + HMAC' : 'SHA-256 + HMAC'}
                         </div>
                     </div>
@@ -321,7 +322,7 @@ export function BackupsPage() {
                     </div>
                     <div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Dernière sauvegarde</div>
-                        <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)' }}>
                             {latest ? formatDate(latest.createdAt) : 'Aucune encore'}
                         </div>
                     </div>
@@ -333,7 +334,7 @@ export function BackupsPage() {
                     </div>
                     <div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Prochaine auto</div>
-                        <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)' }}>
                             {configDraft?.autoEnabled ? formatDate(configDraft.nextAutoRunAt) : 'Désactivée'}
                         </div>
                     </div>
@@ -345,7 +346,7 @@ export function BackupsPage() {
                     </div>
                     <div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>Snapshots coffre-fort</div>
-                        <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)' }}>
                             {snapshots.length} / {configDraft?.retentionCount ?? 20}
                         </div>
                     </div>
@@ -360,7 +361,7 @@ export function BackupsPage() {
                             <Zap size={19} />
                         </div>
                         <div>
-                            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
+                            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--text-main)' }}>
                                 Sauvegarde manuelle immédiate
                             </h2>
                             <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
@@ -410,7 +411,7 @@ export function BackupsPage() {
                                     <Lock size={19} />
                                 </div>
                                 <div>
-                                    <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
+                                    <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--text-main)' }}>
                                         Backup auto & Protection intelligente
                                     </h2>
                                     <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
@@ -419,7 +420,7 @@ export function BackupsPage() {
                                 </div>
                             </div>
 
-                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 700, color: configDraft.autoEnabled ? 'var(--primary)' : 'var(--text-muted)' }}>
+                            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: configDraft.autoEnabled ? 'var(--primary)' : 'var(--text-muted)' }}>
                                 <input
                                     type="checkbox"
                                     checked={configDraft.autoEnabled}
@@ -510,7 +511,7 @@ export function BackupsPage() {
                                 </div>
                             )}
                             {(configDraft.frequency === '6h' || configDraft.frequency === '12h') && (
-                                <div style={{ color: 'var(--warning, #d97706)' }}>
+                                <div style={{ color: 'var(--warning, var(--warning))' }}>
                                     Note : le cron Vercel configuré (<code>0 3 * * *</code>) s’exécute 1×/jour à 03:00 UTC.
                                 </div>
                             )}
@@ -537,7 +538,7 @@ export function BackupsPage() {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '12px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <Layers size={18} color="var(--primary)" />
-                            <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800, color: 'var(--text-main)' }}>
+                            <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 600, color: 'var(--text-main)' }}>
                                 Tables incluses dans la sauvegarde ({configDraft.includedTables.length}/{statusData.availableTables.length})
                             </h3>
                         </div>
@@ -577,7 +578,7 @@ export function BackupsPage() {
             <div className="card" style={{ padding: '22px 24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
-                        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-main)' }}>
+                        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'var(--text-main)' }}>
                             Historique des sauvegardes ({snapshots.length})
                         </h3>
                         <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
@@ -612,24 +613,24 @@ export function BackupsPage() {
                                 >
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: '240px', flex: '1 1 320px' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                            <span style={{ fontWeight: 800, fontSize: '13.5px', color: 'var(--text-main)' }}>
+                                            <span style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--text-main)' }}>
                                                 {formatDate(snap.createdAt)}
                                             </span>
-                                            <span className="badge badge-primary" style={{ fontSize: '11px' }}>
+                                            <span className="badge badge-primary" style={{ fontSize: '12px' }}>
                                                 {snap.trigger === 'auto' ? 'Auto' : snap.trigger === 'pre_restore' ? 'Pré-restauration' : 'Manuel'}
                                             </span>
                                             {snap.encrypted && (
-                                                <span className="badge badge-success" style={{ fontSize: '11px' }}>
+                                                <span className="badge badge-success" style={{ fontSize: '12px' }}>
                                                     AES-256
                                                 </span>
                                             )}
                                             {snap.pinned && (
-                                                <span className="badge" style={{ fontSize: '11px', background: 'var(--surface-muted)', color: 'var(--text-main)' }}>
+                                                <span className="badge" style={{ fontSize: '12px', background: 'var(--surface-muted)', color: 'var(--text-main)' }}>
                                                     Épinglé
                                                 </span>
                                             )}
                                             {verified && (
-                                                <span className={`badge ${verified.valid ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '11px' }}>
+                                                <span className={`badge ${verified.valid ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '12px' }}>
                                                     {verified.valid ? 'Intégrité OK' : 'Corrompu'}
                                                 </span>
                                             )}
@@ -722,7 +723,7 @@ export function BackupsPage() {
                 }}>
                     <div className="card" style={{ width: '100%', maxWidth: '540px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: 'var(--text-main)' }}>
+                            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 600, color: 'var(--text-main)' }}>
                                 Restauration protégée
                             </h3>
                             <button type="button" onClick={() => setRestoreTarget(null)} style={{ color: 'var(--text-muted)' }}>

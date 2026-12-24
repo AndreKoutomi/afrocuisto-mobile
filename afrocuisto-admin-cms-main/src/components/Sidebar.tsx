@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Database,
   LayoutDashboard,
+  Layers,
   LayoutGrid,
   LogOut,
   MessageSquare,
@@ -20,7 +21,7 @@ import {
   Users,
 } from './SolarIcons';
 import { supabaseAdmin } from '../lib/supabase';
-import logoAdmin from '../assets/logo_mark_burgundy.svg';
+import logoAdmin from '../assets/logo_mark_white.svg';
 import './sidebar.css';
 
 interface SidebarProps {
@@ -57,20 +58,21 @@ const NAV_GROUPS: NavGroupConfig[] = [
     items: [
       { to: '/dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
       { to: '/recipes', label: 'Recettes', icon: BookText, badgeKey: 'recipes', badgeTone: 'neutral' },
-      { to: '/sections', label: 'Sections accueil', icon: LayoutGrid },
+      { to: '/sections', label: 'Sections d’accueil', icon: LayoutGrid },
+      { to: '/app-pages', label: 'Pages de l’app', icon: Layers },
       { to: '/contributions', label: 'Suggestions', icon: Sparkles, badgeKey: 'suggestions', badgeTone: 'amber' },
     ],
   },
   {
-    label: 'Communauté & App',
+    label: 'Communauté et app',
     items: [
       { to: '/users', label: 'Utilisateurs', icon: Users, badgeKey: 'users', badgeTone: 'neutral' },
       { to: '/community', label: 'Communauté', icon: Share2 },
-      { to: '/feedback', label: 'Avis & Notes', icon: MessageSquare },
-      { to: '/bugs', label: 'Rapports Bugs', icon: Bug, badgeKey: 'bugs', badgeTone: 'red' },
+      { to: '/feedback', label: 'Avis', icon: MessageSquare },
+      { to: '/bugs', label: 'Bugs', icon: Bug, badgeKey: 'bugs', badgeTone: 'red' },
       { to: '/beta-testers', label: 'Waitlist Bêta', icon: UserCheck },
       { to: '/notifications', label: 'Notifications', icon: Bell },
-      { to: '/releases', label: 'Releases OTA', icon: Smartphone },
+      { to: '/releases', label: 'Mises à jour', icon: Smartphone },
       { to: '/backups', label: 'Sauvegardes', icon: Database },
     ],
   },
@@ -127,11 +129,6 @@ export function Sidebar({
   const displayName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
   const initials = displayName.slice(0, 2).toUpperCase();
 
-  const totalOverview = Math.max(counts.recipes + counts.suggestions + counts.bugs, 1);
-  const pctRecipes = Math.max(12, Math.round((counts.recipes / totalOverview) * 100));
-  const pctSuggestions = Math.max(8, Math.round((counts.suggestions / totalOverview) * 100));
-  const pctBugs = Math.max(6, Math.round((counts.bugs / totalOverview) * 100));
-
   const renderNavLink = (item: NavItemConfig) => {
     const Icon = item.icon;
     const isCurrent =
@@ -150,12 +147,12 @@ export function Sidebar({
           <motion.span
             layoutId="sbActivePill"
             className="sb-active-pill"
-            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 40 }}
           />
         )}
 
         <span className="sb-link-icon">
-          <Icon size={16} />
+          <Icon size={17} />
         </span>
         <span className="sb-link-label">{item.label}</span>
 
@@ -192,10 +189,8 @@ export function Sidebar({
           <img src={logoAdmin} alt="Kokot" className="sb-logo-img" />
           {!isCollapsed && (
             <div className="sb-brand-text">
-              <span className="sb-brand-name">
-                Kokot
-              </span>
-              <span className="sb-brand-sub">Studio CMS</span>
+              <span className="sb-brand-name">Kokot</span>
+              <span className="sb-brand-sub">Studio</span>
             </div>
           )}
         </Link>
@@ -207,7 +202,7 @@ export function Sidebar({
           title={isCollapsed ? 'Déplier la barre latérale' : 'Réduire la barre latérale'}
           aria-label={isCollapsed ? 'Déplier la barre latérale' : 'Réduire la barre latérale'}
         >
-          {isCollapsed ? <ChevronRight size={13} /> : <ChevronLeft size={14} />}
+          {isCollapsed ? <ChevronRight size={13} /> : <ChevronLeft size={15} />}
         </button>
       </div>
 
@@ -221,58 +216,26 @@ export function Sidebar({
         ))}
       </nav>
 
-      {/* Bottom Mini Summary Card */}
-      <div className="sb-mini-summary">
-        <div className="sb-mini-top">
-          <span>Aperçu studio</span>
-          <span>temps réel</span>
-        </div>
-        <div className="sb-mini-metric">
-          <span className="sb-mini-num">{counts.recipes}</span>
-          <span className="sb-mini-unit">recettes actives</span>
-        </div>
-        <div className="sb-mini-bar" aria-hidden="true">
-          <span
-            className="sb-mini-seg"
-            style={{ width: `${pctRecipes}%`, background: '#6b0103' }}
-          />
-          <span
-            className="sb-mini-seg"
-            style={{ width: `${pctSuggestions}%`, background: '#ff9f43' }}
-          />
-          <span
-            className="sb-mini-seg"
-            style={{ width: `${pctBugs}%`, background: '#10b981' }}
-          />
-        </div>
-        <div className="sb-mini-legend">
-          <div className="sb-mini-row">
-            <span className="sb-mini-row-left">
-              <span className="sb-mini-dot" style={{ background: '#6b0103' }} />
-              Recettes
-            </span>
-            <span className="sb-mini-row-val">{counts.recipes}</span>
-          </div>
-          <div className="sb-mini-row">
-            <span className="sb-mini-row-left">
-              <span className="sb-mini-dot" style={{ background: '#ff9f43' }} />
-              Suggestions
-            </span>
-            <span className="sb-mini-row-val">{counts.suggestions}</span>
-          </div>
-          <div className="sb-mini-row">
-            <span className="sb-mini-row-left">
-              <span className="sb-mini-dot" style={{ background: '#10b981' }} />
-              Bugs ouverts
-            </span>
-            <span className="sb-mini-row-val">{counts.bugs}</span>
+      {/* What needs attention */}
+      {!isCollapsed && (
+        <div className="sb-todo" aria-label="À traiter">
+          <span className="sb-todo-title">À traiter</span>
+          <div className="sb-todo-grid">
+            <Link to="/bugs" className={`sb-todo-tile ${counts.bugs > 0 ? 'is-alert' : ''}`}>
+              <strong>{counts.bugs}</strong>
+              <span>bug{counts.bugs > 1 ? 's' : ''}</span>
+            </Link>
+            <Link to="/contributions" className="sb-todo-tile">
+              <strong>{counts.suggestions}</strong>
+              <span>suggestion{counts.suggestions > 1 ? 's' : ''}</span>
+            </Link>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Settings + Profile Footer */}
       <div className="sb-bottom">
-        {renderNavLink({ to: '/settings', label: 'Paramètres IA', icon: Settings })}
+        {renderNavLink({ to: '/settings', label: 'Réglages de l’IA', icon: Settings })}
 
         <div className="sb-user-card">
           <div className="sb-avatar" title={userEmail || 'Administrateur'}>
@@ -281,9 +244,9 @@ export function Sidebar({
           {!isCollapsed && (
             <>
               <div className="sb-user-meta">
-                <span className="sb-user-role">{displayName} Admin</span>
+                <span className="sb-user-role">{displayName}</span>
                 <span className="sb-user-email">
-                  {userEmail || 'kokotcuisine@gmail.com'}
+                  {userEmail || 'Administrateur'}
                 </span>
               </div>
               <button

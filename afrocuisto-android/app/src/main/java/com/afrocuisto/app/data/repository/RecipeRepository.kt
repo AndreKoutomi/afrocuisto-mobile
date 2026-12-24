@@ -106,6 +106,7 @@ class RecipeRepository {
             fetchJsonArray("$baseUrl/rest/v1/recipes?select=*&order=name.asc", anonKey)?.let { arr ->
                 val parsed = arr.mapNotNull { el -> runCatching { parseRecipe(el.jsonObject) }.getOrNull() }
                 if (parsed.isNotEmpty()) {
+                    remoteRecipesLoaded = true
                     _recipes.value = parsed
                     persistRecipes(parsed)
                 }
@@ -127,6 +128,7 @@ class RecipeRepository {
                         )
                     }.getOrNull()
                 }
+                remoteSectionsLoaded = true
                 _homeSections.value = sections
                 syncRemoteAiConfig(sections)
                 persistHomeSections(sections)
@@ -292,6 +294,8 @@ class RecipeRepository {
         val remoteGeminiApiKey: StateFlow<String> = sharedGeminiApiKey.asStateFlow()
         private val sharedFavoriteIds = MutableStateFlow<Set<String>>(emptySet())
         private val sharedFavoriteAddedEvent = MutableStateFlow<FavoriteAddedEvent?>(null)
+        @Volatile private var remoteRecipesLoaded = false
+        @Volatile private var remoteSectionsLoaded = false
 
         fun init(context: android.content.Context) {
             if (favPrefs != null) return
@@ -304,7 +308,9 @@ class RecipeRepository {
                     sharedFavoriteIds.value = saved.toSet()
                 }
             }
-            loadCachedCatalog(appCtx)
+            // Décodage du catalogue en cache hors du fil principal : il coûtait ~180 ms au
+            // démarrage à froid, avant même la première image.
+            Thread({ loadCachedCatalog(appCtx) }, "kokot-catalog-cache").start()
         }
 
         private fun loadCachedCatalog(context: android.content.Context) {
@@ -312,7 +318,7 @@ class RecipeRepository {
                 val recipesFile = File(context.filesDir, RECIPES_CACHE_FILE)
                 if (recipesFile.exists()) {
                     val decoded = cacheJson.decodeFromString<List<Recipe>>(recipesFile.readText())
-                    if (decoded.isNotEmpty()) {
+                    if (decoded.isNotEmpty() && !remoteRecipesLoaded) {
                         sharedRecipes.value = decoded
                     }
                 }
@@ -321,7 +327,7 @@ class RecipeRepository {
                 val sectionsFile = File(context.filesDir, SECTIONS_CACHE_FILE)
                 if (sectionsFile.exists()) {
                     val decoded = cacheJson.decodeFromString<List<HomeSection>>(sectionsFile.readText())
-                    if (decoded.isNotEmpty()) {
+                    if (decoded.isNotEmpty() && !remoteSectionsLoaded) {
                         sharedHomeSections.value = decoded
                         syncRemoteAiConfig(decoded)
                     }

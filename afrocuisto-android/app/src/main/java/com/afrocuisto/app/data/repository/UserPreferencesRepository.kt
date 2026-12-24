@@ -155,7 +155,7 @@ class UserPreferencesRepository(private val context: Context) {
             roleTitle = prefs[Keys.ROLE_TITLE]?.takeIf { it.isNotBlank() } ?: "Gourmet Passionné",
             bio = prefs[Keys.BIO]?.takeIf { it.isNotBlank() }
                 ?: "Passionné de gastronomie africaine traditionnelle et créative.",
-            avatarUrl = prefs[Keys.AVATAR_URL]?.takeIf { it.isNotBlank() } ?: AVATAR_PRESETS.first(),
+            avatarUrl = prefs[Keys.AVATAR_URL] ?: AVATAR_PRESETS.first(),
             favoriteTerroir = prefs[Keys.FAVORITE_TERROIR]?.takeIf { it.isNotBlank() } ?: "Bénin",
             culinaryLevel = CulinaryLevel.fromId(prefs[Keys.CULINARY_LEVEL]),
             defaultServings = (prefs[Keys.DEFAULT_SERVINGS] ?: 4).coerceIn(1, 20),
@@ -184,7 +184,7 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.ROLE_TITLE] = roleTitle.trim().ifBlank { "Gourmet Passionné" }
             prefs[Keys.BIO] = bio.trim()
             prefs[Keys.FAVORITE_TERROIR] = favoriteTerroir.trim().ifBlank { "Bénin" }
-            prefs[Keys.AVATAR_URL] = avatarUrl.trim().ifBlank { AVATAR_PRESETS.first() }
+            prefs[Keys.AVATAR_URL] = avatarUrl.trim()
         }
     }
 
@@ -282,7 +282,7 @@ class UserPreferencesRepository(private val context: Context) {
             displayName?.takeIf { it.isNotBlank() }?.let { prefs[Keys.DISPLAY_NAME] = it }
             roleTitle?.takeIf { it.isNotBlank() }?.let { prefs[Keys.ROLE_TITLE] = it }
             bio?.let { prefs[Keys.BIO] = it }
-            avatarUrl?.takeIf { it.isNotBlank() }?.let { prefs[Keys.AVATAR_URL] = it }
+            avatarUrl?.let { prefs[Keys.AVATAR_URL] = it.trim() }
             favoriteTerroir?.takeIf { it.isNotBlank() }?.let { prefs[Keys.FAVORITE_TERROIR] = it }
             culinaryLevel?.let { prefs[Keys.CULINARY_LEVEL] = it.id }
             spiceTolerance?.let { prefs[Keys.SPICE_TOLERANCE] = it.id }

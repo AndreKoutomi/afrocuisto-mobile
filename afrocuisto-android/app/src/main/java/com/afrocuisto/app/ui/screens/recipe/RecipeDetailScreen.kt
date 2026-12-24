@@ -1,5 +1,18 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.screens.home.BLOCK_CHEF_NOTES
+import com.afrocuisto.app.ui.screens.home.BLOCK_INGREDIENTS
+import com.afrocuisto.app.ui.screens.home.BLOCK_STEPS
+import com.afrocuisto.app.ui.screens.home.BLOCK_SUGGESTIONS
+import com.afrocuisto.app.ui.screens.home.RecipePageSettings
+import com.afrocuisto.app.ui.screens.home.SECTION_RECIPE_PAGE
+import com.afrocuisto.app.ui.screens.home.pageSettings
+import com.afrocuisto.app.ui.theme.AfroDarkBody
+import com.afrocuisto.app.ui.theme.md_theme_dark_onSurfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_onSurface
+import com.afrocuisto.app.ui.theme.md_theme_dark_outline
+import com.afrocuisto.app.ui.theme.md_theme_dark_surface
+import com.afrocuisto.app.ui.theme.md_theme_dark_background
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import com.afrocuisto.app.ui.components.AutoFitButtonText
@@ -204,16 +217,16 @@ private fun rememberRecipePalette(isDark: Boolean): RecipeDetailPalette {
     return remember(isDark) {
         if (isDark) {
             RecipeDetailPalette(
-                sheet = Color(0xFF141312),
-                elevatedCard = Color(0xFF1D1B19),
-                warmSurface = Color(0xFF241B15),
-                warmBorder = Color(0xFF3A291F),
-                border = Color(0xFF2B2825),
-                ink = Color(0xFFF7F5F0),
-                secondary = Color(0xFFC8C2BA),
-                muted = Color(0xFF8E8880),
-                emeraldSoft = Color(0xFF2D0A0D),
-                emeraldBorder = Color(0xFF6B181F)
+                sheet = md_theme_dark_background,
+                elevatedCard = md_theme_dark_surface,
+                warmSurface = md_theme_dark_surface,
+                warmBorder = md_theme_dark_outline,
+                border = md_theme_dark_outline,
+                ink = md_theme_dark_onSurface,
+                secondary = AfroDarkBody,
+                muted = md_theme_dark_onSurfaceVariant,
+                emeraldSoft = Color(0xFF2D1416),
+                emeraldBorder = Color(0xFF5C2327)
             )
         } else {
             RecipeDetailPalette(
@@ -301,6 +314,11 @@ fun RecipeDetailScreen(
         allRecipes.find { it.id == recipeId } ?: repository.getRecipeById(recipeId)
     }
     val favoriteIds by repository.favoriteIds.collectAsState(initial = emptySet())
+    val homeSections by repository.homeSections.collectAsState(initial = emptyList())
+    val pageSettings = remember(homeSections) {
+        homeSections.pageSettings(SECTION_RECIPE_PAGE, RecipePageSettings())
+    }
+    val pageBlocks = remember(pageSettings) { pageSettings.orderedBlocks() }
     val shoppingItems by shoppingRepository.items.collectAsState()
     val timerState by CookingTimerService.timerState.collectAsState()
 
@@ -831,7 +849,7 @@ fun RecipeDetailScreen(
     }
 
     val heroMediaSection: @Composable (Modifier, Boolean) -> Unit = { heroModifier, parallax ->
-        val hasVideoUrl = !recipe.videoUrl.isNullOrBlank()
+        val hasVideoUrl = pageSettings.showVideo && !recipe.videoUrl.isNullOrBlank()
         Box(modifier = heroModifier) {
             HorizontalPager(
                 state = heroPagerState,
@@ -1043,7 +1061,7 @@ fun RecipeDetailScreen(
         )
 
         // Expandable Story / Description
-        if (!recipe.description.isNullOrBlank()) {
+        if (pageSettings.showDescription && !recipe.description.isNullOrBlank()) {
             Spacer(Modifier.height(12.dp))
             Column(
                 modifier = Modifier
@@ -1085,6 +1103,7 @@ fun RecipeDetailScreen(
 
         Spacer(Modifier.height(20.dp))
 
+        if (pageSettings.showMetrics) {
         // 3. DYNAMIC METRICS & ANIMATED PORTIONS SCALER
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -1214,7 +1233,8 @@ fun RecipeDetailScreen(
                         }
                     }
                 }
-            }
+        }
+}
 
     val ingredientsSection: @Composable () -> Unit = {
                 // 4. DYNAMIC INGREDIENTS CHECKLIST & CART INTEGRATION
@@ -1226,7 +1246,7 @@ fun RecipeDetailScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = tr("Ingrédients", "Ingredients", "Ingredientes"),
+                                text = pageSettings.ingredientsTitle.ifBlank { tr("Ingrédients", "Ingredients", "Ingredientes") },
                                 color = palette.ink,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -1270,7 +1290,7 @@ fun RecipeDetailScreen(
                                 Icon(
                                     imageVector = Icons.Default.DoneAll,
                                     contentDescription = null,
-                                    tint = if (allIngredientsChecked) Color.White else AfroOrange,
+                                    tint = if (allIngredientsChecked) Color.White else afroReadableAccent(),
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(Modifier.width(5.dp))
@@ -1523,7 +1543,7 @@ fun RecipeDetailScreen(
                 }
 
                 // Inline Dynamic Add-to-Cart Button under Ingredients
-                if (recipe.ingredients.isNotEmpty()) {
+                if (pageSettings.showAddToCart && recipe.ingredients.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     val inlineCartState = when {
                         checkedCount > 0 -> "checked:$checkedCount"
@@ -1686,7 +1706,7 @@ fun RecipeDetailScreen(
                     val cookCompletedCount = cookSteps.count { it.originalIndex in completedSteps }
 
                     Text(
-                        text = tr("Réalisation", "Preparation & Cooking", "Preparación"),
+                        text = pageSettings.stepsTitle.ifBlank { tr("Réalisation", "Preparation & Cooking", "Preparación") },
                         color = palette.ink,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -1790,13 +1810,14 @@ fun RecipeDetailScreen(
                                     Spacer(Modifier.width(11.dp))
                                     Column {
                                         Text(
-                                            text = recipe.techniqueTitle?.takeIf { it.isNotBlank() } ?: "Astuces & Secrets du Chef",
+                                            text = recipe.techniqueTitle?.takeIf { it.isNotBlank() }
+                                                ?: pageSettings.chefNotesTitle.ifBlank { "Astuces & Secrets du Chef" },
                                             color = palette.ink,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                         Text(
-                                            text = "Conseils techniques & accompagnements",
+                                            text = pageSettings.chefNotesSubtitle.ifBlank { "Conseils techniques & accompagnements" },
                                             color = palette.muted,
                                             fontSize = 12.5.sp
                                         )
@@ -1941,14 +1962,15 @@ fun RecipeDetailScreen(
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(modifier = Modifier.weight(0.45f)) {
-                        ingredientsSection()
-                        if (hasChefNotes) {
-                            Spacer(Modifier.height(24.dp))
+                        val showIngredients = BLOCK_INGREDIENTS in pageBlocks
+                        if (showIngredients) ingredientsSection()
+                        if (hasChefNotes && BLOCK_CHEF_NOTES in pageBlocks) {
+                            if (showIngredients) Spacer(Modifier.height(24.dp))
                             chefSecretsSection()
                         }
                     }
                     Column(modifier = Modifier.weight(0.55f)) {
-                        preparationStepsSection()
+                        if (BLOCK_STEPS in pageBlocks) preparationStepsSection()
                     }
                 }
 
@@ -1988,13 +2010,21 @@ fun RecipeDetailScreen(
                     Spacer(Modifier.height(18.dp))
 
                     headerInfoAndMetricsSection()
-                    Spacer(Modifier.height(28.dp))
-                    ingredientsSection()
-                    Spacer(Modifier.height(30.dp))
-                    preparationStepsSection()
-                    if (hasChefNotes) {
-                        Spacer(Modifier.height(28.dp))
-                        chefSecretsSection()
+                    pageBlocks.forEach { block ->
+                        when (block) {
+                            BLOCK_INGREDIENTS -> {
+                                Spacer(Modifier.height(28.dp))
+                                ingredientsSection()
+                            }
+                            BLOCK_STEPS -> {
+                                Spacer(Modifier.height(30.dp))
+                                preparationStepsSection()
+                            }
+                            BLOCK_CHEF_NOTES -> if (hasChefNotes) {
+                                Spacer(Modifier.height(28.dp))
+                                chefSecretsSection()
+                            }
+                        }
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -2006,13 +2036,17 @@ fun RecipeDetailScreen(
                     .fillMaxWidth()
                     .background(palette.sheet)
             ) {
-                RecipeSuggestionsSection(
-                    currentRecipe = recipe,
-                    allRecipes = allRecipes,
-                    isDark = isDark,
-                    horizontalPadding = if (isTablet) 28.dp else 22.dp,
-                    onRecipeClick = onNavigateToRecipeDetail
-                )
+                if (BLOCK_SUGGESTIONS in pageBlocks) {
+                    RecipeSuggestionsSection(
+                        currentRecipe = recipe,
+                        allRecipes = allRecipes,
+                        isDark = isDark,
+                        horizontalPadding = if (isTablet) 28.dp else 22.dp,
+                        title = pageSettings.suggestionsTitle,
+                        maxCount = pageSettings.suggestionsCount.coerceIn(1, 20),
+                        onRecipeClick = onNavigateToRecipeDetail
+                    )
+                }
 
                 // Dynamic bottom clearance: reserve dock height only when the floating dock is visible
                 val showFloatingDock = !isNoteInputFocused && (checkedCount > 0 || isTimerActive)

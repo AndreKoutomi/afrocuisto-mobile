@@ -144,16 +144,32 @@ fun buildAllCategories(
 fun findCategorySpec(categoryId: String): DishCategorySpec? {
     val normalized = categoryId.trim().lowercase(Locale.FRENCH)
     if (normalized.isBlank()) return null
+    findSmartCollection(normalized)?.let {
+        return DishCategorySpec(it.id, it.label, it.subtitle, it.iconRes, Color(0xFFA30006), Color(0xFF6B0103))
+    }
     return HOME_CATEGORIES.firstOrNull {
         it.id.equals(normalized, ignoreCase = true) ||
             it.label.equals(normalized, ignoreCase = true)
     } ?: buildDynamicCategorySpec(categoryId.trim())
 }
 
+/** Dishes of a category, the most telling first: one that only mentions fish must not illustrate it. */
+fun recipesIllustrating(categoryId: String, recipes: List<Recipe>): List<Recipe> {
+    val word = categoryId.trim().removeSuffix("s")
+    return recipes.filter { categoryMatchesRecipe(categoryId, it) }.sortedByDescending { recipe ->
+        when {
+            categoryMatchesRecipe(categoryId, recipe.copy(description = null)) -> 2
+            recipe.ingredients.any { it.name.contains(word, ignoreCase = true) } -> 1
+            else -> 0
+        }
+    }
+}
+
 fun categoryMatchesRecipe(categoryId: String, recipe: Recipe): Boolean {
     val cat = recipe.category.lowercase(Locale.FRENCH)
     val text = "${recipe.name} ${recipe.description.orEmpty()}".lowercase(Locale.FRENCH)
     val target = categoryId.trim().lowercase(Locale.FRENCH)
+    findSmartCollection(target)?.let { return it.matches(recipe) }
     return when (target) {
         "sauces" -> cat.contains("sauce") || cat.contains("potage")
         "pates" -> cat.contains("pâte") || cat.contains("pate") || cat.contains("céréale")

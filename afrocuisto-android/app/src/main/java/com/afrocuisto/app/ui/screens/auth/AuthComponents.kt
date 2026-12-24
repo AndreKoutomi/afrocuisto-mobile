@@ -1,5 +1,12 @@
 package com.afrocuisto.app.ui.screens.auth
 
+import com.afrocuisto.app.ui.theme.AfroDarkBody
+import com.afrocuisto.app.ui.theme.md_theme_dark_onSurfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_onSurface
+import com.afrocuisto.app.ui.theme.md_theme_dark_outline
+import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_surface
+import com.afrocuisto.app.ui.theme.md_theme_dark_background
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import android.app.Activity
@@ -137,18 +144,18 @@ data class AuthPalette(
 
 @Composable
 fun rememberAuthPalette(isDark: Boolean): AuthPalette {
-    // Always honours the SplashScreen's pure #000000 black canvas & seamless obsidian surfaces
+    // Sign-in is always dark, on the app's own dark surfaces.
     return remember(isDark) {
         AuthPalette(
-            canvas = Color.Black,
-            card = Color(0xFF0E0E11),
-            inputSurface = Color(0xFF17171C),
-            subtleSurface = Color(0xFF1F1F26),
-            border = Color(0xFF2B2B34),
-            title = Color.White,
-            body = Color(0xFFD4D4D8),
-            muted = Color(0xFF9CA3AF),
-            placeholder = Color(0xFF6B7280)
+            canvas = md_theme_dark_background,
+            card = md_theme_dark_surface,
+            inputSurface = md_theme_dark_surface,
+            subtleSurface = md_theme_dark_surfaceVariant,
+            border = md_theme_dark_outline,
+            title = md_theme_dark_onSurface,
+            body = AfroDarkBody,
+            muted = md_theme_dark_onSurfaceVariant,
+            placeholder = Color(0xFF7F777E)
         )
     }
 }

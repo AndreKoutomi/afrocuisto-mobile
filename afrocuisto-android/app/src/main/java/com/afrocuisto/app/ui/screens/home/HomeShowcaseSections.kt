@@ -156,6 +156,7 @@ private val DAILY_MENUS = listOf(
 @Composable
 fun HomeDailyMenuSection(
     recipes: List<Recipe>,
+    content: DailyMenuContent = DailyMenuContent(),
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
     onNavigateToRecipeDetail: (String) -> Unit,
@@ -169,9 +170,26 @@ fun HomeDailyMenuSection(
     val isDark = isAfroDarkTheme()
     val haptic = LocalHapticFeedback.current
 
-    val menus = remember(recipes) {
+    val menus = remember(recipes, content) {
         val hasMockIds = DAILY_MENUS.any { m -> recipes.any { it.id == m.mainRecipeId } }
-        if (recipes.isEmpty() || hasMockIds) {
+        val byId = recipes.associateBy { it.id }
+        val configured = content.menus.filter { it.recipeId.isNotBlank() || it.title.isNotBlank() }
+        if (configured.isNotEmpty()) {
+            configured.mapIndexed { idx, item ->
+                val recipe = byId[item.recipeId]
+                DailyMenuPairing(
+                    tabId = "cms_$idx",
+                    tabLabel = item.label.ifBlank { "Menu ${idx + 1}" },
+                    badge = item.badge.ifBlank { item.label.uppercase(Locale.FRENCH) },
+                    title = item.title.ifBlank { recipe?.name.orEmpty() },
+                    subtitle = item.subtitle.ifBlank { recipe?.description.orEmpty() },
+                    mainRecipeId = item.recipeId,
+                    pairingNote = item.pairingNote,
+                    totalMinutesLabel = item.timeLabel.ifBlank { recipe?.compactPrepTime("20 min") ?: "20 min" },
+                    servingsLabel = item.servingsLabel.ifBlank { "4 pers." }
+                )
+            }
+        } else if (recipes.isEmpty() || hasMockIds) {
             DAILY_MENUS
         } else {
             val tabMeta = listOf(
@@ -741,6 +759,7 @@ private val AFRICAN_TERROIRS = listOf(
 @Composable
 fun HomeTerroirAtlasSection(
     recipes: List<Recipe>,
+    content: TerroirContent = TerroirContent(),
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
     onNavigateToRecipeDetail: (String) -> Unit,
@@ -753,7 +772,24 @@ fun HomeTerroirAtlasSection(
     val haptic = LocalHapticFeedback.current
     var selectedTerroirId by remember { mutableStateOf<String?>(null) }
 
-    val selectedTerroir = AFRICAN_TERROIRS.firstOrNull { it.id == selectedTerroirId }
+    val terroirs = remember(content) {
+        val configured = content.items.filter { it.name.isNotBlank() }
+        if (configured.isEmpty()) {
+            AFRICAN_TERROIRS
+        } else {
+            configured.mapIndexed { idx, item ->
+                TerroirSpec(
+                    id = "cms_$idx",
+                    name = item.name,
+                    tagline = item.tagline,
+                    matchKeyword = item.keyword.ifBlank { item.name },
+                    imageUrl = item.imageUrl.ifBlank { AFRICAN_TERROIRS[idx % AFRICAN_TERROIRS.size].imageUrl },
+                    accent = parseHexColor(item.color) ?: AFRICAN_TERROIRS[idx % AFRICAN_TERROIRS.size].accent
+                )
+            }
+        }
+    }
+    val selectedTerroir = terroirs.firstOrNull { it.id == selectedTerroirId }
     val matchingRecipes = remember(recipes, selectedTerroir) {
         if (selectedTerroir == null) emptyList()
         else recipes.filter { it.region.contains(selectedTerroir.matchKeyword, ignoreCase = true) }
@@ -779,7 +815,7 @@ fun HomeTerroirAtlasSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Voyage par Terroirs",
+                        text = content.title.ifBlank { "Voyage par Terroirs" },
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = titleColor,
@@ -806,7 +842,7 @@ fun HomeTerroirAtlasSection(
             flingBehavior = rememberSmoothFlingBehavior()
         ) {
             items(
-                items = AFRICAN_TERROIRS,
+                items = terroirs,
                 key = { it.id },
                 contentType = { "terroir_card" }
             ) { terroir ->
@@ -991,152 +1027,32 @@ fun HomeExpressRecipesSection(
     favoriteIds: Set<String>,
     onToggleFavorite: (String) -> Unit,
     onNavigateToRecipeDetail: (String) -> Unit,
-    onNavigateToRecipes: () -> Unit,
+    onNavigateToRecipes: (() -> Unit)?,
+    maxCount: Int = Int.MAX_VALUE,
     titleColor: Color,
     subtitleColor: Color,
     borderColor: Color,
-    sectionTitle: String = "Prêt en un éclair"
+    sectionTitle: String = "Prêt en un éclair",
+    modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = isAfroDarkTheme()
     val cardBg = if (isDark) colorScheme.surface else Color.White
 
-    val expressSorted = remember(recipes) {
+    val expressSorted = remember(recipes, maxCount) {
         recipes.sortedBy { recipe ->
             Regex("(\\d+)").find(recipe.prepTime)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 30
-        }
+        }.take(maxCount)
     }
 
     if (expressSorted.isEmpty()) return
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
-                    contentDescription = null,
-                    tint = titleColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = sectionTitle,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = titleColor,
-                    modifier = Modifier.nexaTitleEmphasis()
-                )
-            }
-            Text(
-                text = "Voir tout",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = afroReadableAccent(),
-                modifier = Modifier.clickable(onClick = onNavigateToRecipes)
-            )
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        HomeSectionHeader(title = sectionTitle, onSeeAll = onNavigateToRecipes)
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            flingBehavior = rememberSmoothFlingBehavior()
-        ) {
-            items(
-                items = expressSorted,
-                key = { "express_${it.id}" },
-                contentType = { "express_recipe_card" }
-            ) { recipe ->
-                Card(
-                    onClick = { onNavigateToRecipeDetail(recipe.id) },
-                    modifier = Modifier
-                        .width(288.dp)
-                        .height(106.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
-                    border = BorderStroke(1.dp, borderColor),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(86.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                        ) {
-                            RecipeImageOrSkeleton(
-                                model = recipe.image,
-                                contentDescription = recipe.name,
-                                contentScale = ContentScale.Crop,
-                                iconSize = 24.dp,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            ProductLikeButton(
-                                isLiked = favoriteIds.contains(recipe.id),
-                                onClick = { onToggleFavorite(recipe.id) },
-                                buttonSize = 24.dp,
-                                iconSize = 13.dp,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(5.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = AfroOrange.copy(alpha = if (isDark) 0.22f else 0.12f)
-                            ) {
-                                Text(
-                                    text = "${recipe.compactPrepTime("15 min")} • ${recipe.difficulty}",
-                                    color = afroReadableAccent(),
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(5.dp))
-
-                            Text(
-                                text = recipe.name,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = titleColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            Spacer(modifier = Modifier.height(2.dp))
-
-                            Text(
-                                text = recipe.region,
-                                fontSize = 12.5.sp,
-                                color = subtitleColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        HomeRecipeRow(expressSorted, favoriteIds, onToggleFavorite, onNavigateToRecipeDetail)
     }
 }
 
@@ -1211,6 +1127,7 @@ private val CHEF_SECRETS = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeChefSecretsSection(
+    content: ChefSecretsContent = ChefSecretsContent(),
     onNavigateToRecipeDetail: (String) -> Unit,
     onNavigateToAiChef: () -> Unit,
     titleColor: Color,
@@ -1218,6 +1135,30 @@ fun HomeChefSecretsSection(
 ) {
     val haptic = LocalHapticFeedback.current
     var activeSecret by remember { mutableStateOf<ChefSecretSpec?>(null) }
+    val secrets = remember(content) {
+        val configured = content.items.filter { it.title.isNotBlank() }
+        if (configured.isEmpty()) {
+            CHEF_SECRETS
+        } else {
+            configured.mapIndexed { idx, item ->
+                val look = CHEF_SECRETS[idx % CHEF_SECRETS.size]
+                ChefSecretSpec(
+                    id = "cms_$idx",
+                    tag = item.tag.uppercase(Locale.FRENCH),
+                    title = item.title,
+                    preview = item.preview,
+                    fullTechnique = item.technique.ifBlank { item.preview },
+                    diasporaSubstitute = item.diaspora,
+                    linkedRecipeId = item.recipeId.ifBlank { null },
+                    linkedRecipeLabel = item.buttonLabel.ifBlank {
+                        if (item.recipeId.isBlank()) "Poser une question au Chef IA" else "Ouvrir la recette"
+                    },
+                    bgStart = look.bgStart,
+                    bgEnd = look.bgEnd
+                )
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1239,7 +1180,7 @@ fun HomeChefSecretsSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Secrets du Terroir",
+                        text = content.title.ifBlank { "Secrets du Terroir" },
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = titleColor,
@@ -1257,7 +1198,7 @@ fun HomeChefSecretsSection(
             flingBehavior = rememberSmoothFlingBehavior()
         ) {
             items(
-                items = CHEF_SECRETS,
+                items = secrets,
                 key = { it.id },
                 contentType = { "chef_secret_card" }
             ) { secret ->
@@ -1479,6 +1420,7 @@ fun HomeChefSecretsSection(
 
 @Composable
 fun HomeWeeklyChallengeSection(
+    content: WeeklyChallengeContent = WeeklyChallengeContent(),
     onNavigateToRecipeDetail: (String) -> Unit,
     onNavigateToCommunity: () -> Unit,
     onNavigateToMarket: () -> Unit,
@@ -1491,8 +1433,11 @@ fun HomeWeeklyChallengeSection(
     val haptic = LocalHapticFeedback.current
     var hasJoinedChallenge by remember { mutableStateOf(false) }
 
-    val participantCount = if (hasJoinedChallenge) 143 else 142
-    val progressTarget = if (hasJoinedChallenge) 0.78f else 0.71f
+    val baseParticipants = content.participants.takeIf { it > 0 } ?: 142
+    val goal = content.goal.takeIf { it > 0 } ?: 200
+    val participantCount = baseParticipants + if (hasJoinedChallenge) 1 else 0
+    val progressTarget = (participantCount.toFloat() / goal).coerceIn(0.04f, 1f)
+    val challengeRecipeId = content.recipeId.ifBlank { "P02" }
     val animatedProgress by animateFloatAsState(
         targetValue = progressTarget,
         animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow),
@@ -1509,7 +1454,7 @@ fun HomeWeeklyChallengeSection(
     ) {
         // Weekly Community Cooking Challenge Card (28.dp)
         Card(
-            onClick = { onNavigateToRecipeDetail("P02") },
+            onClick = { onNavigateToRecipeDetail(challengeRecipeId) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = cardBg),
@@ -1544,14 +1489,14 @@ fun HomeWeeklyChallengeSection(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "DÉFI DE LA SEMAINE",
+                                text = content.badge.ifBlank { "DÉFI DE LA SEMAINE" }.uppercase(Locale.FRENCH),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp,
                                 color = afroReadableAccent()
                             )
                             Text(
-                                text = "Maîtrisez l'Amiwô Royal",
+                                text = content.title.ifBlank { "Maîtrisez l'Amiwô Royal" },
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = titleColor,
@@ -1585,7 +1530,7 @@ fun HomeWeeklyChallengeSection(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Préparez l'Amiwô béninois cette semaine et partagez votre dressage avec la communauté Kokot.",
+                    text = content.description.ifBlank { "Préparez l'Amiwô béninois cette semaine et partagez votre dressage avec la communauté Kokot." },
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     color = subtitleColor
@@ -1605,7 +1550,7 @@ fun HomeWeeklyChallengeSection(
                         color = titleColor
                     )
                     Text(
-                        text = "Objectif : 200 plats",
+                        text = "Objectif : $goal plats",
                         fontSize = 12.5.sp,
                         color = subtitleColor
                     )
@@ -1671,7 +1616,7 @@ fun HomeWeeklyChallengeSection(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (hasJoinedChallenge) "Défi accepté" else "Relever le défi",
+                                text = if (hasJoinedChallenge) "Défi accepté" else content.ctaLabel.ifBlank { "Relever le défi" },
                                 color = Color.White,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold
@@ -1700,7 +1645,7 @@ fun HomeWeeklyChallengeSection(
         }
 
         // Clean Ecosystem Quick-Shortcut Strip (Marché des épices)
-        Card(
+        if (content.showMarket) Card(
             onClick = onNavigateToMarket,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
@@ -1733,13 +1678,13 @@ fun HomeWeeklyChallengeSection(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Marché & Épices du Terroir",
+                        text = content.marketTitle.ifBlank { "Marché & Épices du Terroir" },
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = titleColor
                     )
                     Text(
-                        text = "Poudre Kankan, fleurs d'hibiscus, huile rouge & liste de courses",
+                        text = content.marketSubtitle.ifBlank { "Poudre Kankan, fleurs d'hibiscus, huile rouge & liste de courses" },
                         fontSize = 12.5.sp,
                         color = subtitleColor,
                         maxLines = 1,
@@ -1756,4 +1701,12 @@ fun HomeWeeklyChallengeSection(
             }
         }
     }
+}
+
+
+/** "#RRGGBB" or "#AARRGGBB" from the admin, or null. */
+internal fun parseHexColor(hex: String): Color? {
+    val value = hex.trim()
+    if (!value.startsWith("#")) return null
+    return runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrNull()
 }

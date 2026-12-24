@@ -1,5 +1,9 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.components.EditorialSearchButton
+import com.afrocuisto.app.ui.components.EditorialSearchReveal
+import com.afrocuisto.app.ui.theme.LikeRed
+import androidx.compose.ui.graphics.luminance
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -57,7 +61,6 @@ import com.afrocuisto.app.R
 import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.ui.components.AfroPullToRefreshBox
 import com.afrocuisto.app.ui.components.EditorialPageHeader
-import com.afrocuisto.app.ui.components.EditorialSearchBar
 import com.afrocuisto.app.ui.components.adaptiveGridColumns
 import com.afrocuisto.app.ui.components.afroStaggeredEntrance
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
@@ -97,6 +100,7 @@ fun RecipeListScreen(
     }
 
     var searchQuery by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var selectedCategoryId by remember { mutableStateOf(ALL_CATEGORIES_ID) }
 
     val filteredRecipes = remember(recipes, searchQuery, selectedCategoryId) {
@@ -127,6 +131,8 @@ fun RecipeListScreen(
         EditorialPageHeader(
             title = tr("Toutes les recettes", "All Recipes", "Todas las recetas"),
             trailingAction = {
+                EditorialSearchButton(open = searchOpen, onToggle = { searchOpen = !searchOpen; if (!searchOpen) searchQuery = "" })
+                Spacer(Modifier.width(8.dp))
                 Surface(
                     onClick = {
                         haptics.navigationTap()
@@ -135,7 +141,7 @@ fun RecipeListScreen(
                     shape = CircleShape,
                     color = AfroBurgundy,
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                         Icon(
@@ -148,9 +154,11 @@ fun RecipeListScreen(
                 }
             }
         ) {
-            EditorialSearchBar(
+            EditorialSearchReveal(
+                open = searchOpen,
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
+                onClose = { searchOpen = false },
                 placeholder = tr("Plat, pays ou ingrédient...", "Dish, country or ingredient...", "Plato, país o ingrediente...")
             )
         }
@@ -344,7 +352,11 @@ private fun CategoryFilterPill(
         label = "categoryPillText"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (selected) Color.White else item.accentColor,
+        targetValue = when {
+            selected -> Color.White
+            isDark && item.accentColor.luminance() < 0.18f -> LikeRed
+            else -> item.accentColor
+        },
         animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         label = "categoryPillIcon"
     )

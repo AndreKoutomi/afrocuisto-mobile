@@ -1,5 +1,13 @@
 package com.afrocuisto.app.ui.screens.profile
 
+import com.afrocuisto.app.ui.theme.afroScrim
+import com.afrocuisto.app.ui.theme.AfroDarkBody
+import com.afrocuisto.app.ui.theme.md_theme_dark_onSurfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_onSurface
+import com.afrocuisto.app.ui.theme.md_theme_dark_outline
+import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_surface
+import com.afrocuisto.app.ui.theme.md_theme_dark_background
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import com.afrocuisto.app.ui.components.AutoFitButtonText
@@ -163,15 +171,15 @@ private fun rememberProfilePalette(isDark: Boolean): ProfilePalette {
     return remember(isDark) {
         if (isDark) {
             ProfilePalette(
-                canvas = Color(0xFF121110),
-                card = Color(0xFF1A1816),
-                subtleSurface = Color(0xFF24211E),
-                segmentedTrack = Color(0xFF24221F),
-                segmentedActivePill = Color(0xFF33302C),
-                border = Color(0xFF2E2C29),
-                title = Color(0xFFF7F5F0),
-                body = Color(0xFFC8C2BA),
-                muted = Color(0xFF8E8880)
+                canvas = md_theme_dark_background,
+                card = md_theme_dark_surface,
+                subtleSurface = md_theme_dark_surfaceVariant,
+                segmentedTrack = md_theme_dark_surfaceVariant,
+                segmentedActivePill = Color(0xFF3B3640),
+                border = md_theme_dark_outline,
+                title = md_theme_dark_onSurface,
+                body = AfroDarkBody,
+                muted = md_theme_dark_onSurfaceVariant
             )
         } else {
             ProfilePalette(
@@ -268,6 +276,7 @@ private fun CulinaryMasteryRank.localizedTitle(): String = when (tier) {
 @Composable
 fun ProfileScreen(
     onBack: () -> Unit,
+    onNavigateToAccountProfile: () -> Unit = {},
     onNavigateToRecipeDetail: (String) -> Unit = {},
     onNavigateToFavorites: () -> Unit = {},
     onNavigateToMarket: () -> Unit = {},
@@ -320,9 +329,11 @@ fun ProfileScreen(
         )
     }
 
-    // Live OS Notification & Promoted Live Update permission status
+    // Live OS Notification, Overlay, Full-Screen Intent & Promoted Live Update permission status
     var notificationsEnabled by remember { mutableStateOf(true) }
     var promotedLiveUpdatesEnabled by remember { mutableStateOf(true) }
+    var overlayEnabled by remember { mutableStateOf(false) }
+    var fullScreenIntentEnabled by remember { mutableStateOf(true) }
 
     fun refreshSystemNotificationFlags() {
         notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -331,6 +342,12 @@ fun ProfileScreen(
             runCatching {
                 nm.javaClass.getMethod("canPostPromotedNotifications").invoke(nm) as? Boolean ?: true
             }.getOrDefault(notificationsEnabled)
+        } else {
+            notificationsEnabled
+        }
+        overlayEnabled = Settings.canDrawOverlays(context)
+        fullScreenIntentEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            nm.canUseFullScreenIntent()
         } else {
             notificationsEnabled
         }
@@ -512,7 +529,7 @@ fun ProfileScreen(
                     .clip(RoundedCornerShape(24.dp))
                     .clickable {
                         afroHaptics.navigationTap()
-                        showAccountInfoSheet = true
+                        onNavigateToAccountProfile()
                     },
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = AfroOrange),
@@ -549,11 +566,11 @@ fun ProfileScreen(
                                         .clip(CircleShape)
                                 )
                             } else {
-                                Text(
-                                    text = userPrefs.displayName.trim().take(1).uppercase().ifBlank { "A" },
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_solar_user_circle_linear),
+                                    contentDescription = tr("Aucune photo de profil", "No profile photo", "Sin foto de perfil"),
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(34.dp)
                                 )
                             }
                         }
@@ -601,24 +618,6 @@ fun ProfileScreen(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
-                        }
-
-                        IconButton(
-                            onClick = {
-                                afroHaptics.navigationTap()
-                                showEditIdentitySheet = true
-                            },
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_solar_pen_linear),
-                                contentDescription = tr("Modifier mon profil", "Edit profile", "Editar perfil"),
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
                         }
                     }
 
@@ -1561,93 +1560,19 @@ fun ProfileScreen(
             }
 
             if (activeGroup == "privacy") {
-                ProfileSectionCard(
-                    title = tr("Protection de vos données", "Data protection", "Protección de tus datos"),
-                    subtitle = tr("Vos informations restent sous votre contrôle", "Your information stays under your control", "Tu información permanece bajo tu control"),
-                    palette = palette
-                ) {
-                    Text(
-                        text = tr(
-                            "Vos recettes favorites, votre panier de marché, vos préférences culinaires et votre photo de profil sont enregistrés localement sur votre appareil. Kokot ne revend aucune donnée personnelle et n'effectue aucun pistage publicitaire.",
-                            "Your favorite recipes, market cart, culinary preferences and profile photo are stored locally on your device. Kokot never sells personal data and performs no ad tracking.",
-                            "Tus recetas favoritas, tu carrito, tus preferencias culinarias y tu foto de perfil se guardan localmente en tu dispositivo. Kokot no vende datos personales ni realiza seguimiento publicitario."
-                        ),
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = palette.body
-                    )
-                }
-
-                ProfileSectionCard(
-                    title = tr("Permissions utilisées", "Permissions used", "Permisos utilizados"),
-                    subtitle = tr("Accès strictement liés aux fonctionnalités actives", "Access strictly tied to active features", "Accesos estrictamente ligados a funciones activas"),
-                    palette = palette
-                ) {
-                    PermissionStatusRow(
-                        iconRes = R.drawable.ic_solar_bell_linear,
-                        title = tr("Notifications", "Notifications", "Notificaciones"),
-                        subtitle = tr("Minuteur de cuisson et alertes en direct", "Cooking timer and live alerts", "Temporizador de cocción y alertas en vivo"),
-                        statusLabel = if (notificationsEnabled) tr("Actif", "Active", "Activo") else tr("Désactivé", "Off", "Desactivado"),
-                        isActive = notificationsEnabled,
-                        palette = palette,
-                        onClick = {
-                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            }
-                            runCatching { context.startActivity(intent) }
-                        }
-                    )
-                    SectionDivider(palette)
-                    PermissionStatusRow(
-                        iconRes = R.drawable.ic_solar_microphone_linear,
-                        title = tr("Microphone", "Microphone", "Micrófono"),
-                        subtitle = tr("Dictée vocale et Chef IA en direct uniquement", "Voice dictation and live AI Chef only", "Dictado de voz y Chef IA en vivo únicamente"),
-                        statusLabel = tr("À la demande", "On demand", "Bajo demanda"),
-                        isActive = true,
-                        palette = palette
-                    )
-                    SectionDivider(palette)
-                    PermissionStatusRow(
-                        iconRes = R.drawable.ic_solar_gallery_linear,
-                        title = tr("Galerie photo", "Photo gallery", "Galería de fotos"),
-                        subtitle = tr("Photo de profil et partage de plats", "Profile photo and dish sharing", "Foto de perfil y compartir platos"),
-                        statusLabel = tr("À la demande", "On demand", "Bajo demanda"),
-                        isActive = true,
-                        palette = palette
-                    )
-                    SectionDivider(palette)
-                    ActionMaintenanceRow(
-                        iconRes = R.drawable.ic_solar_smartphone_linear,
-                        title = tr("Autorisations système Android", "Android system permissions", "Permisos del sistema Android"),
-                        subtitle = tr("Ouvrir les réglages de l'application", "Open app info settings", "Abrir los ajustes de la aplicación"),
-                        actionLabel = tr("Ouvrir", "Open", "Abrir"),
-                        actionEnabled = true,
-                        palette = palette,
-                        onClick = {
-                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                data = Uri.fromParts("package", context.packageName, null)
-                            }
-                            runCatching { context.startActivity(intent) }
-                        }
-                    )
-                }
-
-                ProfileSectionCard(
-                    title = tr("Mentions & à propos", "Legal & about", "Avisos y acerca de"),
-                    subtitle = "Kokot ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    palette = palette
-                ) {
-                    Text(
-                        text = tr(
-                            "Kokot — Compagnon culinaire dédié aux cuisines d'Afrique de l'Ouest et du monde. Les suggestions nutritionnelles et temps de cuisson sont fournis à titre indicatif.",
-                            "Kokot — Culinary companion dedicated to West African and world cuisines. Nutritional suggestions and cooking times are provided for guidance only.",
-                            "Kokot — Compañero culinario dedicado a las cocinas de África Occidental y del mundo. Las sugerencias nutricionales y tiempos de cocción son orientativos."
-                        ),
-                        fontSize = 12.5.sp,
-                        lineHeight = 18.sp,
-                        color = palette.muted
-                    )
-                }
+                PrivacyAndAboutSubPage(
+                    isDark = isDark,
+                    canvasColor = palette.canvas,
+                    cardColor = palette.card,
+                    subtleSurfaceColor = palette.subtleSurface,
+                    borderColor = palette.border,
+                    titleColor = palette.title,
+                    bodyColor = palette.body,
+                    mutedColor = palette.muted,
+                    notificationsEnabled = notificationsEnabled,
+                    overlayEnabled = overlayEnabled,
+                    fullScreenIntentEnabled = fullScreenIntentEnabled
+                )
             }
 
             if (activeGroup == "bug_report") {
@@ -1731,17 +1656,28 @@ fun ProfileScreen(
             onImportAvatar = { uri -> prefsRepo.importAvatar(uri) },
             onSave = { name, role, bio, terroir, avatar ->
                 coroutineScope.launch {
+                    val resolvedAvatar = if (
+                        authSession.isAuthenticated &&
+                        avatar.isNotBlank() &&
+                        !avatar.startsWith("https://") &&
+                        !avatar.startsWith("http://")
+                    ) {
+                        authRepo.uploadAvatarToRemote(avatar) ?: avatar
+                    } else {
+                        avatar
+                    }
                     prefsRepo.updateIdentity(
                         displayName = name,
                         roleTitle = role,
                         bio = bio,
                         favoriteTerroir = terroir,
-                        avatarUrl = avatar
+                        avatarUrl = resolvedAvatar
                     )
                     authRepo.syncIdentityToRemote(
                         displayName = name,
                         favoriteTerroir = terroir,
-                        bio = bio
+                        bio = bio,
+                        avatarUrl = resolvedAvatar.takeIf { it.startsWith("https://") || it.isEmpty() }
                     )
                     showEditIdentitySheet = false
                     statusBannerMessage = "Profil culinaire enregistré"
@@ -1859,7 +1795,7 @@ private fun AccountDetailsBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = palette.card,
-        scrimColor = Color(0xFF0F172A).copy(alpha = 0.45f)
+        scrimColor = afroScrim()
     ) {
         Column(
             modifier = Modifier
@@ -2084,7 +2020,7 @@ private fun EditIdentityBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = palette.card,
-        scrimColor = Color(0xFF0F172A).copy(alpha = 0.45f)
+        scrimColor = afroScrim()
     ) {
         Column(
             modifier = Modifier
@@ -2749,7 +2685,7 @@ private fun OtaUpdateBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = palette.card,
-        scrimColor = Color(0xFF0F172A).copy(alpha = 0.45f)
+        scrimColor = afroScrim()
     ) {
         Column(
             modifier = Modifier

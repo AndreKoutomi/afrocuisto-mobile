@@ -1,0 +1,90 @@
+/* Confirmations and messages, in place of the browser's own panels. */
+.dlg-overlay { z-index: 1300; }
+
+.dlg {
+  width: min(420px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.dlg-icon {
+  width: 46px;
+  height: 46px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.dlg-icon.is-danger { background: var(--danger-soft); color: var(--danger); }
+.dlg h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.dlg p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); white-space: pre-line; overflow-wrap: anywhere; }
+
+.dlg pre {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--fill);
+  font: 500 12px/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+.dlg-danger { background: #b42318; color: #fff; }
+.dlg-danger:hover { background: #93190f; }
+.dlg-actions .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.toasts {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1400;
+  width: min(380px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px 10px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text-main);
+  box-shadow: var(--shadow-pop);
+  font-size: 14px;
+  line-height: 1.4;
+  pointer-events: auto;
+  animation: toast-in 240ms var(--ease);
+}
+
+.toast > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toast.is-success > svg { color: var(--success); }
+.toast.is-error > svg { color: var(--danger); }
+.toast.is-info > svg { color: var(--info); }
+
+[aria-invalid='true'] {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px var(--danger-soft) !important;
+}
+
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } }
+
+@media (max-width: 720px) {
+  .toasts { right: 16px; bottom: 16px; }
+  .dlg-actions .btn { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast, .dlg-overlay, .dlg { animation: none; }
+}

@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.components
 
+import com.afrocuisto.app.ui.theme.afroReadableAccent
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -59,7 +60,7 @@ fun AfroPullToRefreshBox(
                 isRefreshing = isRefreshing,
                 modifier = Modifier.align(Alignment.TopCenter),
                 containerColor = if (isDark) colorScheme.surfaceVariant else Color.White,
-                color = AfroOrange
+                color = afroReadableAccent()
             )
         }
     ) {

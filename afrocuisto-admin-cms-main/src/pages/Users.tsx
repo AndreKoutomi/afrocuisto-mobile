@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { confirmAction, notify } from '../lib/dialogs';
 import { supabase, supabaseAdmin } from '../lib/supabase';
 import { AdminSelect } from '../components/AdminSelect';
 import {
@@ -144,16 +145,16 @@ export function UsersPage() {
             setIsCreateModalOpen(false);
             setFormData({ name: '', email: '', password: '' });
             fetchUsers();
-            alert('Utilisateur créé avec succès !');
+            notify('Utilisateur créé.');
         } catch (err: any) {
-            alert('Erreur création: ' + err.message);
+            notify('Création impossible : ' + err.message, 'error');
         } finally {
             setProcessing(false);
         }
     };
 
     const deleteUser = async (id: string) => {
-        if (!confirm('Êtes-vous sûr de vouloir supprimer ce compte définitivement ?')) return;
+        if (!await confirmAction({ title: 'Supprimer ce compte ?', message: 'L’utilisateur ne pourra plus se connecter. Cette action est définitive.', confirmLabel: 'Supprimer', danger: true })) return;
         setProcessing(true);
         try {
             const { error: delError } = await supabaseAdmin.auth.admin.deleteUser(id);
@@ -161,9 +162,9 @@ export function UsersPage() {
             await supabaseAdmin.from('profiles').delete().eq('id', id);
             fetchUsers();
             setSelectedUser(null);
-            alert('Compte supprimé.');
+            notify('Compte supprimé.');
         } catch (err: any) {
-            alert('Erreur suppression: ' + err.message);
+            notify('Suppression impossible : ' + err.message, 'error');
         } finally {
             setProcessing(false);
         }
@@ -183,9 +184,9 @@ export function UsersPage() {
             if (selectedUser?.id === user.id) {
                 setSelectedUser({ ...user, is_banned: newBanStatus });
             }
-            alert(newBanStatus ? 'Utilisateur désactivé' : 'Utilisateur réactivé');
+            notify(newBanStatus ? 'Utilisateur désactivé.' : 'Utilisateur réactivé.');
         } catch (err: any) {
-            alert('Erreur status: ' + err.message);
+            notify('Changement impossible : ' + err.message, 'error');
         } finally {
             setProcessing(false);
         }
@@ -207,9 +208,9 @@ export function UsersPage() {
 
             fetchUsers();
             setIsEditModalOpen(false);
-            alert('Profil mis à jour.');
+            notify('Profil mis à jour.');
         } catch (err: any) {
-            alert('Erreur: ' + err.message);
+            notify('Mise à jour impossible : ' + err.message, 'error');
         } finally {
             setProcessing(false);
         }
@@ -247,18 +248,12 @@ export function UsersPage() {
         return '??';
     };
 
-    const getAvatarColor = (id: string) => {
-        const colors = [
-            ['#6b0103', '#a30006'],
-            ['#F94D00', '#a30006'],
-            ['#059669', '#34d399'],
-            ['#d97706', '#fbbf24'],
-            ['#7c3aed', '#a78bfa'],
-            ['#0891b2', '#22d3ee'],
-        ];
-        const idx = id.charCodeAt(0) % colors.length;
-        return colors[idx];
+    const getAvatarColor = (id: string): [string, string] => {
+        const tones = ['#7a6f66', '#5f6b66', '#7c5f55', '#66615b', '#6b0103'];
+        const tone = tones[(id?.charCodeAt(id.length - 1) || 0) % tones.length];
+        return [tone, tone];
     };
+
 
     const langLabel = (lang?: string) => {
         if (lang === 'en') return '🇬🇧 Anglais';
@@ -268,121 +263,87 @@ export function UsersPage() {
 
     return (
         <div style={{ width: '100%', boxSizing: 'border-box' }}>
-            {/* ── Header ── */}
-            <div className="flex-responsive" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', gap: '16px' }}>
-                <div>
-                    <p style={{ margin: '4px 0 0', fontSize: '14px', color: '#9ca3af' }}>Gérez les accès et surveillez l'activité des utilisateurs</p>
-                </div>
+            <div className="page-head">
+                <p className="page-lede">Les comptes de l’app : accès, activité et préférences.</p>
                 <button
+                    className="btn btn-primary"
                     onClick={() => {
                         setFormData({ name: '', email: '', password: '' });
                         setIsCreateModalOpen(true);
                     }}
-                    style={{
-                        display: 'flex', alignItems: 'center', gap: '8px',
-                        padding: '12px 24px', borderRadius: '14px',
-                        background: 'var(--primary)', color: '#fff',
-                        border: 'none', fontWeight: 700, cursor: 'pointer',
-                        boxShadow: '0 4px 12px rgba(24, 22, 21, 0.14)',
-                    }}
                 >
-                    <UserPlus size={18} /> Nouvel Utilisateur
+                    <UserPlus size={16} /> Nouvel utilisateur
                 </button>
             </div>
 
             {/* ── Stats ── */}
-            <div className="grid-responsive-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '32px' }}>
+            <div className="stat-row" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
                 {[
-                    { label: 'Utilisateurs inscrits', value: stats.total, suffix: 'comptes', icon: <Users size={20} />, color: '#6b0103', bg: '#fdf2f2' },
-                    { label: 'Mode Sombre activé', value: stats.darkMode, suffix: 'utilisateurs', icon: <Activity size={20} />, color: '#7c3aed', bg: '#F5F3FF' },
-                    { label: 'Favoris moyens', value: stats.avgFavorites, suffix: 'par compte', icon: <Heart size={20} />, color: '#6b0103', bg: '#FFF7ED' },
+                    { label: 'Comptes', value: stats.total, suffix: 'inscrits', icon: <Users size={15} /> },
+                    { label: 'Mode sombre', value: stats.darkMode, suffix: 'utilisateurs', icon: <Activity size={15} /> },
+                    { label: 'Favoris', value: stats.avgFavorites, suffix: 'en moyenne', icon: <Heart size={15} /> },
                 ].map(s => (
-                    <div key={s.label} style={{ background: '#fff', borderRadius: '28px', padding: '24px', boxShadow: '0 1px 8px rgba(0,0,0,0.04)', border: '1px solid #f0f0f0' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-                            <div style={{ width: 40, height: 40, borderRadius: '12px', background: s.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: s.color }}>
-                                {s.icon}
-                            </div>
-                            <p style={{ margin: 0, fontSize: '11px', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.6px' }}>{s.label}</p>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '6px' }}>
-                            <span style={{ fontSize: '36px', fontWeight: 900, color: '#111827', lineHeight: 1 }}>{s.value}</span>
-                            <span style={{ fontSize: '13px', color: '#9ca3af', fontWeight: 600, paddingBottom: '4px' }}>{s.suffix}</span>
-                        </div>
+                    <div key={s.label} className="stat-tile">
+                        <span className="stat-tile-label">{s.icon}{s.label}</span>
+                        <span style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                            <span className="stat-tile-value">{s.value}</span>
+                            <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{s.suffix}</span>
+                        </span>
                     </div>
                 ))}
             </div>
 
-            {/* ── Toolbar ── */}
-            <div className="flex-responsive" style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
-                <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <Search size={16} color="#9ca3af" style={{ position: 'absolute', left: '14px' }} />
-                    <input
-                        value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        placeholder="Rechercher un utilisateur par nom ou email..."
-                        style={{
-                            width: '100%', height: '46px', borderRadius: '14px',
-                            border: '1.5px solid #e5e7eb', background: '#fff',
-                            paddingLeft: '42px', paddingRight: '16px',
-                            fontSize: '14px', fontWeight: 500, color: '#374151',
-                            outline: 'none', boxSizing: 'border-box',
-                        }}
+            <div className="toolbar">
+                <label className="search-field" style={{ flex: 1 }}>
+                    <Search size={15} />
+                    <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher par nom ou e-mail" aria-label="Rechercher un utilisateur" />
+                </label>
+                <div className="toolbar-end">
+                    <AdminSelect
+                        ariaLabel="Trier les utilisateurs"
+                        value={sortBy}
+                        onChange={value => setSortBy(value as any)}
+                        options={[
+                            { value: 'date', label: 'Plus récents' },
+                            { value: 'name', label: 'Par nom' },
+                            { value: 'favorites', label: 'Par favoris' },
+                        ]}
+                        style={{ flex: '0 0 auto' }}
+                        triggerStyle={{ height: '36px', minWidth: '160px', borderRadius: '999px' }}
                     />
+                    <button onClick={fetchUsers} className="row-action" title="Actualiser" aria-label="Actualiser">
+                        <RefreshCw size={16} className={loading ? 'spinning' : ''} />
+                    </button>
                 </div>
-                <AdminSelect
-                    ariaLabel="Trier les utilisateurs"
-                    value={sortBy}
-                    onChange={value => setSortBy(value as any)}
-                    options={[
-                        { value: 'date', label: 'Trier par date' },
-                        { value: 'name', label: 'Trier par nom' },
-                        { value: 'favorites', label: 'Trier par favoris' },
-                    ]}
-                    style={{ flex: '0 0 auto' }}
-                    triggerStyle={{ height: '46px', minWidth: '190px', fontSize: '13px', fontWeight: 700 }}
-                />
-                <button
-                    onClick={fetchUsers}
-                    title="Actualiser"
-                    style={{
-                        width: '46px', height: '46px', borderRadius: '14px',
-                        border: '1.5px solid #e5e7eb', background: '#fff',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        cursor: 'pointer', color: '#6b7280', flexShrink: 0,
-                        transition: 'all 0.15s',
-                    }}
-                >
-                    <RefreshCw size={17} />
-                </button>
             </div>
 
             {/* ── Content ── */}
             {loading ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '16px', color: '#9ca3af' }}>
-                    <div style={{ width: 40, height: 40, borderRadius: '50%', border: '3px solid #e5e7eb', borderTopColor: '#6b0103', animation: 'spin 0.8s linear infinite' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px', gap: '16px', color: 'var(--text-faint)' }}>
+                    <div style={{ width: 40, height: 40, borderRadius: '50%', border: '3px solid var(--border)', borderTopColor: 'var(--primary)', animation: 'spin 0.8s linear infinite' }} />
                     <p style={{ fontWeight: 600, margin: 0 }}>Chargement des utilisateurs...</p>
                 </div>
             ) : error ? (
-                <div style={{ background: '#fff', borderRadius: '28px', padding: '60px', textAlign: 'center', border: '1px dashed #e5e7eb' }}>
-                    <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
-                        <Users size={28} color="#d97706" />
+                <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', padding: '60px', textAlign: 'center', border: '1px dashed var(--border)' }}>
+                    <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--warning-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
+                        <Users size={28} color="var(--warning)" />
                     </div>
-                    <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#111827', margin: '0 0 8px' }}>Aucun utilisateur trouvé</h3>
-                    <p style={{ color: '#9ca3af', fontSize: '14px', maxWidth: '400px', margin: '0 auto' }}>{error}</p>
+                    <h3 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: '0 0 8px' }}>Aucun utilisateur trouvé</h3>
+                    <p style={{ color: 'var(--text-faint)', fontSize: '14px', maxWidth: '400px', margin: '0 auto' }}>{error}</p>
                 </div>
             ) : filtered.length === 0 ? (
-                <div style={{ background: '#fff', borderRadius: '28px', padding: '60px', textAlign: 'center', border: '1px dashed #e5e7eb' }}>
-                    <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
-                        <Search size={28} color="#d1d5db" />
+                <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', padding: '60px', textAlign: 'center', border: '1px dashed var(--border)' }}>
+                    <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--fill)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
+                        <Search size={28} color="var(--border-strong)" />
                     </div>
-                    <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#111827', margin: '0 0 8px' }}>Aucun résultat</h3>
-                    <p style={{ color: '#9ca3af', fontSize: '14px' }}>Aucun utilisateur ne correspond à "{search}".</p>
+                    <h3 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: '0 0 8px' }}>Aucun résultat</h3>
+                    <p style={{ color: 'var(--text-faint)', fontSize: '14px' }}>Aucun utilisateur ne correspond à "{search}".</p>
                 </div>
             ) : (
-                <div className="table-mobile-card" style={{ background: '#fff', borderRadius: '28px', border: '1px solid #f0f0f0', boxShadow: '0 1px 8px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
-                    <div className="table-header-hidden" style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr 1fr 1fr 80px 50px', gap: '12px', padding: '14px 24px', background: '#fafafa', borderBottom: '1px solid #f0f0f0' }}>
+                <div className="table-mobile-card" style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-soft)', overflow: 'hidden' }}>
+                    <div className="table-header-hidden" style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr 1fr 1fr 80px 50px', gap: '12px', padding: '14px 24px', background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
                         {["Utilisateur", "Email", "Langue", "Favoris", "Inscription", "Mode", ""].map(h => (
-                            <span key={h} style={{ fontSize: '10px', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.6px' }}>{h}</span>
+                            <span key={h} style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)' }}>{h}</span>
                         ))}
                     </div>
 
@@ -399,7 +360,7 @@ export function UsersPage() {
                                     gap: '12px',
                                     padding: '18px 24px',
                                     alignItems: 'center',
-                                    borderBottom: isLast ? 'none' : '1px solid #f9fafb',
+                                    borderBottom: isLast ? 'none' : '1px solid var(--surface-hover)',
                                     transition: 'background 0.15s',
                                 }}
                                 onMouseEnter={e => (e.currentTarget.style.background = '#fafeff')}
@@ -413,29 +374,29 @@ export function UsersPage() {
                                             width: 40, height: 40, borderRadius: '12px', flexShrink: 0,
                                             background: `linear-gradient(135deg, ${colorA}, ${colorB})`,
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            fontSize: '14px', fontWeight: 900, color: '#fff',
+                                            fontSize: '14px', fontWeight: 600, color: '#fff',
                                         }}>
                                             {getInitials(user.name, user.email)}
                                         </div>
                                     )}
                                     <div style={{ minWidth: 0 }}>
-                                        <p style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</span>
-                                            {user.is_banned && <ShieldAlert size={12} color="#ef4444" />}
+                                            {user.is_banned && <ShieldAlert size={12} color="var(--danger)" />}
                                         </p>
-                                        <p style={{ margin: 0, fontSize: '11px', color: '#9ca3af', fontWeight: 500 }}>{user.id.slice(0, 8)}...</p>
+                                        <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-faint)', fontWeight: 500 }}>{user.id.slice(0, 8)}...</p>
                                     </div>
                                 </div>
 
                                 <div className="table-cell-label" data-label="Email" style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                                    <Mail size={13} color="#9ca3af" />
-                                    <span style={{ fontSize: '13px', fontWeight: 500, color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    <Mail size={13} color="var(--text-faint)" />
+                                    <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                         {user.email || '—'}
                                     </span>
                                     {user.email && (
                                         <button
                                             onClick={() => copyEmail(user.email!)}
-                                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: copied === user.email ? '#059669' : '#d1d5db', padding: '2px' }}
+                                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: copied === user.email ? 'var(--success)' : 'var(--border-strong)', padding: '2px' }}
                                         >
                                             {copied === user.email ? <Check size={13} /> : <Copy size={13} />}
                                         </button>
@@ -443,29 +404,29 @@ export function UsersPage() {
                                 </div>
 
                                 <div className="table-cell-label" data-label="Langue">
-                                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#6b7280' }}>
+                                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
                                         {langLabel(user.language)}
                                     </span>
                                 </div>
 
                                 <div className="table-cell-label" data-label="Favoris" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                    <Heart size={11} color="#6b0103" fill="#6b0103" />
-                                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#ea580c', background: '#fff7ed', padding: '2px 8px', borderRadius: '10px' }}>
+                                    <Heart size={11} color="var(--primary)" fill="var(--primary)" />
+                                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--warning)', background: 'var(--warning-soft)', padding: '2px 8px', borderRadius: '10px' }}>
                                         {user.favorites?.length || 0}
                                     </span>
                                 </div>
 
                                 <div className="table-cell-label" data-label="Inscription">
-                                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#9ca3af' }}>
+                                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)' }}>
                                         {user.joined_date ? new Date(user.joined_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'}
                                     </span>
                                 </div>
 
                                 <div className="table-cell-label" data-label="Mode" style={{ display: 'flex', justifyContent: 'center' }}>
                                     <span style={{
-                                        fontSize: '11px', fontWeight: 800, padding: '4px 10px', borderRadius: '20px',
-                                        background: user.dark_mode ? '#1e1b4b' : '#f3f4f6',
-                                        color: user.dark_mode ? '#a5b4fc' : '#9ca3af',
+                                        fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px',
+                                        background: user.dark_mode ? '#1e1b4b' : 'var(--fill)',
+                                        color: user.dark_mode ? '#a5b4fc' : 'var(--text-faint)',
                                     }}>
                                         {user.dark_mode ? '🌙' : '☀️'}
                                     </span>
@@ -477,7 +438,7 @@ export function UsersPage() {
                                             setSelectedUser(user);
                                             setActiveTab('info');
                                         }}
-                                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: '6px' }}
+                                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-faint)', padding: '6px' }}
                                     >
                                         <MoreHorizontal size={18} />
                                     </button>
@@ -486,8 +447,8 @@ export function UsersPage() {
                         );
                     })}
 
-                    <div style={{ padding: '12px 24px', background: '#fafafa', borderTop: '1px solid #f0f0f0' }}>
-                        <p style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: '#9ca3af' }}>
+                    <div style={{ padding: '12px 24px', background: 'var(--surface-hover)', borderTop: '1px solid var(--border)' }}>
+                        <p style={{ margin: 0, fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)' }}>
                             {filtered.length} utilisateur{filtered.length !== 1 ? 's' : ''} affiché{filtered.length !== 1 ? 's' : ''}
                             {search && ` · Recherche : "${search}"`}
                         </p>
@@ -498,23 +459,23 @@ export function UsersPage() {
             {/* Modal: Creation */}
             {isCreateModalOpen && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-                    <div style={{ background: '#fff', borderRadius: '32px', width: '100%', maxWidth: '450px', padding: '40px', position: 'relative' }}>
-                        <button onClick={() => setIsCreateModalOpen(false)} style={{ position: 'absolute', top: '24px', right: '24px', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af' }}><X size={24} /></button>
-                        <h3 style={{ fontSize: '24px', fontWeight: 900, marginBottom: '24px' }}>Nouvel Utilisateur</h3>
+                    <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', width: '100%', maxWidth: '450px', padding: '40px', position: 'relative' }}>
+                        <button onClick={() => setIsCreateModalOpen(false)} style={{ position: 'absolute', top: '24px', right: '24px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-faint)' }}><X size={24} /></button>
+                        <h3 style={{ fontSize: '24px', fontWeight: 600, marginBottom: '24px' }}>Nouvel Utilisateur</h3>
                         <form onSubmit={createUser}>
                             <div style={{ marginBottom: '20px' }}>
-                                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', marginBottom: '8px' }}>Nom complet</label>
-                                <input required style={{ width: '100%', padding: '14px', borderRadius: '14px', border: '1.5px solid #e5e7eb', outline: 'none' }} value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Ex: Jean Dupont" />
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)', marginBottom: '8px' }}>Nom complet</label>
+                                <input required style={{ width: '100%', padding: '14px', borderRadius: '14px', border: '1.5px solid var(--border)', outline: 'none' }} value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="Ex: Jean Dupont" />
                             </div>
                             <div style={{ marginBottom: '20px' }}>
-                                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', marginBottom: '8px' }}>Email</label>
-                                <input type="email" required style={{ width: '100%', padding: '14px', borderRadius: '14px', border: '1.5px solid #e5e7eb', outline: 'none' }} value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} placeholder="email@exemple.com" />
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)', marginBottom: '8px' }}>Email</label>
+                                <input type="email" required style={{ width: '100%', padding: '14px', borderRadius: '14px', border: '1.5px solid var(--border)', outline: 'none' }} value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} placeholder="email@exemple.com" />
                             </div>
                             <div style={{ marginBottom: '32px' }}>
-                                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', marginBottom: '8px' }}>Mot de passe initial</label>
-                                <input type="password" required minLength={6} style={{ width: '100%', padding: '14px', borderRadius: '14px', border: '1.5px solid #e5e7eb', outline: 'none' }} value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} placeholder="Min. 6 caractères" />
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)', marginBottom: '8px' }}>Mot de passe initial</label>
+                                <input type="password" required minLength={6} style={{ width: '100%', padding: '14px', borderRadius: '14px', border: '1.5px solid var(--border)', outline: 'none' }} value={formData.password} onChange={e => setFormData({ ...formData, password: e.target.value })} placeholder="Min. 6 caractères" />
                             </div>
-                            <button type="submit" disabled={processing} style={{ width: '100%', padding: '16px', background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: '14px', fontWeight: 700, cursor: 'pointer', opacity: processing ? 0.7 : 1 }}>
+                            <button type="submit" disabled={processing} style={{ width: '100%', padding: '16px', background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: '14px', fontWeight: 600, cursor: 'pointer', opacity: processing ? 0.7 : 1 }}>
                                 {processing ? 'Création...' : 'Créer le compte'}
                             </button>
                         </form>
@@ -525,27 +486,27 @@ export function UsersPage() {
             {/* Modal: Details & History */}
             {selectedUser && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px' }}>
-                    <div style={{ background: '#fff', borderRadius: '32px', width: '100%', maxWidth: '700px', height: '85vh', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
+                    <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', width: '100%', maxWidth: '700px', height: '85vh', display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
 
-                        <div style={{ padding: '32px', borderBottom: '1px solid #f0f0f0', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }} className="flex-responsive">
+                        <div style={{ padding: '32px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }} className="flex-responsive">
                             <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-                                <div style={{ width: 64, height: 64, borderRadius: '20px', background: `linear-gradient(135deg, ${getAvatarColor(selectedUser.id)[0]}, ${getAvatarColor(selectedUser.id)[1]})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', fontWeight: 900, color: '#fff' }}>
+                                <div style={{ width: 64, height: 64, borderRadius: '20px', background: `linear-gradient(135deg, ${getAvatarColor(selectedUser.id)[0]}, ${getAvatarColor(selectedUser.id)[1]})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', fontWeight: 600, color: '#fff' }}>
                                     {getInitials(selectedUser.name, selectedUser.email)}
                                 </div>
                                 <div>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <h3 style={{ margin: 0, fontSize: '22px', fontWeight: 900 }}>{selectedUser.name}</h3>
-                                        {selectedUser.is_banned && <span style={{ background: '#fee2e2', color: '#dc2626', fontSize: '10px', padding: '2px 8px', borderRadius: '10px', fontWeight: 800, textTransform: 'uppercase' }}>Désactivé</span>}
+                                        <h3 style={{ margin: 0, fontSize: '22px', fontWeight: 600 }}>{selectedUser.name}</h3>
+                                        {selectedUser.is_banned && <span style={{ background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: '12px', padding: '2px 8px', borderRadius: '10px', fontWeight: 600 }}>Désactivé</span>}
                                     </div>
-                                    <p style={{ margin: 0, color: '#9ca3af', fontSize: '14px' }}>{selectedUser.email}</p>
+                                    <p style={{ margin: 0, color: 'var(--text-faint)', fontSize: '14px' }}>{selectedUser.email}</p>
                                 </div>
                             </div>
-                            <button onClick={() => setSelectedUser(null)} style={{ background: '#f3f4f6', border: 'none', borderRadius: '50%', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#6b7280' }}><X size={20} /></button>
+                            <button onClick={() => setSelectedUser(null)} style={{ background: 'var(--fill)', border: 'none', borderRadius: '50%', width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={20} /></button>
                         </div>
 
-                        <div style={{ display: 'flex', padding: '0 32px', borderBottom: '1px solid #f0f0f0', gap: '24px' }}>
+                        <div style={{ display: 'flex', padding: '0 32px', borderBottom: '1px solid var(--border)', gap: '24px' }}>
                             {[
-                                { id: 'info', label: 'Profil & Accès', icon: <Users size={16} /> },
+                                { id: 'info', label: 'Profil et accès', icon: <Users size={16} /> },
                                 { id: 'history', label: 'Historique Connect', icon: <History size={16} /> },
                             ].map(t => (
                                 <button
@@ -554,8 +515,8 @@ export function UsersPage() {
                                     style={{
                                         display: 'flex', alignItems: 'center', gap: '8px',
                                         padding: '16px 4px', border: 'none', background: 'none',
-                                        fontSize: '13px', fontWeight: 700, cursor: 'pointer',
-                                        color: activeTab === t.id ? 'var(--primary)' : '#9ca3af',
+                                        fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+                                        color: activeTab === t.id ? 'var(--primary)' : 'var(--text-faint)',
                                         borderBottom: activeTab === t.id ? '2.5px solid var(--primary)' : '2.5px solid transparent',
                                         transition: 'all 0.2s'
                                     }}
@@ -570,14 +531,14 @@ export function UsersPage() {
                                 <div>
                                     <div className="flex-responsive" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', marginBottom: '40px' }}>
                                         <div>
-                                            <h4 style={{ fontSize: '12px', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '16px', letterSpacing: '0.5px' }}>Informations de compte</h4>
+                                            <h4 style={{ fontSize: '12px', color: 'var(--text-faint)', marginBottom: '16px' }}>Informations de compte</h4>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                                <div style={{ fontSize: '14px' }}><strong>ID Unique:</strong> <code style={{ background: '#f9fafb', padding: '2px 6px', borderRadius: '6px' }}>{selectedUser.id}</code></div>
+                                                <div style={{ fontSize: '14px' }}><strong>ID Unique:</strong> <code style={{ background: 'var(--surface-hover)', padding: '2px 6px', borderRadius: '6px' }}>{selectedUser.id}</code></div>
                                                 <div style={{ fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                     <strong>Statut du compte:</strong>
                                                     {selectedUser.is_banned ?
-                                                        <span style={{ background: '#fee2e2', color: '#dc2626', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}><ShieldAlert size={14} /> Désactivé</span> :
-                                                        <span style={{ background: '#dcfce7', color: '#16a34a', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}><ShieldCheck size={14} /> Actif</span>
+                                                        <span style={{ background: 'var(--danger-soft)', color: 'var(--danger)', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}><ShieldAlert size={14} /> Désactivé</span> :
+                                                        <span style={{ background: 'var(--success-soft)', color: 'var(--success)', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}><ShieldCheck size={14} /> Actif</span>
                                                     }
                                                 </div>
                                                 <div style={{ fontSize: '14px' }}><strong>Inscrit le:</strong> {new Date(selectedUser.joined_date || '').toLocaleDateString('fr-FR', { dateStyle: 'long' })}</div>
@@ -586,7 +547,7 @@ export function UsersPage() {
                                             </div>
                                         </div>
                                         <div>
-                                            <h4 style={{ fontSize: '12px', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '16px', letterSpacing: '0.5px' }}>Activité Application</h4>
+                                            <h4 style={{ fontSize: '12px', color: 'var(--text-faint)', marginBottom: '16px' }}>Activité Application</h4>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                                                 <div style={{ fontSize: '14px' }}><strong>Favoris:</strong> {selectedUser.favorites?.length || 0} recettes</div>
                                                 <div style={{ fontSize: '14px' }}><strong>Liste courses:</strong> {selectedUser.shopping_list?.length || 0} articles</div>
@@ -595,14 +556,14 @@ export function UsersPage() {
                                         </div>
                                     </div>
 
-                                    <h4 style={{ fontSize: '12px', color: '#9ca3af', textTransform: 'uppercase', marginBottom: '16px', letterSpacing: '0.5px' }}>Actions de Management</h4>
+                                    <h4 style={{ fontSize: '12px', color: 'var(--text-faint)', marginBottom: '16px' }}>Actions</h4>
                                     <div className="grid-2-cols" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                                         <button
                                             onClick={() => {
                                                 setFormData({ ...formData, name: selectedUser.name || '' });
                                                 setIsEditModalOpen(true);
                                             }}
-                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '14px', borderRadius: '16px', border: '1.5px solid #e5e7eb', background: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '14px', borderRadius: '16px', border: '1.5px solid var(--border)', background: 'var(--surface)', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
                                         >
                                             <Edit2 size={16} /> Modifier Nom
                                         </button>
@@ -611,9 +572,9 @@ export function UsersPage() {
                                             style={{
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px',
                                                 padding: '14px', borderRadius: '16px', border: '1.5px solid transparent',
-                                                background: selectedUser.is_banned ? '#ecfdf5' : '#fff1f2',
-                                                color: selectedUser.is_banned ? '#059669' : '#e11d48',
-                                                fontSize: '13px', fontWeight: 700, cursor: 'pointer'
+                                                background: selectedUser.is_banned ? 'var(--success-soft)' : 'var(--primary-soft)',
+                                                color: selectedUser.is_banned ? 'var(--success)' : 'var(--danger)',
+                                                fontSize: '13px', fontWeight: 600, cursor: 'pointer'
                                             }}
                                         >
                                             {selectedUser.is_banned ? <ShieldCheck size={16} /> : <ShieldAlert size={16} />}
@@ -621,7 +582,7 @@ export function UsersPage() {
                                         </button>
                                         <button
                                             onClick={() => deleteUser(selectedUser.id)}
-                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '14px', borderRadius: '16px', background: '#f9fafb', color: '#ef4444', border: 'none', fontSize: '12px', fontWeight: 700, cursor: 'pointer', marginTop: '10px', width: '100%', gridColumn: '1 / -1' }}
+                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '14px', borderRadius: '16px', background: 'var(--surface-hover)', color: 'var(--danger)', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer', marginTop: '10px', width: '100%', gridColumn: '1 / -1' }}
                                         >
                                             <Trash2 size={16} /> Supprimer définitivement
                                         </button>
@@ -631,15 +592,15 @@ export function UsersPage() {
 
                             {activeTab === 'history' && (
                                 <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                                    <div style={{ width: 48, height: 48, background: '#f3f4f6', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', color: '#9ca3af' }}>
+                                    <div style={{ width: 48, height: 48, background: 'var(--fill)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', color: 'var(--text-faint)' }}>
                                         <Activity size={24} />
                                     </div>
-                                    <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>Historique de connexion</h4>
-                                    <p style={{ color: '#9ca3af', fontSize: '13px', marginTop: '4px' }}>Supabase gère l'historique de manière sécurisée mais limitée sur le client.</p>
-                                    <div style={{ marginTop: '24px', background: '#fafafa', borderRadius: '16px', padding: '20px', textAlign: 'left' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #f0f0f0' }}>
-                                            <span style={{ fontSize: '13px', color: '#6b7280' }}>Sessions actives</span>
-                                            <span style={{ fontSize: '13px', fontWeight: 700, color: '#10b981' }}>1 session active</span>
+                                    <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>Historique de connexion</h4>
+                                    <p style={{ color: 'var(--text-faint)', fontSize: '13px', marginTop: '4px' }}>Supabase gère l'historique de manière sécurisée mais limitée sur le client.</p>
+                                    <div style={{ marginTop: '24px', background: 'var(--surface-hover)', borderRadius: '16px', padding: '20px', textAlign: 'left' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+                                            <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Sessions actives</span>
+                                            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--success)' }}>1 session active</span>
                                         </div>
                                     </div>
                                 </div>
@@ -653,16 +614,16 @@ export function UsersPage() {
             {/* Modal: Edit Name */}
             {isEditModalOpen && (
                 <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '20px' }}>
-                    <div style={{ background: '#fff', borderRadius: '32px', width: '100%', maxWidth: '400px', padding: '40px' }}>
-                        <h3 style={{ fontSize: '20px', fontWeight: 900, marginBottom: '24px' }}>Modifier Nom</h3>
+                    <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', width: '100%', maxWidth: '400px', padding: '40px' }}>
+                        <h3 style={{ fontSize: '20px', fontWeight: 600, marginBottom: '24px' }}>Modifier Nom</h3>
                         <form onSubmit={updateProfile}>
                             <div style={{ marginBottom: '24px' }}>
-                                <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#9ca3af', textTransform: 'uppercase', marginBottom: '8px' }}>Nom Affiché</label>
-                                <input required style={{ width: '100%', padding: '14px', borderRadius: '14px', border: '1.5px solid #e5e7eb', outline: 'none' }} value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} />
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)', marginBottom: '8px' }}>Nom Affiché</label>
+                                <input required style={{ width: '100%', padding: '14px', borderRadius: '14px', border: '1.5px solid var(--border)', outline: 'none' }} value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} />
                             </div>
                             <div style={{ display: 'flex', gap: '12px' }}>
-                                <button type="button" onClick={() => setIsEditModalOpen(false)} style={{ flex: 1, padding: '14px', borderRadius: '14px', border: 'none', background: '#f3f4f6', fontWeight: 700, cursor: 'pointer' }}>Annuler</button>
-                                <button type="submit" disabled={processing} style={{ flex: 1, padding: '14px', borderRadius: '14px', border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>Enregistrer</button>
+                                <button type="button" onClick={() => setIsEditModalOpen(false)} style={{ flex: 1, padding: '14px', borderRadius: '14px', border: 'none', background: 'var(--fill)', fontWeight: 600, cursor: 'pointer' }}>Annuler</button>
+                                <button type="submit" disabled={processing} style={{ flex: 1, padding: '14px', borderRadius: '14px', border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>Enregistrer</button>
                             </div>
                         </form>
                     </div>

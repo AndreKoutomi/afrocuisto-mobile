@@ -1,5 +1,10 @@
 package com.afrocuisto.app.ui.theme
 
+import com.afrocuisto.app.ui.components.animationsEnabled
+import com.afrocuisto.app.ui.components.AfroPressIndication
+import androidx.compose.runtime.remember
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.LocalIndication
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -24,6 +29,11 @@ fun isAfroDarkTheme(): Boolean = LocalAfroDarkTheme.current
 
 @Composable
 fun afroReadableAccent(): Color = if (isAfroDarkTheme()) AfroDarkAccentOnSurface else AfroOrange
+
+/** Veil behind bottom sheets: neutral in dark mode, where a blue one tints the whole page. */
+@Composable
+fun afroScrim(): Color =
+    if (isAfroDarkTheme()) Color.Black.copy(alpha = 0.62f) else Color(0xFF0F172A).copy(alpha = 0.45f)
 
 private val ExpressiveDarkColorScheme = darkColorScheme(
     primary = md_theme_dark_primary,
@@ -91,6 +101,7 @@ fun AfrocuistoTheme(
     forceDarkSystemBars: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    if (brandOnDark != darkTheme) brandOnDark = darkTheme
     val colorScheme = if (darkTheme) ExpressiveDarkColorScheme else ExpressiveLightColorScheme
     val view = LocalView.current
     val useDarkSystemBars = darkTheme || forceDarkSystemBars
@@ -111,8 +122,16 @@ fun AfrocuistoTheme(
             typography = Typography,
             shapes = ExpressiveShapes
         ) {
-            ProvideTextStyle(value = TextStyle(fontFamily = GoogleSansFlexFontFamily)) {
-                content()
+            // Every default `clickable` gets the ripple plus a soft, size-aware press compression.
+            val pressAnimations = animationsEnabled()
+            val rippleIndication = ripple()
+            val pressIndication = remember(rippleIndication, pressAnimations) {
+                AfroPressIndication(rippleIndication, enabled = pressAnimations)
+            }
+            CompositionLocalProvider(LocalIndication provides pressIndication) {
+                ProvideTextStyle(value = TextStyle(fontFamily = GoogleSansFlexFontFamily)) {
+                    content()
+                }
             }
         }
     }

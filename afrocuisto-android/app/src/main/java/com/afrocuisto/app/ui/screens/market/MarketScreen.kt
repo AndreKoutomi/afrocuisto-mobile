@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.market
 
+import com.afrocuisto.app.ui.components.EditorialSearchButton
+import com.afrocuisto.app.ui.components.EditorialSearchReveal
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import com.afrocuisto.app.ui.components.AutoFitButtonText
@@ -107,13 +109,13 @@ import com.afrocuisto.app.data.repository.ShoppingRepository
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.AfroPullToRefreshBox
 import com.afrocuisto.app.ui.components.EditorialPageHeader
-import com.afrocuisto.app.ui.components.EditorialSearchBar
 import com.afrocuisto.app.ui.components.afroCardPressMotion
 import com.afrocuisto.app.ui.components.afroSpringClickable
 import com.afrocuisto.app.ui.components.afroStaggeredEntrance
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
 import com.afrocuisto.app.ui.i18n.tr
+import com.afrocuisto.app.ui.theme.AfroBurgundy
 import com.afrocuisto.app.ui.theme.AfroCrimson
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
@@ -155,6 +157,7 @@ fun MarketScreen(
     var showArchivesInList by remember { mutableStateOf(false) }
     var activeFilter by remember { mutableStateOf(ActiveListFilter.ALL) }
     var searchOrQuickName by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
 
     var editorTarget by remember { mutableStateOf<MarketEditorTarget?>(null) }
     var showClearArchivesDialog by remember { mutableStateOf(false) }
@@ -247,33 +250,16 @@ fun MarketScreen(
                             )
                         }
                     }
-                }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    EditorialSearchBar(
-                        value = searchOrQuickName,
-                        onValueChange = { searchOrQuickName = it },
-                        placeholder = if (showArchivesInList) {
-                            "Rechercher dans les archives..."
-                        } else {
-                            "Rechercher ou ajouter (ex: Gombo...)"
-                        },
-                        leadingIcon = null,
-                        shape = MarketRadius28,
-                        modifier = Modifier.weight(1f)
-                    )
-
+                    Spacer(modifier = Modifier.width(10.dp))
+                    EditorialSearchButton(open = searchOpen, onToggle = { searchOpen = !searchOpen; if (!searchOpen) searchOrQuickName = "" })
                     if (!showArchivesInList) {
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         Surface(
                             shape = MarketRadius28,
                             color = AfroOrange,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(42.dp)
                                 .graphicsLayer {
                                     scaleX = addReadyScale
                                     scaleY = addReadyScale
@@ -298,6 +284,18 @@ fun MarketScreen(
                         }
                     }
                 }
+            ) {
+                EditorialSearchReveal(
+                    open = searchOpen,
+                    value = searchOrQuickName,
+                    onValueChange = { searchOrQuickName = it },
+                    onClose = { searchOpen = false },
+                    placeholder = if (showArchivesInList) {
+                        "Rechercher dans les archives..."
+                    } else {
+                        "Rechercher ou ajouter (ex: Gombo...)"
+                    }
+                )
             }
 
             // Sous-sélecteur Ma liste / Archives
@@ -334,7 +332,7 @@ fun MarketScreen(
                                 fontSize = 12.sp,
                                 lineHeight = 14.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) { if (isDark) Color(0xFF141215) else Color.White } else colorScheme.onSurfaceVariant,
+                                color = if (selected) { if (isDark) colorScheme.surface else Color.White } else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
@@ -694,7 +692,7 @@ private fun ActiveMarketContent(
                             text = "${filter.label} ($count)",
                             fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) Color.White else colorScheme.onSurfaceVariant,
+                            color = if (selected) { if (isDark) colorScheme.surface else Color.White } else colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                         )
                     }
@@ -1091,8 +1089,8 @@ private fun MarketBudgetDashboardCard(
 
     Surface(
         shape = MarketRadius28,
-        color = Color.Black,
-        border = BorderStroke(1.dp, Color(0xFF333333)),
+        color = AfroBurgundy,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
         shadowElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1107,7 +1105,7 @@ private fun MarketBudgetDashboardCard(
                         text = "Budget marché estimé",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFFBDBDBD)
+                        color = Color.White.copy(alpha = 0.80f)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -1120,13 +1118,13 @@ private fun MarketBudgetDashboardCard(
 
                 Surface(
                     shape = MarketRadius28,
-                    color = AfroCrimson.copy(alpha = 0.13f)
+                    color = Color.White.copy(alpha = 0.18f)
                 ) {
                     Text(
                         text = "$checkedCount / $totalCount achetés",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = afroReadableAccent(),
+                        color = Color.White,
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                     )
                 }
@@ -1139,7 +1137,7 @@ private fun MarketBudgetDashboardCard(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(MarketRadius28)
-                    .background(Color(0xFF292929))
+                    .background(Color.White.copy(alpha = 0.22f))
             ) {
                 Box(
                     modifier = Modifier
@@ -1148,7 +1146,7 @@ private fun MarketBudgetDashboardCard(
                         .clip(MarketRadius28)
                         .background(
                             Brush.horizontalGradient(
-                                listOf(AfroOrange, AfroCrimson)
+                                listOf(Color.White, Color(0xFFFDE68A))
                             )
                         )
                 )
@@ -1164,13 +1162,13 @@ private fun MarketBudgetDashboardCard(
                     Text(
                         text = "Dans le panier",
                         fontSize = 12.5.sp,
-                        color = Color(0xFFBDBDBD)
+                        color = Color.White.copy(alpha = 0.80f)
                     )
                     Text(
                         text = formatMarketAmount(checkedTotal, currency),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = afroReadableAccent()
+                        color = Color(0xFFA7F3D0)
                     )
                 }
 
@@ -1178,7 +1176,7 @@ private fun MarketBudgetDashboardCard(
                     Text(
                         text = "Produits chiffrés",
                         fontSize = 12.5.sp,
-                        color = Color(0xFFBDBDBD)
+                        color = Color.White.copy(alpha = 0.80f)
                     )
                     Text(
                         text = "$pricedCount / $totalCount",
@@ -1192,13 +1190,13 @@ private fun MarketBudgetDashboardCard(
                     Text(
                         text = "Reste à payer",
                         fontSize = 12.5.sp,
-                        color = Color(0xFFBDBDBD)
+                        color = Color.White.copy(alpha = 0.80f)
                     )
                     Text(
                         text = formatMarketAmount(remainingTotal, currency),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = afroReadableAccent()
+                        color = Color(0xFFFDE68A)
                     )
                 }
             }
@@ -1250,7 +1248,7 @@ private fun ShoppingItemCard(
     val isDark = isAfroDarkTheme()
     val interactionSource = remember { MutableInteractionSource() }
     val baseCardBg = if (isDark) colorScheme.surfaceContainer else Color.White
-    val checkedCardBg = if (isDark) Color(0xFF131D18) else Color(0xFFF7FCFA)
+    val checkedCardBg = if (isDark) colorScheme.surfaceContainerLow else Color(0xFFF7FCFA)
     val borderColor = if (isDragging) AfroOrange else if (isDark) colorScheme.outline else Color(0xFFEAE6E8)
 
     val cardBgColor by animateColorAsState(
@@ -2065,7 +2063,7 @@ private fun MarketItemEditorSheet(
                                 text = cat,
                                 fontSize = 12.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) { if (isDark) Color(0xFF141215) else Color.White } else colorScheme.onSurfaceVariant,
+                                color = if (selected) { if (isDark) colorScheme.surface else Color.White } else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }

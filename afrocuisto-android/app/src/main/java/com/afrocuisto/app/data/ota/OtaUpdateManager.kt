@@ -1,5 +1,9 @@
 package com.afrocuisto.app.data.ota
 
+import java.util.concurrent.ConcurrentHashMap
+import java.io.IOException
+import okhttp3.Response
+import okhttp3.Call
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -122,6 +126,12 @@ class OtaUpdateManager(private val context: Context) {
     val state: StateFlow<OtaUiState> = _state.asStateFlow()
 
     private var activeJob: Job? = null
+
+    // Appels HTTP du téléchargement en cours : les lectures réseau sont bloquantes et ignorent
+    // l'annulation d'une coroutine, il faut donc annuler les appels eux-mêmes pour les stopper.
+    private val activeDownloadCalls: MutableSet<Call> = ConcurrentHashMap.newKeySet()
+    @Volatile private var downloadCancelledByUser = false
+    private var activeDownloadFile: File? = null
 
     init {
         restorePersistedDownload()
@@ -330,6 +340,7 @@ class OtaUpdateManager(private val context: Context) {
                 return@launch
             }
 
+            downloadCancelledByUser = false
             _state.update {
                 it.copy(
                     status = OtaStatus.DOWNLOADING,
@@ -344,10 +355,13 @@ class OtaUpdateManager(private val context: Context) {
                 val otaDir = File(appContext.filesDir, "ota_updates").apply { mkdirs() }
                 otaDir.listFiles()?.forEach { it.delete() }
                 val targetFile = File(otaDir, "AfroCuisto-${release.versionName}.apk")
+                activeDownloadFile = targetFile
 
                 withContext(Dispatchers.IO) {
                     downloadApkHighSpeed(release.apkUrl, targetFile)
                 }
+                if (downloadCancelledByUser) throw CancellationException("Téléchargement annulé")
+                activeDownloadFile = null
 
                 persistDownloadedRelease(release, targetFile)
                 _state.update {
@@ -359,15 +373,14 @@ class OtaUpdateManager(private val context: Context) {
                     )
                 }
             } catch (ce: CancellationException) {
-                _state.update {
-                    it.copy(
-                        status = OtaStatus.UPDATE_AVAILABLE,
-                        speedBytesPerSec = 0L,
-                        message = "Téléchargement mis en pause."
-                    )
-                }
+                markDownloadCancelled()
                 throw ce
             } catch (_: Throwable) {
+                if (downloadCancelledByUser) {
+                    // Les appels annulés remontent une IOException : ce n'est pas une erreur réseau.
+                    markDownloadCancelled()
+                    return@launch
+                }
                 _state.update {
                     it.copy(
                         status = OtaStatus.ERROR,
@@ -380,8 +393,43 @@ class OtaUpdateManager(private val context: Context) {
     }
 
     fun cancelDownload() {
+        if (_state.value.status != OtaStatus.DOWNLOADING) return
+        downloadCancelledByUser = true
+        activeDownloadCalls.forEach { runCatching { it.cancel() } }
+        activeDownloadCalls.clear()
         activeJob?.cancel()
         activeJob = null
+        markDownloadCancelled()
+    }
+
+    /** Remet l'état sur « disponible » et supprime le fichier partiel. Idempotent. */
+    private fun markDownloadCancelled() {
+        _state.update {
+            it.copy(
+                status = OtaStatus.UPDATE_AVAILABLE,
+                downloadedBytes = 0L,
+                speedBytesPerSec = 0L,
+                parallelStreamsActive = 0,
+                downloadedApkPath = null,
+                message = "Téléchargement annulé."
+            )
+        }
+        val partial = activeDownloadFile ?: return
+        activeDownloadFile = null
+        managerScope.launch(Dispatchers.IO) { runCatching { partial.delete() } }
+    }
+
+    /** Exécute un appel du téléchargement en le rendant annulable par [cancelDownload]. */
+    private inline fun <T> executeDownloadCall(request: Request, block: (Response) -> T): T {
+        if (downloadCancelledByUser) throw IOException("Téléchargement annulé")
+        val call = downloadClient.newCall(request)
+        activeDownloadCalls.add(call)
+        try {
+            if (downloadCancelledByUser) throw IOException("Téléchargement annulé")
+            return call.execute().use(block)
+        } finally {
+            activeDownloadCalls.remove(call)
+        }
     }
 
     fun canInstallPackages(): Boolean {
@@ -435,6 +483,8 @@ class OtaUpdateManager(private val context: Context) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         activityContext.startActivity(installIntent)
+        // L'installation est lancée : la notification « prête » n'a plus lieu d'être.
+        AppUpdateNotificationManager.cancel(appContext)
         return true
     }
 
@@ -538,7 +588,7 @@ class OtaUpdateManager(private val context: Context) {
                 .header("Range", "bytes=0-0")
                 .header("Accept-Encoding", "identity")
                 .build()
-            downloadClient.newCall(probeReq).execute().use { resp ->
+            executeDownloadCall(probeReq) { resp ->
                 resolvedUrl = resp.request.url.toString()
                 if (resp.code == 206) {
                     supportsRanges = true
@@ -559,7 +609,7 @@ class OtaUpdateManager(private val context: Context) {
                     .header("Accept-Encoding", "identity")
                     .head()
                     .build()
-                downloadClient.newCall(headReq).execute().use { resp ->
+                executeDownloadCall(headReq) { resp ->
                     if (resp.isSuccessful) {
                         resolvedUrl = resp.request.url.toString()
                         contentLength = resp.header("Content-Length")?.toLongOrNull() ?: -1L
@@ -586,7 +636,7 @@ class OtaUpdateManager(private val context: Context) {
         fun reportProgress(total: Long) {
             val now = System.nanoTime()
             val prev = lastUiEmitNs.get()
-            if (now - prev >= 100_000_000L && lastUiEmitNs.compareAndSet(prev, now)) {
+            if (!downloadCancelledByUser && now - prev >= 100_000_000L && lastUiEmitNs.compareAndSet(prev, now)) {
                 val elapsedSec = ((now - startTimeNs) / 1_000_000_000.0).coerceAtLeast(0.1)
                 val done = downloadedCounter.get()
                 val speed = (done / elapsedSec).toLong()
@@ -616,7 +666,7 @@ class OtaUpdateManager(private val context: Context) {
                             .header("Range", "bytes=$rangeStart-$rangeEnd")
                             .header("Accept-Encoding", "identity")
                             .build()
-                        downloadClient.newCall(req).execute().use { resp ->
+                        executeDownloadCall(req) { resp ->
                             check(resp.isSuccessful) { "HTTP ${resp.code}" }
                             val input = resp.body?.byteStream() ?: error("Empty stream")
                             val buffer = ByteArray(512 * 1024)
@@ -624,6 +674,7 @@ class OtaUpdateManager(private val context: Context) {
                                 raf.seek(rangeStart)
                                 var read: Int
                                 while (input.read(buffer).also { read = it } != -1) {
+                                    if (downloadCancelledByUser) throw IOException("Téléchargement annulé")
                                     raf.write(buffer, 0, read)
                                     downloadedCounter.addAndGet(read.toLong())
                                     reportProgress(contentLength)
@@ -642,7 +693,7 @@ class OtaUpdateManager(private val context: Context) {
                 .url(resolvedUrl)
                 .header("Accept-Encoding", "identity")
                 .build()
-            downloadClient.newCall(req).execute().use { resp ->
+            executeDownloadCall(req) { resp ->
                 check(resp.isSuccessful) { "HTTP ${resp.code}" }
                 val body = resp.body ?: error("Empty response body")
                 val total = body.contentLength().takeIf { it > 0L } ?: contentLength
@@ -651,6 +702,7 @@ class OtaUpdateManager(private val context: Context) {
                     body.byteStream().use { input ->
                         var read: Int
                         while (input.read(buffer).also { read = it } != -1) {
+                            if (downloadCancelledByUser) throw IOException("Téléchargement annulé")
                             out.write(buffer, 0, read)
                             downloadedCounter.addAndGet(read.toLong())
                             reportProgress(total)

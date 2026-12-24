@@ -42,7 +42,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.io.IOException
+import java.net.URI
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
@@ -796,6 +798,67 @@ class AuthRepository(
     }
 
     /**
+     * Updates the password of the currently signed-in user via Supabase Auth (`/auth/v1/user`).
+     */
+    suspend fun updatePassword(newPassword: String): AuthResult = withContext(Dispatchers.IO) {
+        val baseUrl = secureBaseUrl()
+            ?: return@withContext AuthResult.Error("Service momentanément indisponible.")
+        val session = getValidSessionOrRefresh(forceRefresh = false)
+            ?: return@withContext AuthResult.Error("Session expirée. Reconnectez-vous pour modifier votre mot de passe.")
+
+        val pwError = AuthValidation.validateRegistrationPassword(
+            password = newPassword,
+            email = session.email,
+            displayName = session.displayName
+        )
+        if (pwError != null) {
+            return@withContext AuthResult.Error(pwError)
+        }
+
+        val payload = buildJsonObject {
+            put("password", newPassword)
+        }.toString()
+
+        suspend fun executeUpdate(token: String): Pair<Int, String?> {
+            val request = Request.Builder()
+                .url("$baseUrl/auth/v1/user")
+                .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .addHeader("Authorization", "Bearer $token")
+                .addHeader("Content-Type", "application/json")
+                .addHeader("Cache-Control", "no-store")
+                .put(payload.toRequestBody(jsonMediaType))
+                .build()
+            return httpClient.newCall(request).execute().use { response ->
+                response.code to response.body?.string()
+            }
+        }
+
+        try {
+            var (statusCode, bodyStr) = executeUpdate(session.accessToken)
+            if (statusCode == 401) {
+                val refreshed = getValidSessionOrRefresh(forceRefresh = true)
+                    ?: return@withContext AuthResult.Error("Session expirée. Reconnectez-vous.")
+                val retry = executeUpdate(refreshed.accessToken)
+                statusCode = retry.first
+                bodyStr = retry.second
+            }
+            if (statusCode !in 200..299) {
+                return@withContext AuthResult.Error(
+                    AuthValidation.mapSupabaseError(bodyStr, statusCode)
+                )
+            }
+            AuthResult.Success(
+                session = sessionFlow.first(),
+                message = "Mot de passe mis à jour !"
+            )
+        } catch (_: IOException) {
+            AuthResult.Error("Hors ligne")
+        } catch (_: Exception) {
+            AuthResult.Error("Impossible de mettre à jour le mot de passe pour le moment.")
+        }
+    }
+
+    /**
      * Exchanges a Google OIDC `id_token` (+ raw nonce) obtained from Android `CredentialManager`
      * with Supabase Auth (`/auth/v1/token?grant_type=id_token`).
      */
@@ -1105,10 +1168,55 @@ class AuthRepository(
         return block(baseUrl, session)
     }
 
+    /**
+     * Uploads a local JPEG avatar file to Supabase Storage (`profile-avatars/<userId>/...`)
+     * and returns its public HTTPS URL, or null on failure / offline.
+     */
+    suspend fun uploadAvatarToRemote(localFileUri: String): String? = withContext(Dispatchers.IO) {
+        val file = runCatching {
+            if (localFileUri.startsWith("file:")) File(URI(localFileUri)) else File(localFileUri)
+        }.getOrNull() ?: return@withContext null
+        if (!file.exists() || !file.isFile) return@withContext null
+        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@withContext null
+        if (bytes.isEmpty()) return@withContext null
+
+        val baseUrl = secureBaseUrl() ?: return@withContext null
+        val session = getValidSessionOrRefresh(forceRefresh = false) ?: return@withContext null
+        val fileName = "avatar_${System.currentTimeMillis()}.jpg"
+        val objectPath = "${Uri.encode(session.userId)}/$fileName"
+        val uploadUrl = "$baseUrl/storage/v1/object/profile-avatars/$objectPath"
+        val jpegMediaType = "image/jpeg".toMediaType()
+
+        suspend fun executeUpload(token: String): Int {
+            val request = Request.Builder()
+                .url(uploadUrl)
+                .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .addHeader("Authorization", "Bearer $token")
+                .addHeader("Content-Type", "image/jpeg")
+                .addHeader("x-upsert", "true")
+                .post(bytes.toRequestBody(jpegMediaType))
+                .build()
+            return httpClient.newCall(request).execute().use { it.code }
+        }
+
+        val status = runCatching {
+            var code = executeUpload(session.accessToken)
+            if (code == 401) {
+                val refreshed = getValidSessionOrRefresh(forceRefresh = true) ?: return@withContext null
+                code = executeUpload(refreshed.accessToken)
+            }
+            code
+        }.getOrDefault(-1)
+
+        if (status !in 200..299) return@withContext null
+        "$baseUrl/storage/v1/object/public/profile-avatars/$objectPath"
+    }
+
     suspend fun syncIdentityToRemote(
         displayName: String,
         favoriteTerroir: String,
-        bio: String
+        bio: String,
+        avatarUrl: String? = null
     ) = withContext(Dispatchers.IO) {
         val cleanName = AuthValidation.sanitizeDisplayName(displayName).ifBlank { "Gourmet Afro" }
         val cleanTerroir = AuthValidation.sanitizeDisplayName(favoriteTerroir).ifBlank { "Bénin" }
@@ -1119,6 +1227,9 @@ class AuthRepository(
                 put("display_name", cleanName)
                 put("favorite_terroir", cleanTerroir)
                 put("bio", cleanBio)
+                if (avatarUrl != null) {
+                    put("avatar_url", avatarUrl)
+                }
             }.toString()
 
             val request = Request.Builder()

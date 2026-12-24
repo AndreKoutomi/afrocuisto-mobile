@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 data class PostComment(
     val id: String = "",
     val postId: String = "",
+    val authorId: String? = null,
     val authorName: String = "",
     val authorAvatar: String? = null,
     val authorRole: String? = null,
@@ -18,6 +19,7 @@ data class PostComment(
 @Serializable
 data class CommunityPost(
     val id: String = "",
+    val authorId: String? = null,
     val authorName: String = "",
     val authorAvatar: String? = null,
     val authorRole: String? = "Cuisinier Amateur",
@@ -38,7 +40,15 @@ data class CommunityPost(
     val reactionCounts: Map<String, Int> = emptyMap(),
     val isBookmarked: Boolean = false,
     val createdAt: String = "",
+    val isEdited: Boolean = false,
     val comments: List<PostComment> = emptyList()
+)
+
+/** Préférences de modération propres à l’appareil (le serveur n’a pas de table de blocage). */
+data class CommunityModeration(
+    val hiddenPostIds: Set<String> = emptySet(),
+    val mutedAuthors: Set<String> = emptySet(),
+    val reportedPostIds: Set<String> = emptySet()
 )
 
 @Serializable

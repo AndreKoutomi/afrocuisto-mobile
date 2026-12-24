@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.favorites
 
+import com.afrocuisto.app.ui.components.EditorialSearchButton
+import com.afrocuisto.app.ui.components.EditorialSearchReveal
 import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
 
 import androidx.compose.foundation.background
@@ -39,7 +41,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import com.afrocuisto.app.ui.components.EditorialPageHeader
-import com.afrocuisto.app.ui.components.EditorialSearchBar
 import com.afrocuisto.app.ui.components.afroStaggeredEntrance
 import com.afrocuisto.app.ui.i18n.tr
 import com.afrocuisto.app.ui.screens.home.SunRecipeCard
@@ -62,6 +63,7 @@ fun FavoritesScreen(
     val favoriteIds by repository.favoriteIds.collectAsState(initial = emptySet())
 
     var searchQuery by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
 
     val favoriteRecipes = remember(recipes, favoriteIds, searchQuery) {
         val q = searchQuery.trim()
@@ -84,8 +86,15 @@ fun FavoritesScreen(
             .fillMaxSize()
             .background(canvasBg)
     ) {
-        EditorialPageHeader(title = tr("Mes favoris", "My Favorites", "Mis favoritos")) {
-            EditorialSearchBar(
+        EditorialPageHeader(
+            title = tr("Mes favoris", "My Favorites", "Mis favoritos"),
+            trailingAction = {
+                EditorialSearchButton(open = searchOpen, onToggle = { searchOpen = !searchOpen; if (!searchOpen) searchQuery = "" })
+            }
+        ) {
+            EditorialSearchReveal(
+                open = searchOpen,
+                onClose = { searchOpen = false },
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = tr("Rechercher un favori...", "Search a favorite...", "Buscar un favorito...")

@@ -12,6 +12,7 @@ sealed class Screen(val route: String) {
     object Community : Screen("community")
     object AiChef : Screen("ai_chef")
     object Profile : Screen("profile")
+    object AccountProfile : Screen("account_profile")
     object Onboarding : Screen("onboarding")
     object Login : Screen("login")
     object Register : Screen("register")

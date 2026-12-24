@@ -1,5 +1,10 @@
 package com.afrocuisto.app.ui.components
 
+import com.afrocuisto.app.ui.theme.md_theme_dark_onSurfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_onSurface
+import com.afrocuisto.app.ui.theme.md_theme_dark_outline
+import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceVariant
+import com.afrocuisto.app.ui.theme.md_theme_dark_surface
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import android.os.Build
@@ -126,15 +131,15 @@ fun CookingTimerDockCard(
     val haptics = LocalHapticFeedback.current
     val isDark = isAfroDarkTheme()
 
-    val surfaceColor = if (isDark) Color(0xFF1E1C1A) else Color(0xFFFFFFFF)
+    val surfaceColor = if (isDark) md_theme_dark_surface else Color(0xFFFFFFFF)
     val borderColor = when {
         timerState.isCompleted -> AfroCrimson.copy(alpha = 0.55f)
         timerState.isRunning -> AfroOrange.copy(alpha = if (isDark) 0.45f else 0.30f)
-        else -> if (isDark) Color(0xFF322E2A) else Color(0xFFE6E1D8)
+        else -> if (isDark) md_theme_dark_outline else Color(0xFFE6E1D8)
     }
-    val inkColor = if (isDark) Color(0xFFF7F5F0) else Color(0xFF19221D)
-    val mutedColor = if (isDark) Color(0xFF9E9890) else Color(0xFF6E7771)
-    val neutralBtnBg = if (isDark) Color(0xFF2B2824) else Color(0xFFF4F1EA)
+    val inkColor = if (isDark) md_theme_dark_onSurface else Color(0xFF19221D)
+    val mutedColor = if (isDark) md_theme_dark_onSurfaceVariant else Color(0xFF6E7771)
+    val neutralBtnBg = if (isDark) md_theme_dark_surfaceVariant else Color(0xFFF4F1EA)
 
     val animatedProgress by animateFloatAsState(
         targetValue = if (timerState.isCompleted) 1f else timerState.progressFraction,
