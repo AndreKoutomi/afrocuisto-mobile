@@ -332,7 +332,6 @@ fun ProfileScreen(
     // Live OS Notification, Overlay, Full-Screen Intent & Promoted Live Update permission status
     var notificationsEnabled by remember { mutableStateOf(true) }
     var promotedLiveUpdatesEnabled by remember { mutableStateOf(true) }
-    var overlayEnabled by remember { mutableStateOf(false) }
     var fullScreenIntentEnabled by remember { mutableStateOf(true) }
 
     fun refreshSystemNotificationFlags() {
@@ -345,7 +344,6 @@ fun ProfileScreen(
         } else {
             notificationsEnabled
         }
-        overlayEnabled = Settings.canDrawOverlays(context)
         fullScreenIntentEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             nm.canUseFullScreenIntent()
         } else {
@@ -1570,7 +1568,6 @@ fun ProfileScreen(
                     bodyColor = palette.body,
                     mutedColor = palette.muted,
                     notificationsEnabled = notificationsEnabled,
-                    overlayEnabled = overlayEnabled,
                     fullScreenIntentEnabled = fullScreenIntentEnabled
                 )
             }

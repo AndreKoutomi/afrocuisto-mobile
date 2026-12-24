@@ -88,7 +88,6 @@ fun PrivacyAndAboutSubPage(
     bodyColor: Color,
     mutedColor: Color,
     notificationsEnabled: Boolean,
-    overlayEnabled: Boolean,
     fullScreenIntentEnabled: Boolean
 ) {
     val context = LocalContext.current
@@ -300,28 +299,6 @@ fun PrivacyAndAboutSubPage(
                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     }
-                    runCatching { context.startActivity(intent) }
-                }
-            )
-            HorizontalDivider(color = borderColor)
-            PrivacyPermissionRow(
-                iconRes = R.drawable.ic_solar_smartphone_linear,
-                title = tr("Superposition à l'écran", "Display over other apps", "Mostrar sobre otras apps"),
-                subtitle = tr(
-                    "Permet de réveiller l'appareil et d'afficher les alertes prioritaires",
-                    "Allows waking the device and showing priority alerts",
-                    "Permite despertar el dispositivo y mostrar alertas prioritarias"
-                ),
-                statusLabel = if (overlayEnabled) tr("Actif", "Active", "Activo") else tr("Activer", "Enable", "Activar"),
-                isActive = overlayEnabled,
-                subtleSurfaceColor = subtleSurfaceColor,
-                titleColor = titleColor,
-                mutedColor = mutedColor,
-                onClick = {
-                    val intent = Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:${context.packageName}")
-                    )
                     runCatching { context.startActivity(intent) }
                 }
             )
