@@ -2,13 +2,13 @@ import { useEffect, useState, useRef } from 'react';
 import { confirmAction, notify } from '../lib/dialogs';
 import { supabaseAdmin } from '../lib/supabase';
 import {
-    Mail, Search, RefreshCw, Sparkles, Calendar, Globe, Trash2, MoreVertical, Copy, Check
+    Mail, Search, RefreshCw, Sparkles, Calendar, Smartphone, Trash2, MoreVertical, Copy, Check
 } from '../components/SolarIcons';
 
 interface BetaTester {
     id: string;
     email: string;
-    lang: string;
+    platform: string | null;
     created_at: string;
 }
 
@@ -83,7 +83,7 @@ export function BetaTesters() {
     return (
         <div style={{ width: '100%', boxSizing: 'border-box', position: 'relative' }}>
             <div className="page-head">
-                <p className="page-lede">Les personnes inscrites depuis le site Kokot pour tester l’app.</p>
+                <p className="page-lede">Les personnes inscrites depuis le site Kokot pour être prévenues de la sortie sur Google Play.</p>
                 <span style={{ fontSize: 14, color: 'var(--text-muted)' }}>
                     <strong style={{ fontSize: 22, fontWeight: 600, color: 'var(--text-main)', marginRight: 6 }}>{testers.length}</strong>inscrits
                 </span>
@@ -134,7 +134,7 @@ export function BetaTesters() {
             ) : (
                 <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', overflow: 'visible' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px 180px 80px', gap: '12px', padding: '14px 24px', background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
-                        {["Email", "Langue", "Date d'inscription", "Action"].map(h => (
+                        {["Email", "Téléphone", "Date d'inscription", "Action"].map(h => (
                             <span key={h} style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-faint)' }}>{h}</span>
                         ))}
                     </div>
@@ -159,8 +159,8 @@ export function BetaTesters() {
                                 <span style={{ fontSize: '14px', fontWeight: 600 }}>{tester.email}</span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <Globe size={14} color="var(--text-faint)" />
-                                <span style={{ fontSize: '13px', fontWeight: 600 }}>{tester.lang || 'FR'}</span>
+                                <Smartphone size={14} color="var(--text-faint)" />
+                                <span style={{ fontSize: '13px', fontWeight: 600 }}>{tester.platform === 'ios' ? 'iPhone' : 'Android'}</span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
                                 <Calendar size={14} />
