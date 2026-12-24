@@ -24,9 +24,6 @@ val cmsEnvProps = Properties().apply {
         envFile.inputStream().use { load(it) }
     }
 }
-val geminiApiKey: String = localProps.getProperty("GEMINI_API_KEY", "").trim()
-    .ifEmpty { cmsEnvProps.getProperty("VITE_GEMINI_API_KEY", "").trim() }
-    .ifEmpty { System.getenv("GEMINI_API_KEY")?.trim().orEmpty() }
 val supabaseUrl: String = localProps.getProperty("SUPABASE_URL", "").trim()
     .ifEmpty { System.getenv("SUPABASE_URL")?.trim().orEmpty() }
     .ifEmpty { "https://ewoiqbhqtcdatpzhdaef.supabase.co" }
@@ -69,7 +66,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = defaultAppLabel
         buildConfigField("String", "APP_CHANNEL", "\"$defaultOtaChannel\"")
-        buildConfigField("String", "GEMINI_API_KEY", "\"${geminiApiKey.replace("\"", "\\\"")}\"")
         buildConfigField("String", "FIREBASE_OTA_URL", "\"${firebaseOtaUrl.replace("\"", "\\\"")}\"")
         buildConfigField("String", "SUPABASE_URL", "\"${supabaseUrl.replace("\"", "\\\"")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${supabaseAnonKey.replace("\"", "\\\"")}\"")
@@ -134,6 +130,12 @@ android {
         buildConfig = true
     }
     packaging {
+        // Phones are all ARM: the emulator does without voice commands and the app stays lighter
+        jniLibs {
+            // Compressed in the APK, which is downloaded on mobile data
+            useLegacyPackaging = true
+            excludes += listOf("lib/x86/libvosk.so", "lib/x86_64/libvosk.so", "lib/x86/libjnidispatch.so", "lib/x86_64/libjnidispatch.so")
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -141,6 +143,9 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    // Voice commands of the recipe guide, recognised on the phone
+    implementation("com.alphacephei:vosk-android:0.3.75")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

@@ -92,7 +92,6 @@ jobs:
       - name: Build Standalone Android Release APK
         working-directory: afrocuisto-android
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FIREBASE_OTA_URL: ${{ secrets.FIREBASE_OTA_URL }}
         run: |
           ./gradlew assembleRelease \
@@ -154,7 +153,7 @@ jobs:
           file: build-output/${{ env.APK_BASENAME }}.apk
           releaseNotes: |
             Kokot [${{ env.TARGET_ENV }}] — v${{ env.APP_VERSION }} (Build #${{ env.BUILD_NUMBER }})
-            Mode hors ligne intelligent, interface adaptative Tablette (navbar flottante, carrousels multi-cartes, fiche recette 2 colonnes) et animation vectorielle haute résolution 120 FPS de fin de recette.
+            Nouvelle interface tablette, guide vocal des recettes avec commandes à la voix, nouveau minuteur et Chef IA plus sûr.
             Branche: ${{ github.ref_name }} (${{ github.sha }})
 
       - name: Publish OTA APK to GitHub Release

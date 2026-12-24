@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceVariant
 import com.afrocuisto.app.ui.theme.md_theme_dark_surface
 import com.afrocuisto.app.ui.theme.afroReadableAccent
@@ -58,7 +59,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -357,7 +357,8 @@ fun CreateStorySheet(
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = if (isDark) colors.surfaceContainer else Color.White,

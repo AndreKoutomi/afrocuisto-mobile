@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.market
 
+import com.afrocuisto.app.ui.components.rememberIsWideLayout
+import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.components.EditorialSearchButton
 import com.afrocuisto.app.ui.components.EditorialSearchReveal
 import com.afrocuisto.app.ui.theme.afroReadableAccent
@@ -70,7 +72,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -632,20 +633,7 @@ private fun ActiveMarketContent(
     val pendingIds = remember(pendingSection) { pendingSection.map { it.id }.toSet() }
     val checkedIds = remember(checkedSection) { checkedSection.map { it.id }.toSet() }
 
-    LazyColumn(
-        state = lazyListState,
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = 8.dp,
-            bottom = if (checkedCount > 0) 116.dp else 28.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        flingBehavior = rememberSmoothFlingBehavior(),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // 1. Hero Budget & Progress Dashboard Card (28.dp)
-        item(key = "budget_dashboard") {
+    val budgetCard: @Composable () -> Unit = {
             MarketBudgetDashboardCard(
                 totalCount = items.size,
                 checkedCount = checkedCount,
@@ -655,10 +643,8 @@ private fun ActiveMarketContent(
                 remainingTotal = remainingTotal,
                 currency = currency
             )
-        }
-
-        // 2. Status Filter Chips (28.dp)
-        item(key = "filter_chips") {
+    }
+    val filterChips: @Composable () -> Unit = {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 flingBehavior = rememberSmoothFlingBehavior(),
@@ -698,6 +684,39 @@ private fun ActiveMarketContent(
                     }
                 }
             }
+    }
+    val wide = rememberIsWideLayout()
+
+    Row(Modifier.fillMaxSize()) {
+    // Landscape tablet: the budget and the filters stay in sight beside the list.
+    if (wide) {
+        Column(
+            modifier = Modifier
+                .width(380.dp)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, top = 8.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            budgetCard()
+            filterChips()
+        }
+    }
+    LazyColumn(
+        state = lazyListState,
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = 8.dp,
+            bottom = if (checkedCount > 0) 116.dp else 28.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        flingBehavior = rememberSmoothFlingBehavior(),
+        modifier = Modifier.weight(1f).fillMaxHeight()
+    ) {
+        if (!wide) {
+            item(key = "budget_dashboard") { budgetCard() }
+            item(key = "filter_chips") { filterChips() }
         }
 
         if (filteredItems.isEmpty()) {
@@ -875,6 +894,7 @@ private fun ActiveMarketContent(
                 }
             }
         }
+    }
     }
 }
 
@@ -1873,7 +1893,7 @@ private fun MarketItemEditorSheet(
         }
     }
 
-    ModalBottomSheet(
+    AfroSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = if (isDark) colorScheme.surface else Color.White,

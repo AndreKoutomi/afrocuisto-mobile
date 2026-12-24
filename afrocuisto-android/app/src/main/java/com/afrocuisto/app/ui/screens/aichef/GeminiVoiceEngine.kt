@@ -8,8 +8,8 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
-import android.util.Base64
 import android.util.Log
+import com.afrocuisto.app.data.repository.GeminiSpeechApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,20 +18,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
@@ -73,19 +59,15 @@ class GeminiVoiceEngine(
     companion object {
         private const val TAG = "GeminiVoiceEngine"
         private const val GOOGLE_TTS_PACKAGE = "com.google.android.tts"
-        private const val INTERACTIONS_ENDPOINT =
-            "https://generativelanguage.googleapis.com/v1beta/interactions"
-        private const val GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
         private const val DEFAULT_PCM_SAMPLE_RATE = 24000
     }
 
-    private val json = Json { ignoreUnknownKeys = true }
 
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
     private var availableFrenchVoices: List<Voice> = emptyList()
     private var currentVoiceProfile: GeminiLiveVoiceProfile = GeminiVoiceCatalog.voices.first()
-    private var apiKey: String = ""
+    private var cloudVoiceWorks = true
 
     private var activePlaybackJob: Job? = null
     private var activeEnvelopeJob: Job? = null
@@ -104,15 +86,6 @@ class GeminiVoiceEngine(
 
     init {
         initGoogleTtsEngine(useGooglePackage = true)
-    }
-
-    fun updateApiKey(key: String) {
-        apiKey = key.trim()
-        if (apiKey.isNotEmpty()) {
-            onEngineBadgeChanged(ActiveVoiceEngineBadge.GEMINI_3_8_CLOUD)
-        } else {
-            refreshLocalBadge()
-        }
     }
 
     fun selectVoiceProfile(profile: GeminiLiveVoiceProfile) {
@@ -263,7 +236,7 @@ class GeminiVoiceEngine(
     private fun applyBestVoiceForProfile(profile: GeminiLiveVoiceProfile) {
         val engine = tts ?: return
         if (availableFrenchVoices.isEmpty()) {
-            refreshLocalBadge()
+            refreshBadge()
             return
         }
 
@@ -287,11 +260,11 @@ class GeminiVoiceEngine(
         } catch (t: Throwable) {
             Log.w(TAG, "Failed setting voice ${preferredVoice.name}: ${t.message}")
         }
-        refreshLocalBadge()
+        refreshBadge()
     }
 
-    private fun refreshLocalBadge() {
-        if (apiKey.isNotEmpty()) {
+    private fun refreshBadge() {
+        if (cloudVoiceWorks) {
             onEngineBadgeChanged(ActiveVoiceEngineBadge.GEMINI_3_8_CLOUD)
             return
         }
@@ -339,28 +312,23 @@ class GeminiVoiceEngine(
             return
         }
 
-        val configuredKey = apiKey.trim()
-        if (configuredKey.isNotEmpty()) {
-            activePlaybackJob = scope.launch {
-                val playedViaCloud = tryPlayGemini38CloudAudio(
-                    apiKey = configuredKey,
-                    text = cleanText,
-                    profile = profile,
-                    onCharProgress = onCharProgress,
-                    onAmplitude = onAmplitude
-                )
-                if (isReleased || isStopped.get()) return@launch
-                if (playedViaCloud) {
-                    onEngineBadgeChanged(ActiveVoiceEngineBadge.GEMINI_3_8_CLOUD)
-                    onCharProgress(cleanText.length)
-                    onFinished()
-                } else {
-                    // Seamless zero-error fallback to Google Neural TTS if offline or key invalid
-                    speakViaGoogleNeuralTts(cleanText, profile, onCharProgress, onAmplitude, onFinished)
-                }
+        activePlaybackJob = scope.launch {
+            val playedViaCloud = tryPlayGemini38CloudAudio(
+                text = cleanText,
+                profile = profile,
+                onCharProgress = onCharProgress,
+                onAmplitude = onAmplitude
+            )
+            if (isReleased || isStopped.get()) return@launch
+            cloudVoiceWorks = playedViaCloud
+            refreshBadge()
+            if (playedViaCloud) {
+                onCharProgress(cleanText.length)
+                onFinished()
+            } else {
+                // Seamless fallback to Google Neural TTS if offline or if the server refuses
+                speakViaGoogleNeuralTts(cleanText, profile, onCharProgress, onAmplitude, onFinished)
             }
-        } else {
-            speakViaGoogleNeuralTts(cleanText, profile, onCharProgress, onAmplitude, onFinished)
         }
     }
 
@@ -369,7 +337,6 @@ class GeminiVoiceEngine(
      * Interactions API and streams 24kHz PCM audio to AudioTrack while computing true RMS amplitude.
      */
     private suspend fun tryPlayGemini38CloudAudio(
-        apiKey: String,
         text: String,
         profile: GeminiLiveVoiceProfile,
         onCharProgress: (Int) -> Unit,
@@ -377,7 +344,7 @@ class GeminiVoiceEngine(
     ): Boolean {
         val expressiveTranscript = injectNaturalGeminiPauses(text)
         val audioPayload = withContext(Dispatchers.IO) {
-            requestGemini38TtsBytes(apiKey, expressiveTranscript, profile)
+            requestGemini38TtsBytes(expressiveTranscript, profile)
         } ?: return false
 
         if (isReleased || isStopped.get()) return false
@@ -400,122 +367,11 @@ class GeminiVoiceEngine(
             .replace("? ", "? <short pause> ")
     }
 
-    private fun requestGemini38TtsBytes(
-        apiKey: String,
+    private suspend fun requestGemini38TtsBytes(
         transcript: String,
         profile: GeminiLiveVoiceProfile
-    ): Pair<ByteArray, String>? {
-        var connection: HttpURLConnection? = null
-        return try {
-            val payload = buildJsonObject {
-                put("model", GEMINI_TTS_MODEL)
-                put(
-                    "input",
-                    buildJsonArray {
-                        add(
-                            buildJsonObject {
-                                put("type", "user_input")
-                                put(
-                                    "content",
-                                    buildJsonArray {
-                                        add(
-                                            buildJsonObject {
-                                                put("type", "text")
-                                                put("text", transcript)
-                                                put(
-                                                    "annotations",
-                                                    buildJsonArray {
-                                                        add(
-                                                            buildJsonObject {
-                                                                put("type", "speech_metadata")
-                                                                put("style", profile.geminiStylePrompt)
-                                                            }
-                                                        )
-                                                    }
-                                                )
-                                            }
-                                        )
-                                    }
-                                )
-                            }
-                        )
-                    }
-                )
-                put(
-                    "response_format",
-                    buildJsonObject {
-                        put("type", "audio")
-                        put("mime_type", "audio/wav")
-                    }
-                )
-                put(
-                    "generation_config",
-                    buildJsonObject {
-                        put(
-                            "speech_config",
-                            buildJsonArray {
-                                add(
-                                    buildJsonObject {
-                                        put("voice", profile.geminiApiVoice)
-                                    }
-                                )
-                            }
-                        )
-                    }
-                )
-            }
-
-            connection = (URL(INTERACTIONS_ENDPOINT).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 9000
-                readTimeout = 16000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                setRequestProperty("x-goog-api-key", apiKey)
-                setRequestProperty("Api-Revision", "2026-05-20")
-            }
-
-            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->
-                writer.write(payload.toString())
-            }
-
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                val errBody = connection.errorStream?.bufferedReader()?.use { it.readText() }
-                Log.w(TAG, "Gemini 3.8 TTS HTTP $code: ${errBody?.take(220)}")
-                return null
-            }
-
-            val responseBody = connection.inputStream.bufferedReader().use { it.readText() }
-            val root = json.parseToJsonElement(responseBody).jsonObject
-            extractAudioFromInteraction(root)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            Log.w(TAG, "Gemini 3.8 TTS call failed: ${t.message}")
-            null
-        } finally {
-            connection?.disconnect()
-        }
-    }
-
-    private fun extractAudioFromInteraction(root: JsonObject): Pair<ByteArray, String>? {
-        val steps: JsonArray = root["steps"]?.jsonArray ?: return null
-        for (i in steps.lastIndex downTo 0) {
-            val stepObj = steps[i].jsonObject
-            val contentArray = stepObj["content"]?.jsonArray ?: continue
-            for (part in contentArray) {
-                val partObj = part.jsonObject
-                if (partObj["type"]?.jsonPrimitive?.contentOrNull == "audio") {
-                    val b64 = partObj["data"]?.jsonPrimitive?.contentOrNull ?: continue
-                    val mime = partObj["mime_type"]?.jsonPrimitive?.contentOrNull ?: "audio/wav"
-                    val bytes = Base64.decode(b64, Base64.DEFAULT)
-                    if (bytes.isNotEmpty()) return bytes to mime
-                }
-            }
-        }
-        return null
-    }
+    ): Pair<ByteArray, String>? =
+        GeminiSpeechApi.synthesize(transcript, profile.geminiStylePrompt, profile.geminiApiVoice)
 
     private fun playPcmWithLiveRms(
         rawBytes: ByteArray,

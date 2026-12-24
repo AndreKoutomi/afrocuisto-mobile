@@ -1,5 +1,6 @@
 package com.afrocuisto.app
 
+import com.afrocuisto.app.ui.components.AfroLargeScreenScale
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -129,17 +130,19 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
                     ) {
-                        NavGraph(
-                            userPreferencesRepository = userPreferencesRepository,
-                            externalRecipeId = deepLinkRecipeId,
-                            onExternalRecipeConsumed = { deepLinkRecipeId = null },
-                            externalOAuthUri = oauthCallbackUri,
-                            onExternalOAuthConsumed = { oauthCallbackUri = null },
-                            externalOpenUpdates = openAppUpdates,
-                            onExternalOpenUpdatesConsumed = { openAppUpdates = false },
-                            onForceDarkSystemBarsChange = { forceDarkSystemBars = it },
-                            onReadyForPermissions = { requestStartupPermissionsIfNeeded() }
-                        )
+                        AfroLargeScreenScale {
+                            NavGraph(
+                                userPreferencesRepository = userPreferencesRepository,
+                                externalRecipeId = deepLinkRecipeId,
+                                onExternalRecipeConsumed = { deepLinkRecipeId = null },
+                                externalOAuthUri = oauthCallbackUri,
+                                onExternalOAuthConsumed = { oauthCallbackUri = null },
+                                externalOpenUpdates = openAppUpdates,
+                                onExternalOpenUpdatesConsumed = { openAppUpdates = false },
+                                onForceDarkSystemBarsChange = { forceDarkSystemBars = it },
+                                onReadyForPermissions = { requestStartupPermissionsIfNeeded() }
+                            )
+                        }
                     }
                 }
             }

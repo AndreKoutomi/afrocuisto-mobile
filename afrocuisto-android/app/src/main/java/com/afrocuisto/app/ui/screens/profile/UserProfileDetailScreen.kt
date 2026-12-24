@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.profile
 
+import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.theme.afroScrim
 import com.afrocuisto.app.ui.components.EditorialSearchButton
 import com.afrocuisto.app.ui.components.EditorialSearchReveal
@@ -56,7 +57,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -1145,7 +1145,7 @@ private fun SingleFieldEditBottomSheet(
         ProfileFieldEditTarget.BIO -> tr("Modifier la présentation", "Edit bio", "Editar presentación")
     }
 
-    ModalBottomSheet(
+    AfroSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -1377,7 +1377,7 @@ private fun ChangePasswordBottomSheet(
         "No se encontró cuenta para este correo."
     )
 
-    ModalBottomSheet(
+    AfroSheet(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

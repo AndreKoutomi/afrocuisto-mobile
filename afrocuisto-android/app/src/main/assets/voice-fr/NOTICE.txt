@@ -1,0 +1,5 @@
+Offline French speech model used for the voice commands of the recipe guide.
+Based on vosk-model-small-fr-0.22 by Alpha Cephei Inc. (https://alphacephei.com/vosk/models), Apache License 2.0.
+Modified for Kokot: graph/Gr.fst was reduced to the words the app listens for.
+Library: Vosk (https://github.com/alphacep/vosk-api), Apache License 2.0.
+License text: https://www.apache.org/licenses/LICENSE-2.0

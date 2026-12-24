@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.components.EditorialSearchButton
 import com.afrocuisto.app.ui.components.EditorialSearchReveal
 import com.afrocuisto.app.ui.theme.LikeRed
@@ -97,7 +98,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -919,27 +919,28 @@ private fun FeedPost(
         Column(Modifier.weight(1f)) {
             // Nom · temps        •••
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    post.authorName,
-                    color = ink,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onAuthorClick)
-                )
-                if (post.createdAt.isNotBlank()) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "  ·  ${post.createdAt}${if (post.isEdited) " · modifié" else ""}",
-                        color = secondary,
-                        fontSize = 13.5.sp,
-                        maxLines = 1
+                        post.authorName,
+                        color = ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onAuthorClick)
                     )
+                    if (post.createdAt.isNotBlank()) {
+                        Text(
+                            "  ·  ${post.createdAt}${if (post.isEdited) " · modifié" else ""}",
+                            color = secondary,
+                            fontSize = 13.5.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
-                Spacer(Modifier.weight(1f))
                 Box(
                     modifier = Modifier
                         .size(34.dp)
@@ -1460,7 +1461,8 @@ private fun CreatePostSheet(
     var selectedKind by remember { mutableStateOf(postKinds.first()) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { selectedImage = it }
 
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = CommunityTopSheetRadius28,
@@ -1627,7 +1629,7 @@ private fun CommentsSheet(
     var commentToDelete by remember { mutableStateOf<PostComment?>(null) }
     val inputFocus = remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
-    ModalBottomSheet(
+    AfroSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = CommunityTopSheetRadius28,

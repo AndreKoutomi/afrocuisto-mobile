@@ -284,7 +284,8 @@ class CookingTimerService : Service() {
     private fun startMonotonicTicker() {
         tickerJob?.cancel()
         tickerJob = serviceScope.launch {
-            var lastProgressSyncSec = _timerState.value.remainingSeconds
+            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            var lastGaugeUpdate = SystemClock.elapsedRealtime()
             while (true) {
                 val state = _timerState.value
                 if (!state.isRunning) break
@@ -298,17 +299,23 @@ class CookingTimerService : Service() {
                         completeTimer(next)
                         break
                     }
+                }
 
-                    // Native Status Bar Chronometer ticks every second autonomously via setWhen();
-                    // sync the notification ProgressStyle bar smoothly every 5 seconds without rate-limit churn.
-                    if (lastProgressSyncSec - rem >= 5) {
-                        lastProgressSyncSec = rem
-                        runCatching {
-                            getNotificationManager().notify(
-                                LIVE_NOTIFICATION_ID,
-                                buildLiveTimerNotification(next)
-                            )
-                        }
+                // The countdown digits tick on their own (setWhen). The gauge only moves when the notification
+                // is posted again, so repost it just often enough for each move to stay about one pixel wide.
+                val now = SystemClock.elapsedRealtime()
+                val interval = if (powerManager.isInteractive) {
+                    (state.totalSeconds * 1000L / GAUGE_STEPS).coerceIn(GAUGE_MIN_INTERVAL_MS, GAUGE_MAX_INTERVAL_MS)
+                } else {
+                    GAUGE_MAX_INTERVAL_MS
+                }
+                if (now - lastGaugeUpdate >= interval) {
+                    lastGaugeUpdate = now
+                    runCatching {
+                        getNotificationManager().notify(
+                            LIVE_NOTIFICATION_ID,
+                            buildLiveTimerNotification(_timerState.value)
+                        )
                     }
                 }
                 delay(250L)
@@ -484,19 +491,25 @@ class CookingTimerService : Service() {
         }
 
         // Android 16 / 17 Live Updates: ProgressStyle + requestPromotedOngoing
-        val total = state.totalSeconds.coerceAtLeast(1)
-        val elapsed = (total - state.remainingSeconds).coerceIn(0, total)
+        val total = state.totalSeconds.coerceAtLeast(1) * 1000
+        // The gauge shows the time left: full at the start, empty at the end.
+        val remaining = if (state.isRunning) {
+            (state.targetEndElapsedMillis - SystemClock.elapsedRealtime()).coerceIn(0L, total.toLong()).toInt()
+        } else {
+            (state.remainingSeconds * 1000).coerceIn(0, total)
+        }
         if (Build.VERSION.SDK_INT >= 36) {
             val progressStyle = Notification.ProgressStyle()
-                .setStyledByProgress(false)
+                // Without it Android paints the whole bar the same way and it never appears to move.
+                .setStyledByProgress(true)
                 .addProgressSegment(
                     Notification.ProgressStyle.Segment(total)
                         .setColor(AFRO_ORANGE_ARGB)
                 )
-                .setProgress(elapsed)
+                .setProgress(remaining)
             builder.setStyle(progressStyle)
         } else {
-            builder.setProgress(total, elapsed, false)
+            builder.setProgress(total, remaining, false)
         }
 
         // Request Android 16/17 Live Update status bar chip & top drawer promotion
@@ -753,6 +766,9 @@ class CookingTimerService : Service() {
 
     companion object {
         private const val TAG = "CookingTimerService"
+        private const val GAUGE_STEPS = 900
+        private const val GAUGE_MIN_INTERVAL_MS = 500L // Android drops updates sent much faster than this
+        private const val GAUGE_MAX_INTERVAL_MS = 5_000L
         private const val AFRO_ORANGE_ARGB = 0xFF6B0103.toInt()
         private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
 

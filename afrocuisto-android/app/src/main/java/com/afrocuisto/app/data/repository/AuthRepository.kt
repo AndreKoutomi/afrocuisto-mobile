@@ -1160,6 +1160,10 @@ class AuthRepository(
             }
         }
 
+    suspend fun validAccessToken(forceRefresh: Boolean = false): String? = withContext(Dispatchers.IO) {
+        getValidSessionOrRefresh(forceRefresh)?.accessToken
+    }
+
     private suspend inline fun <T> withAuthenticatedToken(
         block: (baseUrl: String, session: AuthSessionState) -> T?
     ): T? {

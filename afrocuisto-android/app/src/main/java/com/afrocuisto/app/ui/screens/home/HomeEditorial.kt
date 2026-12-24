@@ -296,7 +296,9 @@ internal fun HomeRecipeSelection(
     onToggleFavorite: (String) -> Unit,
     onRecipeClick: (String) -> Unit
 ) {
-    recipes.chunked(columns).forEach { row ->
+    // Three wider cards rather than a last row with holes in it.
+    val perRow = if (columns == 4 && recipes.size % 4 != 0 && recipes.size % 3 == 0) 3 else columns
+    recipes.chunked(perRow).forEach { row ->
         Row(
             modifier = Modifier.homeReveal(scroll).fillMaxWidth().padding(horizontal = HomeGutter),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -311,7 +313,7 @@ internal fun HomeRecipeSelection(
                     )
                 }
             }
-            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
         }
         Spacer(Modifier.height(14.dp))
     }

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.afrocuisto.app.data.repository.RecipeRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -116,19 +115,12 @@ object GeminiVoiceCatalog {
 
 class GeminiVoicePreferences(private val context: Context) {
     private val keyVoiceId = stringPreferencesKey("selected_voice_id")
-    private val keyApiKey = stringPreferencesKey("gemini_api_key_override")
 
     val selectedVoiceId: Flow<String> = context.geminiVoiceDataStore.data.map { prefs ->
         prefs[keyVoiceId] ?: GeminiVoiceCatalog.voices.first().id
     }
 
-    val effectiveApiKey: Flow<String> = RecipeRepository.remoteGeminiApiKey
-
     suspend fun setSelectedVoice(voiceId: String) {
         context.geminiVoiceDataStore.edit { it[keyVoiceId] = voiceId }
-    }
-
-    suspend fun setCustomApiKey(@Suppress("UNUSED_PARAMETER") apiKey: String) {
-        // La clé API Gemini est désormais gérée globalement depuis l'Admin CMS.
     }
 }

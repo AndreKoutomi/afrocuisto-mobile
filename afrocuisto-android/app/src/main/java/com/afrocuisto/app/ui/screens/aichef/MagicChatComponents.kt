@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import com.afrocuisto.app.ui.components.AfroSheet
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import android.content.Intent
@@ -54,7 +55,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -1025,7 +1025,8 @@ internal fun MagicIngredientSheet(
     onAdd: (List<String>) -> Unit
 ) {
     val picked = remember { mutableStateListOf<String>() }
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = if (palette.isDark) palette.surface else palette.background,

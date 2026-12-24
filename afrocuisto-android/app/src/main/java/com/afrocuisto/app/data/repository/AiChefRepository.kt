@@ -24,17 +24,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 
 class AiChefRepository(context: Context? = null) {
 
     companion object {
         private const val TAG = "AiChefRepository"
-        private const val INTERACTIONS_URL =
-            "https://generativelanguage.googleapis.com/v1/interactions"
         private val CHAT_THINKING_MODELS = listOf(
             "gemini-4-hydrogen",
             "gemini-3.5-flash-lite"
@@ -180,14 +176,13 @@ RÈGLES IMPÉRATIVES :
      * Full thinking + progressive streaming chat turn:
      * 1. Appends user message + live AI placeholder in Thinking state.
      * 2. Uses Gemini 4 Hydrogen (`gemini-4-hydrogen`) Interactions SSE streaming with reasoning summaries
-     *    when a valid API key is present, and seamlessly falls back to the complete culinary reasoning
+     *    when the cloud service answers, and seamlessly falls back to the complete culinary reasoning
      *    & progressive streaming engine locally.
      */
     suspend fun sendMessage(
         userText: String,
         mode: String = "Chat",
-        persona: String = "Chef Afro",
-        apiKey: String = ""
+        persona: String = "Chef Afro"
     ): AiChefMessage? {
         val cleaned = userText.trim()
         if (cleaned.isEmpty()) return null
@@ -218,13 +213,12 @@ RÈGLES IMPÉRATIVES :
 
         try {
             // If off-topic, enforce strict culinary guardrail immediately with crisp reasoning trace
-            if (!offTopic && apiKey.isNotBlank()) {
+            if (!offTopic) {
                 val streamedFromCloud = tryStreamGeminiThinkingResponse(
                     aiMsgId = aiMsgId,
                     userText = cleaned,
                     mode = mode,
                     persona = persona,
-                    apiKey = apiKey,
                     matchedRecipe = matchedRecipe
                 )
                 if (streamedFromCloud) {
@@ -262,7 +256,6 @@ RÈGLES IMPÉRATIVES :
         userText: String,
         mode: String,
         persona: String,
-        apiKey: String,
         matchedRecipe: AiChefRecipeResult?
     ): Boolean {
         val startTime = System.currentTimeMillis()
@@ -302,18 +295,7 @@ RÈGLES IMPÉRATIVES :
                         )
                     }
 
-                    conn = (URL(INTERACTIONS_URL).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "POST"
-                        connectTimeout = 9000
-                        readTimeout = 25000
-                        doOutput = true
-                        setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                        setRequestProperty("Accept", "text/event-stream")
-                        setRequestProperty("x-goog-api-key", apiKey)
-                        setRequestProperty("Api-Revision", "2026-05-20")
-                    }
-
-                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+                    conn = GeminiGateway.openInteraction(payload.toString(), connectTimeoutMs = 9000, readTimeoutMs = 25000)
 
                     val status = conn.responseCode
                     if (status !in 200..299) {
@@ -540,13 +522,12 @@ RÈGLES IMPÉRATIVES :
 
     /**
      * Voice-optimized conversational turn used when Gemini Live WebSocket falls back
-     * (e.g. offline or restricted key): tries ultra-fast cloud streaming first, then uses
+     * (e.g. offline): tries ultra-fast cloud streaming first, then uses
      * context-aware multi-turn culinary reasoning across African & everyday dishes.
      */
     suspend fun sendLiveMessage(
         userText: String,
-        persona: String = "Chef Afro",
-        apiKey: String = ""
+        persona: String = "Chef Afro"
     ): AiChefMessage {
         val cleaned = userText.trim()
         val historySnapshot = _messages.value
@@ -560,8 +541,8 @@ RÈGLES IMPÉRATIVES :
 
         try {
             val offTopic = isOffTopicQuery(cleaned)
-            if (!offTopic && apiKey.isNotBlank()) {
-                val cloudOralText = tryQuickLiveOralCloudReply(cleaned, apiKey)
+            if (!offTopic) {
+                val cloudOralText = tryQuickLiveOralCloudReply(cleaned)
                 if (!cloudOralText.isNullOrBlank()) {
                     val matched = matchCatalogRecipe("$cleaned $cloudOralText", persona, strictMatch = true)
                     val aiMsg = AiChefMessage(
@@ -589,7 +570,7 @@ RÈGLES IMPÉRATIVES :
         }
     }
 
-    private suspend fun tryQuickLiveOralCloudReply(userText: String, apiKey: String): String? =
+    private suspend fun tryQuickLiveOralCloudReply(userText: String): String? =
         withContext(Dispatchers.IO) {
             var conn: HttpURLConnection? = null
             try {
@@ -605,17 +586,7 @@ Reste exclusivement dans le domaine de la cuisine, des recettes et des ingrédie
                     previousInteractionId?.let { put("previous_interaction_id", it) }
                 }
 
-                conn = (URL(INTERACTIONS_URL).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 4200
-                    readTimeout = 7500
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                    setRequestProperty("x-goog-api-key", apiKey)
-                    setRequestProperty("Api-Revision", "2026-05-20")
-                }
-
-                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+                conn = GeminiGateway.openInteraction(payload.toString(), connectTimeoutMs = 4200, readTimeoutMs = 7500)
                 if (conn.responseCode !in 200..299) return@withContext null
 
                 val body = conn.inputStream.bufferedReader().use { it.readText() }

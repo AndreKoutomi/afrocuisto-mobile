@@ -57,7 +57,6 @@ data class GeminiLiveUiState(
     val isRealtimeWebSocketConnected: Boolean = false,
     val selectedVoice: GeminiLiveVoiceProfile = GeminiVoiceCatalog.voices.first(),
     val voiceBadge: ActiveVoiceEngineBadge = ActiveVoiceEngineBadge.GOOGLE_NEURAL_NET,
-    val hasGeminiApiKey: Boolean = false,
     val userTranscript: String = "",
     val aiResponseText: String = "",
     val aiSpokenCharIndex: Int = 0,
@@ -226,7 +225,6 @@ class AiChefLiveController(
 
     private var isUsingWebSocket = false
     private var hadRealtimeSession = false
-    private var currentApiKey: String = ""
     private var speechRecognizer: SpeechRecognizer? = null
     private var usingOnDeviceRecognizer = false
     private var isListeningActive = false
@@ -249,14 +247,6 @@ class AiChefLiveController(
                 val profile = GeminiVoiceCatalog.byId(voiceId)
                 voiceEngine.selectVoiceProfile(profile)
                 _uiState.update { it.copy(selectedVoice = profile) }
-            }
-        }
-        scope.launch {
-            voicePrefs.effectiveApiKey.collect { key ->
-                if (isReleased) return@collect
-                currentApiKey = key.trim()
-                voiceEngine.updateApiKey(currentApiKey)
-                _uiState.update { it.copy(hasGeminiApiKey = currentApiKey.isNotEmpty()) }
             }
         }
     }
@@ -302,25 +292,16 @@ class AiChefLiveController(
         }
 
         scope.launch {
-            val resolvedKey = voicePrefs.effectiveApiKey.first().trim()
             val resolvedVoiceId = voicePrefs.selectedVoiceId.first()
             val profile = GeminiVoiceCatalog.byId(resolvedVoiceId)
-            currentApiKey = resolvedKey
             voiceEngine.selectVoiceProfile(profile)
-            voiceEngine.updateApiKey(resolvedKey)
 
-            _uiState.update {
-                it.copy(
-                    selectedVoice = profile,
-                    hasGeminiApiKey = resolvedKey.isNotEmpty()
-                )
-            }
+            _uiState.update { it.copy(selectedVoice = profile) }
 
             if (isReleased) return@launch
 
-            if (resolvedKey.isNotEmpty() && NetworkMonitor.isOnline.value) {
+            if (NetworkMonitor.isOnline.value) {
                 liveWsClient.connect(
-                    apiKey = resolvedKey,
                     voiceProfile = profile,
                     hasMicPermission = checkMicPermission()
                 )
@@ -569,10 +550,9 @@ class AiChefLiveController(
         voiceEngine.selectVoiceProfile(profile)
         _uiState.update { it.copy(selectedVoice = profile) }
 
-        if (currentApiKey.isNotEmpty() && isUsingWebSocket) {
+        if (isUsingWebSocket) {
             // Reconnect Gemini 3.8 Live session with the newly chosen native voice
             liveWsClient.connect(
-                apiKey = currentApiKey,
                 voiceProfile = profile,
                 hasMicPermission = checkMicPermission(),
                 initialGreetingPrompt = "Présente-toi brièvement en français avec la voix ${profile.displayName} en une phrase chaleureuse de Chef Afro."
@@ -589,28 +569,6 @@ class AiChefLiveController(
             else -> "Salut ! C'est Vega. Allumons les fourneaux, dis-moi ce qui te ferait plaisir ce soir !"
         }
         speakFallbackResponse(sample, recipe = null)
-    }
-
-    fun saveGeminiApiKey(rawKey: String) {
-        if (isReleased) return
-        val trimmed = rawKey.trim()
-        currentApiKey = trimmed
-        scope.launch {
-            voicePrefs.setCustomApiKey(trimmed)
-        }
-        voiceEngine.updateApiKey(trimmed)
-        _uiState.update { it.copy(hasGeminiApiKey = trimmed.isNotEmpty()) }
-
-        if (trimmed.isNotEmpty()) {
-            stopAcousticBargeInMonitor()
-            stopFallbackListeningInternal()
-            voiceEngine.stop()
-            liveWsClient.connect(
-                apiKey = trimmed,
-                voiceProfile = _uiState.value.selectedVoice,
-                hasMicPermission = checkMicPermission()
-            )
-        }
     }
 
     fun interruptAndListen() {
@@ -888,8 +846,7 @@ class AiChefLiveController(
         responseJob = scope.launch {
             val reply = repository.sendLiveMessage(
                 userText = spokenText,
-                persona = persona,
-                apiKey = currentApiKey
+                persona = persona
             )
             if (isReleased) return@launch
             speakFallbackResponse(
@@ -970,14 +927,13 @@ class AiChefLiveController(
                     statusHint = "En attente"
                 )
             }
-        } else if (hadRealtimeSession && currentApiKey.isNotEmpty() && NetworkMonitor.isOnline.value) {
+        } else if (hadRealtimeSession && NetworkMonitor.isOnline.value) {
             // The server drops idle sessions during a long pause: open a fresh one, without greeting again.
             _uiState.update {
                 it.copy(isPaused = false, state = GeminiLiveState.CONNECTING, statusHint = "Reconnexion...")
             }
             liveWsClient.setPaused(false, checkMicPermission())
             liveWsClient.connect(
-                apiKey = currentApiKey,
                 voiceProfile = _uiState.value.selectedVoice,
                 hasMicPermission = checkMicPermission(),
                 initialGreetingPrompt = null

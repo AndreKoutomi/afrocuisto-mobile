@@ -1,5 +1,13 @@
 package com.afrocuisto.app.ui.screens.home
 
+import com.afrocuisto.app.ui.components.AfroSheet
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
+import com.afrocuisto.app.ui.screens.recipe.rememberDominantDishColor
+import com.afrocuisto.app.ui.components.afroSpringClickable
+import com.afrocuisto.app.ui.components.AfroHapticKind
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.heightIn
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import androidx.compose.animation.AnimatedContent
@@ -57,7 +65,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -1052,8 +1059,154 @@ fun HomeExpressRecipesSection(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        HomeRecipeRow(expressSorted, favoriteIds, onToggleFavorite, onNavigateToRecipeDetail)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = HomeGutter),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            flingBehavior = rememberSmoothFlingBehavior()
+        ) {
+            items(expressSorted, key = { it.id }, contentType = { "wide_recipe" }) { recipe ->
+                WideRecipeCard(
+                    recipe = recipe,
+                    isFavorite = recipe.id in favoriteIds,
+                    onToggleFavorite = { onToggleFavorite(recipe.id) },
+                    onClick = { onNavigateToRecipeDetail(recipe.id) }
+                )
+            }
+        }
     }
+}
+
+/** Photo on the left, text on the right, on the dominant colour of the dish. */
+@Composable
+private fun WideRecipeCard(
+    recipe: Recipe,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onClick: () -> Unit
+) {
+    val dishColor = rememberDominantDishColor(recipe.image)
+    val isDark = isAfroDarkTheme()
+    val (background, textColor) = remember(dishColor, isDark) { wideCardColors(dishColor, isDark) }
+    val origin = remember(recipe.region) {
+        recipe.region.substringBefore(" (").substringBefore(" /").trim()
+    }
+
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = background,
+        contentColor = textColor,
+        modifier = Modifier
+            .width(304.dp)
+            .afroSpringClickable(pressedScale = 0.97f, haptic = AfroHapticKind.SELECTION) { onClick() }
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            RecipeImageOrSkeleton(
+                model = recipe.image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                iconSize = 28.dp,
+                modifier = Modifier
+                    .size(116.dp)
+                    .clip(RoundedCornerShape(18.dp))
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 116.dp)
+                    .padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = recipe.name,
+                            fontSize = 17.sp,
+                            lineHeight = 21.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (origin.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = origin,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    ProductLikeButton(
+                        isLiked = isFavorite,
+                        onClick = onToggleFavorite,
+                        buttonSize = 30.dp,
+                        iconSize = 17.dp
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    WideCardMetric(
+                        iconRes = R.drawable.ic_solar_stopwatch_linear,
+                        label = recipe.compactPrepTime("15 min"),
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    WideCardMetric(
+                        iconRes = R.drawable.ic_solar_star_linear,
+                        label = String.format(Locale.FRANCE, "%.1f", recipe.rating)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WideCardMetric(iconRes: Int, label: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Background and text of a wide card. Yellow and amber dishes (lemon, ginger, pineapple) turn khaki
+ * when darkened, so they stay bright with dark text; every other hue is deep with white text.
+ * Both pairs keep a contrast of at least 4.5:1.
+ */
+private fun wideCardColors(dishColor: Color, isDark: Boolean): Pair<Color, Color> {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(dishColor.toArgb(), hsl)
+    if (!isDark && hsl[0] in 34f..72f && hsl[1] >= 0.3f) {
+        hsl[1] = 0.80f
+        hsl[2] = 0.66f
+        return Color(ColorUtils.HSLToColor(hsl)) to Color(0xFF1C0113)
+    }
+    var color = dishColor
+    while (1.05f / (color.luminance() + 0.05f) < 4.5f) {
+        color = Color(color.red * 0.95f, color.green * 0.95f, color.blue * 0.95f)
+    }
+    return color to Color.White
 }
 
 // ============================================================================
@@ -1284,7 +1437,8 @@ fun HomeChefSecretsSection(
         val colorScheme = MaterialTheme.colorScheme
         val isDark = isAfroDarkTheme()
 
-        ModalBottomSheet(
+        AfroSheet(
+            tabletScroll = true,
             onDismissRequest = { activeSecret = null },
             sheetState = sheetState,
             containerColor = if (isDark) colorScheme.surface else Color.White,

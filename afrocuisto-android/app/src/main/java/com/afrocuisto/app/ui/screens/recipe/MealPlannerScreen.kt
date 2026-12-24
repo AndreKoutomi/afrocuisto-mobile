@@ -1,5 +1,11 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import com.afrocuisto.app.ui.components.rememberIsWideLayout
+import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.theme.afroScrim
 import com.afrocuisto.app.ui.components.EditorialSearchButton
 import com.afrocuisto.app.ui.components.EditorialSearchReveal
@@ -57,7 +63,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -273,16 +278,8 @@ fun MealPlannerScreen(
             }
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            flingBehavior = rememberSmoothFlingBehavior()
-        ) {
-            // Calendar Card
-            item(key = "calendar_card") {
+        val wide = rememberIsWideLayout()
+        val calendarCard: @Composable () -> Unit = {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = cardBg,
@@ -406,6 +403,7 @@ fun MealPlannerScreen(
                                                     .orEmpty()
                                                     .mapNotNull { recipesById[it.recipeId] }
 
+                                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                                 CalendarVerticalPillDayCell(
                                                     dayNumber = dayNumber,
                                                     isSelected = isSelected,
@@ -414,12 +412,13 @@ fun MealPlannerScreen(
                                                     cardBg = cardBg,
                                                     subtleBg = subtleBg,
                                                     titleColor = titleColor,
-                                                    modifier = Modifier.weight(1f),
+                                                    modifier = Modifier.widthIn(max = 58.dp).fillMaxWidth(),
                                                     onClick = {
                                                         haptics.selectionTick()
                                                         selectedDate = date
                                                     }
                                                 )
+                                                }
                                             } else {
                                                 Spacer(
                                                     modifier = Modifier
@@ -434,6 +433,32 @@ fun MealPlannerScreen(
                         }
                     }
                 }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+        // Landscape tablet: the calendar stays in sight next to the meals of the day.
+        if (wide) {
+            Box(
+                modifier = Modifier
+                    .weight(0.52f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, bottom = 24.dp)
+            ) { calendarCard() }
+        }
+        LazyColumn(
+            modifier = Modifier
+                .weight(if (wide) 0.48f else 1f)
+                .fillMaxHeight(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            flingBehavior = rememberSmoothFlingBehavior()
+        ) {
+            if (!wide) {
+                item(key = "calendar_card") { calendarCard() }
             }
 
             // Selected Day Header + Action Buttons
@@ -633,6 +658,7 @@ fun MealPlannerScreen(
                     }
                 }
             }
+        }
         }
         }
 
@@ -1332,7 +1358,7 @@ private fun AddMealRecipeBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    AfroSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

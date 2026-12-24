@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.auth
 
+import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import androidx.compose.animation.AnimatedContent
@@ -27,7 +28,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -524,7 +524,8 @@ private fun ForgotPasswordBottomSheet(
         }
     }
 
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import androidx.compose.foundation.layout.widthIn
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -83,8 +84,6 @@ fun AiChefScreen(
     val listState = rememberLazyListState()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
 
-    val voicePrefs = remember(context) { GeminiVoicePreferences(context.applicationContext) }
-    val configuredApiKey by voicePrefs.effectiveApiKey.collectAsState(initial = "")
 
     val messages by repository.messages.collectAsState(initial = emptyList())
     val conversationHistory by repository.conversationHistory.collectAsState()
@@ -219,7 +218,7 @@ fun AiChefScreen(
         dictationRms = 0f
         inputText = ""
         focusManager.clearFocus()
-        scope.launch { repository.sendMessage(userText = payload, apiKey = configuredApiKey) }
+        scope.launch { repository.sendMessage(userText = payload) }
     }
 
     fun startNewConversation() {
@@ -262,7 +261,8 @@ fun AiChefScreen(
             Box(Modifier.fillMaxSize().background(palette.background)) {
                 MagicAmbientGlow(palette = palette, active = isGenerating || isDictating, awake = entranceReady)
 
-                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                // The page and its history drawer span the screen; only the conversation keeps a readable width.
+                Column(Modifier.align(Alignment.TopCenter).widthIn(max = 860.dp).fillMaxSize().statusBarsPadding()) {
                     MagicTopBar(
                         palette = palette,
                         showNewConversation = messages.isNotEmpty(),

@@ -1,5 +1,24 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.afrocuisto.app.ui.components.rememberIsWideLayout
+import com.afrocuisto.app.ui.components.AfroSheet
+import com.afrocuisto.app.ui.theme.findActivity
+import com.afrocuisto.app.voice.RecipeVoiceGuide
+import com.afrocuisto.app.voice.VoiceCommand
+import com.afrocuisto.app.voice.GuideListening
+import com.afrocuisto.app.ui.components.VoiceGuideBar
+import com.afrocuisto.app.ui.components.VoiceGuideButton
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.core.app.ActivityCompat
+import kotlin.math.roundToInt
+import android.content.Intent
 import com.afrocuisto.app.ui.screens.home.BLOCK_CHEF_NOTES
 import com.afrocuisto.app.ui.screens.home.BLOCK_INGREDIENTS
 import com.afrocuisto.app.ui.screens.home.BLOCK_STEPS
@@ -69,6 +88,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -106,7 +126,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -175,6 +194,11 @@ import com.afrocuisto.app.data.repository.UserPreferencesState
 import com.afrocuisto.app.service.CookingTimerService
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.CookingTimerDockCard
+import com.afrocuisto.app.ui.components.CookingTimerSheet
+import com.afrocuisto.app.ui.components.TimerGauge
+import com.afrocuisto.app.ui.components.TimerRoundButton
+import com.afrocuisto.app.ui.components.formatTimerDuration
+import com.afrocuisto.app.ui.components.timerDialFraction
 import com.afrocuisto.app.ui.components.HighResCongratulationsOverlay
 import com.afrocuisto.app.ui.components.RecipeImageOrSkeleton
 import com.afrocuisto.app.ui.components.afroSpringClickable
@@ -198,6 +222,9 @@ import com.afrocuisto.app.ui.theme.nexaTitleEmphasis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+/** Longest comfortable line of text for a step, whatever the width of the screen. */
+private val StepsMaxWidth = 760.dp
 
 private data class RecipeDetailPalette(
     val sheet: Color,
@@ -396,7 +423,11 @@ fun RecipeDetailScreen(
     var startedPhases by remember(recipe.id) {
         mutableStateOf(
             buildSet {
-                if (savedProgress != null && !savedProgress.isFinished) {
+                val savedPhases = savedProgress?.startedPhases
+                if (savedPhases != null) {
+                    if (RECIPE_PHASE_PREPARATION in savedPhases) add(RecipeStepsPhase.PREPARATION)
+                    if (RECIPE_PHASE_COOKING in savedPhases) add(RecipeStepsPhase.COOKING)
+                } else if (savedProgress != null && !savedProgress.isFinished) {
                     val prepIdx = splitSteps.prepSteps.map { s -> s.originalIndex }
                     val cookIdx = splitSteps.cookSteps.map { s -> s.originalIndex }
                     if (savedProgress.completedStepIndices.any { it in prepIdx } ||
@@ -413,6 +444,14 @@ fun RecipeDetailScreen(
             }
         )
     }
+
+    fun isPhaseInProgress(phase: RecipeStepsPhase): Boolean {
+        val steps = if (phase == RecipeStepsPhase.COOKING) splitSteps.cookSteps else splitSteps.prepSteps
+        val done = steps.count { it.originalIndex in completedSteps }
+        return done < steps.size && (phase in startedPhases || done > 0)
+    }
+    // Phase the running timer was started from. Unknown once the screen has been left.
+    var timerPhase by remember(recipe.id) { mutableStateOf<RecipeStepsPhase?>(null) }
 
     val openStepsPhase: (RecipeStepsPhase) -> Unit = { targetPhase ->
         activeStepsPhase = targetPhase
@@ -461,7 +500,12 @@ fun RecipeDetailScreen(
     ) {
         val prepIndices = splitSteps.prepSteps.map { it.originalIndex }
         val cookIndices = splitSteps.cookSteps.map { it.originalIndex }
-        val phaseToSave = when (activeStepsPhase ?: lastOpenedStepsPhase) {
+        // Looking at a phase that is not running must not hide the one that is.
+        val viewedPhase = activeStepsPhase ?: lastOpenedStepsPhase
+        val trackedPhase = viewedPhase?.takeIf { isPhaseInProgress(it) }
+            ?: RecipeStepsPhase.entries.firstOrNull { isPhaseInProgress(it) }
+            ?: viewedPhase
+        val phaseToSave = when (trackedPhase) {
             RecipeStepsPhase.COOKING -> RECIPE_PHASE_COOKING
             RecipeStepsPhase.PREPARATION -> RECIPE_PHASE_PREPARATION
             null -> when {
@@ -472,6 +516,9 @@ fun RecipeDetailScreen(
                 else -> ""
             }
         }
+        val startedPhaseKeys = startedPhases.map {
+            if (it == RecipeStepsPhase.COOKING) RECIPE_PHASE_COOKING else RECIPE_PHASE_PREPARATION
+        }.toSet()
         val hasStartedAnyPhase = startedPhases.isNotEmpty() || completedSteps.isNotEmpty()
         val hasProgress = hasStartedAnyPhase || checkedIngredients.isNotEmpty()
         val currentSaved = RecipeProgressRepository.getProgress(recipe.id)
@@ -488,7 +535,8 @@ fun RecipeDetailScreen(
             currentSaved.completedStepIndices == completedSteps &&
             currentSaved.activePhase == phaseToSave &&
             currentSaved.prepStepIndices == prepIndices &&
-            currentSaved.cookStepIndices == cookIndices
+            currentSaved.cookStepIndices == cookIndices &&
+            currentSaved.startedPhases == startedPhaseKeys
         if (!matchesSaved) {
             RecipeProgressRepository.saveProgress(
                 RecipePreparationProgress(
@@ -503,7 +551,8 @@ fun RecipeDetailScreen(
                     totalSteps = recipe.steps.size,
                     activePhase = phaseToSave,
                     prepStepIndices = prepIndices,
-                    cookStepIndices = cookIndices
+                    cookStepIndices = cookIndices,
+                    startedPhases = startedPhaseKeys
                 )
             )
         }
@@ -558,6 +607,7 @@ fun RecipeDetailScreen(
             ?: ParsedDuration(900, "15 min")
     }
 
+    var showTimerSheet by remember(recipe.id) { mutableStateOf(false) }
     var customTimerMinutes by remember(recipe.id) {
         mutableIntStateOf((defaultCookDuration.seconds / 60).coerceIn(1, 240))
     }
@@ -680,7 +730,8 @@ fun RecipeDetailScreen(
     }
 
     val view = LocalView.current
-    val useLightStatusBarIcons = collapseProgress < 0.55f || isDark
+    // On a tablet the photo is a card on the page: the status bar always sits on the page colour.
+    val useLightStatusBarIcons = isDark || (collapseProgress < 0.55f && !rememberIsTablet())
     DisposableEffect(view, useLightStatusBarIcons, isDark, userPrefs.keepScreenOnInRecipe) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
@@ -1384,11 +1435,13 @@ fun RecipeDetailScreen(
                 }
 
                 // Interactive Ingredient Cards (max 3 by default + animated "Voir plus")
-                val hasMoreIngredients = recipe.ingredients.size > 3
+                // Folding away one or two lines would save nothing on a tall screen.
+                val collapsedCount = if (!isTablet) 3 else if (recipe.ingredients.size <= 10) 10 else 8
+                val hasMoreIngredients = recipe.ingredients.size > collapsedCount
                 val visibleIngredients = if (showAllIngredients || !hasMoreIngredients) {
                     recipe.ingredients
                 } else {
-                    recipe.ingredients.take(3)
+                    recipe.ingredients.take(collapsedCount)
                 }
 
                 Column(
@@ -1452,7 +1505,7 @@ fun RecipeDetailScreen(
                                     text = if (showAllIngredients) {
                                         tr("Voir moins", "Show less", "Ver menos")
                                     } else {
-                                        val extra = recipe.ingredients.size - 3
+                                        val extra = recipe.ingredients.size - collapsedCount
                                         tr("Voir plus ($extra autres)", "Show more ($extra more)", "Ver más ($extra más)")
                                     },
                                     color = Color.White,
@@ -1719,11 +1772,8 @@ fun RecipeDetailScreen(
                     ) {
                         RecipePhaseLauncherButton(
                             title = tr("Préparation", "Preparation", "Preparación"),
-                            subtitle = if (prepSteps.isEmpty()) {
-                                "${recipe.prepTime} · 0 étape"
-                            } else {
-                                "${prepSteps.size} ${if (prepSteps.size > 1) "étapes" else "étape"} · ${recipe.prepTime}"
-                            },
+                            duration = recipe.prepTime,
+                            isStarted = RecipeStepsPhase.PREPARATION in startedPhases,
                             completedCount = prepCompletedCount,
                             totalCount = prepSteps.size,
                             iconRes = R.drawable.ic_solar_cat_fork_knife_outline,
@@ -1737,11 +1787,8 @@ fun RecipeDetailScreen(
 
                         RecipePhaseLauncherButton(
                             title = tr("Cuisson", "Cooking", "Cocción"),
-                            subtitle = if (cookSteps.isEmpty()) {
-                                "${recipe.cookTime} · 0 étape"
-                            } else {
-                                "${cookSteps.size} ${if (cookSteps.size > 1) "étapes" else "étape"} · ${recipe.cookTime}"
-                            },
+                            duration = recipe.cookTime,
+                            isStarted = RecipeStepsPhase.COOKING in startedPhases,
                             completedCount = cookCompletedCount,
                             totalCount = cookSteps.size,
                             iconRes = R.drawable.ic_solar_cat_flame_outline,
@@ -1962,15 +2009,15 @@ fun RecipeDetailScreen(
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(modifier = Modifier.weight(0.45f)) {
-                        val showIngredients = BLOCK_INGREDIENTS in pageBlocks
-                        if (showIngredients) ingredientsSection()
-                        if (hasChefNotes && BLOCK_CHEF_NOTES in pageBlocks) {
-                            if (showIngredients) Spacer(Modifier.height(24.dp))
-                            chefSecretsSection()
-                        }
+                        if (BLOCK_INGREDIENTS in pageBlocks) ingredientsSection()
                     }
                     Column(modifier = Modifier.weight(0.55f)) {
-                        if (BLOCK_STEPS in pageBlocks) preparationStepsSection()
+                        val showSteps = BLOCK_STEPS in pageBlocks
+                        if (showSteps) preparationStepsSection()
+                        if (hasChefNotes && BLOCK_CHEF_NOTES in pageBlocks) {
+                            if (showSteps) Spacer(Modifier.height(24.dp))
+                            chefSecretsSection()
+                        }
                     }
                 }
 
@@ -2051,7 +2098,7 @@ fun RecipeDetailScreen(
                 // Dynamic bottom clearance: reserve dock height only when the floating dock is visible
                 val showFloatingDock = !isNoteInputFocused && (checkedCount > 0 || isTimerActive)
                 val bottomClearance by animateDpAsState(
-                    targetValue = if (showFloatingDock) 112.dp else 24.dp,
+                    targetValue = if (showFloatingDock) 128.dp else 24.dp,
                     animationSpec = tween(durationMillis = 200),
                     label = "recipeBottomClearance"
                 )
@@ -2061,6 +2108,8 @@ fun RecipeDetailScreen(
         }
 
         // 7. ADAPTIVE STICKY TOP BAR (Morphs cleanly on scroll)
+        // No photo behind the buttons on a tablet: they take their plain look from the start.
+        val buttonProgress = if (isTablet) 1f else collapseProgress
         val topBarBg = palette.sheet.copy(alpha = collapseProgress)
         Column(
             modifier = Modifier
@@ -2077,7 +2126,7 @@ fun RecipeDetailScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AdaptiveTopIconButton(
-                    collapseProgress = collapseProgress,
+                    collapseProgress = buttonProgress,
                     palette = palette,
                     onClick = onBack
                 ) { tint ->
@@ -2114,7 +2163,7 @@ fun RecipeDetailScreen(
                     Box(modifier = Modifier.scale(cartIconBounce.value)) {
                         AdaptiveCartTopButton(
                             pendingCount = pendingCartCount,
-                            collapseProgress = collapseProgress,
+                            collapseProgress = buttonProgress,
                             palette = palette,
                             onClick = onNavigateToMarket
                         )
@@ -2124,7 +2173,7 @@ fun RecipeDetailScreen(
                     val isLiked = favoriteIds.contains(recipe.id)
                     Box(modifier = Modifier.scale(likeBounce.value)) {
                         AdaptiveTopIconButton(
-                            collapseProgress = collapseProgress,
+                            collapseProgress = buttonProgress,
                             palette = palette,
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -2264,7 +2313,8 @@ fun RecipeDetailScreen(
                     else -> {
                         CookingTimerDockCard(
                             timerState = timerState,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            onCardClick = { showTimerSheet = true }
                         )
                     }
                 }
@@ -2272,9 +2322,18 @@ fun RecipeDetailScreen(
         }
         }
 
+        if (showTimerSheet) {
+            CookingTimerSheet(
+                title = recipe.name,
+                initialSeconds = timerState.totalSeconds,
+                onDismiss = { showTimerSheet = false }
+            )
+        }
+
         if (showRatingModal) {
             val ratingSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            ModalBottomSheet(
+            AfroSheet(
+                tabletScroll = true,
                 onDismissRequest = {
                     isNoteInputFocused = false
                     showRatingModal = false
@@ -2328,6 +2387,7 @@ fun RecipeDetailScreen(
             val phaseTimerMinutes = if (isPrep) customPrepTimerMinutes else customTimerMinutes
             val isPhaseStarted = phase in startedPhases || phaseSteps.any { it.originalIndex in completedSteps }
             RecipeStepsPhasePage(
+                isOpen = activeStepsPhase != null,
                 phase = phase,
                 recipeName = recipe.name,
                 phaseTime = if (isPrep) recipe.prepTime else recipe.cookTime,
@@ -2362,15 +2422,16 @@ fun RecipeDetailScreen(
                         customTimerMinutes = nextMins
                     }
                 },
-                onStartPhaseTimer = { mins ->
+                onStartPhaseTimer = { seconds ->
                     val prefix = if (isPrep) {
                         trLang(currentLang, "Préparation", "Preparation", "Preparación")
                     } else {
                         trLang(currentLang, "Cuisson", "Cooking", "Cocción")
                     }
+                    timerPhase = phase
                     startRecipeTimer(
-                        stepTitle = "$prefix · $mins min",
-                        seconds = mins * 60
+                        stepTitle = "$prefix · ${formatTimerDuration(seconds)}",
+                        seconds = seconds
                     )
                 },
                 onPreviousStep = { posInPhase ->
@@ -2402,6 +2463,7 @@ fun RecipeDetailScreen(
                     }
                 },
                 onStartStepTimer = { displayNum, duration ->
+                    timerPhase = phase
                     startRecipeTimer(
                         stepTitle = "Étape $displayNum · ${duration.label}",
                         seconds = duration.seconds
@@ -2412,6 +2474,12 @@ fun RecipeDetailScreen(
                     val phaseIndices = phaseSteps.map { it.originalIndex }.toSet()
                     completedSteps = completedSteps - phaseIndices
                     startedPhases = startedPhases - phase
+                    // The cancelled phase takes its timer with it, but never the other phase's one.
+                    val otherPhase = if (isPrep) RecipeStepsPhase.COOKING else RecipeStepsPhase.PREPARATION
+                    val ownsTimer = timerPhase == phase || (timerPhase == null && !isPhaseInProgress(otherPhase))
+                    if (timerState.isActive && timerState.recipeId == recipe.id && ownsTimer) {
+                        CookingTimerService.stop(context)
+                    }
                     phaseSteps.firstOrNull()?.originalIndex?.let { first ->
                         activeStep = first
                         expandedStep = null
@@ -2581,7 +2649,8 @@ private fun PreparationStepCard(
     onPreviousStep: () -> Unit,
     onNextStep: () -> Unit,
     onStartStepTimer: (ParsedDuration) -> Unit,
-    onRestartPhase: (() -> Unit)? = null
+    onRestartPhase: (() -> Unit)? = null,
+    readingRange: IntRange? = null
 ) {
     val isCardActive = isActive && !isCompleted
     val canGoPrevious = isCardActive && stepIndex > 0
@@ -2653,15 +2722,24 @@ private fun PreparationStepCard(
                 Spacer(Modifier.width(13.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
+                    val highlight = afroReadableAccent().copy(alpha = 0.18f)
                     Text(
-                        text = stepText,
+                        text = remember(stepText, readingRange, highlight) {
+                            buildAnnotatedString {
+                                append(stepText)
+                                if (readingRange != null && readingRange.last < stepText.length) {
+                                    addStyle(SpanStyle(background = highlight), readingRange.first, readingRange.last + 1)
+                                }
+                            }
+                        },
                         color = when {
                             isCompleted -> palette.muted
                             isCardActive -> palette.ink
                             else -> palette.secondary
                         },
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp,
+                        // Read from a distance while cooking.
+                        fontSize = if (rememberIsTablet()) 16.sp else 14.sp,
+                        lineHeight = if (rememberIsTablet()) 25.sp else 22.sp,
                         fontWeight = if (isCardActive) FontWeight.Bold else FontWeight.Normal,
                         textDecoration = TextDecoration.None,
                         maxLines = if (isExpanded) Int.MAX_VALUE else 3,
@@ -3006,7 +3084,8 @@ private fun splitRecipeSteps(steps: List<String>): SplitRecipeSteps {
 @Composable
 private fun RecipePhaseLauncherButton(
     title: String,
-    subtitle: String,
+    duration: String,
+    isStarted: Boolean,
     completedCount: Int,
     totalCount: Int,
     iconRes: Int,
@@ -3015,6 +3094,8 @@ private fun RecipePhaseLauncherButton(
     onClick: () -> Unit
 ) {
     val allDone = totalCount > 0 && completedCount >= totalCount
+    val inProgress = totalCount > 0 && !allDone && (isStarted || completedCount > 0)
+    val stepsLabel = "$totalCount ${if (totalCount > 1) "étapes" else "étape"}"
     val containerColor by animateColorAsState(
         targetValue = if (allDone) AfroCrimson else AfroOrange,
         animationSpec = tween(250),
@@ -3090,14 +3171,40 @@ private fun RecipePhaseLauncherButton(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    color = Color.White.copy(alpha = 0.84f),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // Same minimum height with or without the pill, so both cards stay aligned.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when {
+                            inProgress -> stepsLabel
+                            totalCount == 0 -> "$duration · $stepsLabel"
+                            else -> "$stepsLabel · $duration"
+                        },
+                        color = Color.White.copy(alpha = 0.84f),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (inProgress) {
+                        Surface(shape = ExpressivePillShape, color = Color.White) {
+                            Text(
+                                text = tr("En cours", "In progress", "En curso"),
+                                color = AfroOrange,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -3105,6 +3212,7 @@ private fun RecipePhaseLauncherButton(
 
 @Composable
 private fun RecipeStepsPhasePage(
+    isOpen: Boolean,
     phase: RecipeStepsPhase,
     recipeName: String,
     phaseTime: String,
@@ -3143,11 +3251,133 @@ private fun RecipeStepsPhasePage(
     val phaseActivePos = remember(steps, completedSteps, isPhaseStarted) {
         if (!isPhaseStarted) -1 else steps.indexOfFirst { it.originalIndex !in completedSteps }
     }
+    var timerSheet by remember(phase, recipeName) { mutableStateOf<PhaseTimerSheet?>(null) }
     var localExpandedPos by remember(phase, recipeName) {
         mutableStateOf(phaseActivePos.takeIf { it >= 0 })
     }
     LaunchedEffect(phaseActivePos) {
         localExpandedPos = phaseActivePos.takeIf { it >= 0 }
+    }
+
+    // Voice guide: reads the current step and obeys « suivant », « précédent », « pause »…
+    val context = LocalContext.current
+    val view = LocalView.current
+    val appLanguage = LocalAppLanguage.current
+    val guide = remember(recipeName, appLanguage) { RecipeVoiceGuide(context, appLanguage.id) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(guide, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> guide.onHidden()
+                Lifecycle.Event.ON_START -> guide.onVisible()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            guide.release()
+        }
+    }
+    // The hands are busy: the screen stays on for as long as the guide speaks and listens.
+    DisposableEffect(guide.isActive) {
+        val before = view.keepScreenOn
+        if (guide.isActive) view.keepScreenOn = true
+        onDispose { view.keepScreenOn = before }
+    }
+
+    val runVoiceCommand: (VoiceCommand) -> Unit = { command ->
+        when (command) {
+            VoiceCommand.NEXT -> when {
+                phaseActivePos >= 0 -> onNextStep(phaseActivePos)
+                allDone && hasCookingPhase -> onSwitchToCooking()
+                allDone -> guide.repeat()
+                else -> onStartPhase()
+            }
+            VoiceCommand.PREVIOUS -> when {
+                allDone -> onPreviousStep(steps.size)
+                phaseActivePos > 0 -> onPreviousStep(phaseActivePos)
+                else -> guide.repeat()
+            }
+            VoiceCommand.PAUSE -> guide.pause()
+            VoiceCommand.RESUME -> guide.resume()
+            VoiceCommand.REPEAT -> guide.repeat()
+            VoiceCommand.STOP -> guide.stop()
+        }
+    }
+    val currentVoiceCommand by rememberUpdatedState(runVoiceCommand)
+    LaunchedEffect(guide) { guide.onCommand = { currentVoiceCommand(it) } }
+
+    LaunchedEffect(guide, guide.isActive, isOpen, phase, phaseActivePos, allDone) {
+        if (!isOpen) {
+            guide.stop()
+            return@LaunchedEffect
+        }
+        if (!guide.isActive || steps.isEmpty()) return@LaunchedEffect
+        // Always in French, like the steps themselves.
+        val spokenPhase = if (phase == RecipeStepsPhase.PREPARATION) "Préparation" else "Cuisson"
+        fun introOf(position: Int) =
+            if (position < steps.size) {
+                (if (position == 0) "$spokenPhase. " else "") + "Étape ${position + 1} sur ${steps.size}."
+            } else {
+                "$spokenPhase terminée."
+            }
+        fun textOf(position: Int) = when {
+            position < steps.size -> steps[position].text
+            hasCookingPhase -> "On peut passer à la cuisson."
+            else -> "Bon appétit !"
+        }
+        when {
+            allDone -> guide.read(introOf(steps.size), textOf(steps.size))
+            phaseActivePos < 0 -> onStartPhase()
+            else -> guide.read(
+                introOf(phaseActivePos),
+                textOf(phaseActivePos),
+                next = (phaseActivePos + 1..minOf(phaseActivePos + 2, steps.size)).map { introOf(it) to textOf(it) }
+            )
+        }
+    }
+
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            guide.setListeningEnabled(true)
+        } else if (guide.isActive) {
+            // Android no longer shows its question once it was refused twice: the settings are the only way.
+            val canAskAgain = context.findActivity()?.let {
+                ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.RECORD_AUDIO)
+            } ?: true
+            if (!canAskAgain) {
+                runCatching {
+                    context.startActivity(
+                        Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.fromParts("package", context.packageName, null)
+                        )
+                    )
+                }
+            }
+        }
+        guide.start()
+    }
+    val startVoiceGuide: () -> Unit = {
+        val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (hasMic) guide.start() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    // Cancelling a phase also silences the guide, which would otherwise start it again at once.
+    val cancelPhase: () -> Unit = {
+        guide.stop()
+        onResetPhase()
+    }
+
+    val stepsScroll = rememberScrollState()
+    val stepPositions = remember(phase, recipeName) { mutableStateMapOf<Int, Int>() }
+    LaunchedEffect(guide.isActive, phase, phaseActivePos) {
+        if (!guide.isActive || phaseActivePos < 0) return@LaunchedEffect
+        // Once the cards have finished folding and unfolding.
+        delay(380)
+        stepPositions[phaseActivePos]?.let { stepsScroll.animateScrollTo((it - 24).coerceAtLeast(0)) }
     }
 
     val progressTarget = if (steps.isEmpty()) 0f else completedInPhase.toFloat() / steps.size
@@ -3156,6 +3386,69 @@ private fun RecipeStepsPhasePage(
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "phaseStepProgress"
     )
+
+    val wide = rememberIsWideLayout()
+    val guideSection: @Composable () -> Unit = {
+                AnimatedContent(
+                    targetState = guide.isActive,
+                    modifier = Modifier,
+                    transitionSpec = { fadeIn(tween(220)).togetherWith(fadeOut(tween(140))) },
+                    label = "voiceGuide"
+                ) { active ->
+                    if (active) {
+                        VoiceGuideBar(
+                            guide = guide,
+                            canGoPrevious = allDone || phaseActivePos > 0,
+                            onCommand = runVoiceCommand,
+                            onMicClick = {
+                                when (guide.listening) {
+                                    GuideListening.NO_PERMISSION ->
+                                        micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    GuideListening.ON, GuideListening.STARTING -> guide.setListeningEnabled(false)
+                                    else -> guide.setListeningEnabled(true)
+                                }
+                            }
+                        )
+                    } else {
+                        VoiceGuideButton(
+                            ink = palette.ink,
+                            muted = palette.muted,
+                            surface = palette.elevatedCard,
+                            border = palette.border,
+                            onClick = startVoiceGuide
+                        )
+                    }
+                }
+    }
+    val timerDock: @Composable () -> Unit = {
+            AnimatedContent(
+                targetState = isTimerActive,
+                modifier = if (isTablet && !wide) Modifier.widthIn(max = 520.dp) else Modifier.fillMaxWidth(),
+                transitionSpec = {
+                    (slideInVertically { it / 2 } + fadeIn(tween(220))).togetherWith(
+                        slideOutVertically { it / 2 } + fadeOut(tween(160))
+                    )
+                },
+                label = "phaseTimerDock"
+            ) { running ->
+                if (running) {
+                    CookingTimerDockCard(
+                        timerState = timerState,
+                        modifier = Modifier.fillMaxWidth(),
+                        onCardClick = { timerSheet = PhaseTimerSheet(timerMinutes * 60) }
+                    )
+                } else {
+                    PhaseTimerSetupCard(
+                        label = phaseTimerLabel,
+                        minutes = timerMinutes,
+                        palette = palette,
+                        isDark = isDark,
+                        onAdjust = { timerSheet = PhaseTimerSheet(timerMinutes * 60) },
+                        onStart = { onStartPhaseTimer(timerMinutes * 60) }
+                    )
+                }
+            }
+    }
 
     Box(
         modifier = Modifier
@@ -3248,12 +3541,41 @@ private fun RecipeStepsPhasePage(
                     )
                 }
                 Spacer(Modifier.height(12.dp))
+                if (!wide) {
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .widthIn(max = StepsMaxWidth)
+                            .padding(horizontal = 20.dp)
+                    ) { guideSection() }
+                }
+                Spacer(Modifier.height(6.dp))
             }
 
+            Row(Modifier.fillMaxWidth().weight(1f)) {
+            // Landscape tablet: voice guide and timer stand beside the steps, which keep the full height.
+            if (wide) {
+                Column(
+                    modifier = Modifier
+                        .width(388.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    if (steps.isNotEmpty()) guideSection()
+                    timerDock()
+                }
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxHeight()
+                    .verticalScroll(stepsScroll)
+                    .wrapContentWidth()
+                    .widthIn(max = StepsMaxWidth)
+                    .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -3343,25 +3665,28 @@ private fun RecipeStepsPhasePage(
                         val isLastInPhase = posInPhase == steps.lastIndex
                         val stepDuration = remember(stepItem.text) { parseDurationFromText(stepItem.text) }
 
-                        PreparationStepCard(
-                            stepIndex = posInPhase,
-                            isLastStep = isLastInPhase,
-                            stepText = stepItem.text,
-                            isActive = isActive,
-                            isExpanded = isExpanded,
-                            isCompleted = isCompleted,
-                            stepDuration = stepDuration,
-                            palette = palette,
-                            onToggleExpand = {
-                                localExpandedPos = if (localExpandedPos == posInPhase) null else posInPhase
-                            },
-                            onPreviousStep = { onPreviousStep(posInPhase) },
-                            onNextStep = { onNextStep(posInPhase) },
-                            onStartStepTimer = { duration ->
-                                onStartStepTimer(posInPhase + 1, duration)
-                            },
-                            onRestartPhase = if (posInPhase == 0) onResetPhase else null
-                        )
+                        Box(Modifier.onPlaced { stepPositions[posInPhase] = it.positionInParent().y.roundToInt() }) {
+                            PreparationStepCard(
+                                stepIndex = posInPhase,
+                                isLastStep = isLastInPhase,
+                                stepText = stepItem.text,
+                                isActive = isActive,
+                                isExpanded = isExpanded,
+                                isCompleted = isCompleted,
+                                stepDuration = stepDuration,
+                                palette = palette,
+                                readingRange = if (isActive && guide.isActive) guide.readingRange else null,
+                                onToggleExpand = {
+                                    localExpandedPos = if (localExpandedPos == posInPhase) null else posInPhase
+                                },
+                                onPreviousStep = { onPreviousStep(posInPhase) },
+                                onNextStep = { onNextStep(posInPhase) },
+                                onStartStepTimer = { duration ->
+                                    timerSheet = PhaseTimerSheet(duration.seconds, posInPhase + 1, startInSetup = true)
+                                },
+                                onRestartPhase = if (posInPhase == 0) cancelPhase else null
+                            )
+                        }
                     }
 
                     AnimatedVisibility(
@@ -3435,7 +3760,7 @@ private fun RecipeStepsPhasePage(
                                 border = BorderStroke(1.dp, palette.border),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .afroSpringClickable(pressedScale = 0.97f, onClick = onResetPhase)
+                                    .afroSpringClickable(pressedScale = 0.97f, onClick = cancelPhase)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -3463,11 +3788,13 @@ private fun RecipeStepsPhasePage(
                     }
                 }
 
-                Spacer(Modifier.height(104.dp))
+                Spacer(Modifier.height(if (wide) 24.dp else 120.dp))
                 Spacer(Modifier.navigationBarsPadding())
+            }
             }
         }
 
+        if (!wide) {
         // Phase Floating Bottom Timer Dock (Preparation Timer on Preparation page, Cooking Timer on Cooking page)
         Box(
             modifier = Modifier
@@ -3486,42 +3813,45 @@ private fun RecipeStepsPhasePage(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            AnimatedContent(
-                targetState = isTimerActive,
-                modifier = if (isTablet) Modifier.widthIn(max = 520.dp) else Modifier.fillMaxWidth(),
-                transitionSpec = {
-                    (slideInVertically { it / 2 } + fadeIn(tween(220))).togetherWith(
-                        slideOutVertically { it / 2 } + fadeOut(tween(160))
-                    )
-                },
-                label = "phaseTimerDock"
-            ) { running ->
-                if (running) {
-                    CookingTimerDockCard(
-                        timerState = timerState,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    PhaseTimerSetupCard(
-                        label = phaseTimerLabel,
-                        minutes = timerMinutes,
-                        palette = palette,
-                        isDark = isDark,
-                        onDecrement = {
-                            val step = if (timerMinutes > 10) 5 else 1
-                            onAdjustTimerMinutes((timerMinutes - step).coerceAtLeast(1))
-                        },
-                        onIncrement = {
-                            val step = if (timerMinutes >= 10) 5 else 1
-                            onAdjustTimerMinutes((timerMinutes + step).coerceAtMost(240))
-                        },
-                        onStart = { onStartPhaseTimer(timerMinutes) }
-                    )
-                }
+            timerDock()
+        }
+        }
+
+        timerSheet?.let { sheet ->
+            // The duration chosen for the whole phase is kept; the one of a single step is not.
+            val keepDuration: (Int) -> Unit = { seconds ->
+                val minutes = (seconds / 60).coerceAtLeast(1)
+                if (sheet.stepNumber == null && minutes != timerMinutes) onAdjustTimerMinutes(minutes)
             }
+            CookingTimerSheet(
+                title = sheet.stepNumber?.let { number ->
+                    tr("Étape $number", "Step $number", "Paso $number") + " · " + phaseTitle
+                } ?: phaseTimerLabel,
+                initialSeconds = sheet.seconds,
+                startInSetup = sheet.startInSetup,
+                onDismiss = { seconds ->
+                    keepDuration(seconds)
+                    timerSheet = null
+                },
+                onStart = { seconds ->
+                    keepDuration(seconds)
+                    if (sheet.stepNumber != null) {
+                        onStartStepTimer(sheet.stepNumber, ParsedDuration(seconds, formatTimerDuration(seconds)))
+                    } else {
+                        onStartPhaseTimer(seconds)
+                    }
+                }
+            )
         }
     }
 }
+
+/** What the timer sheet was opened for: the whole phase, or one step of it. */
+private data class PhaseTimerSheet(
+    val seconds: Int,
+    val stepNumber: Int? = null,
+    val startInSetup: Boolean = false
+)
 
 @Composable
 private fun PhaseTimerSetupCard(
@@ -3529,10 +3859,10 @@ private fun PhaseTimerSetupCard(
     minutes: Int,
     palette: RecipeDetailPalette,
     isDark: Boolean,
-    onDecrement: () -> Unit,
-    onIncrement: () -> Unit,
+    onAdjust: () -> Unit,
     onStart: () -> Unit
 ) {
+    // Same height and shape as the running timer, so starting it does not move anything.
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -3543,125 +3873,65 @@ private fun PhaseTimerSetupCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .clickable(onClick = onAdjust)
+                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
+            // Small dark dial, the same object as in the timer sheet.
+            Box(
+                modifier = Modifier
+                    .size(60.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF2A0710)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(AfroOrange.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
-                        contentDescription = null,
-                        tint = afroReadableAccent(),
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = palette.elevatedCard,
-                            border = BorderStroke(1.dp, palette.border),
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .clickable(enabled = minutes > 1, onClick = onDecrement)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Remove,
-                                    contentDescription = "Réduire la durée",
-                                    tint = if (minutes > 1) palette.ink else palette.muted,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                        }
-
-                        AnimatedContent(
-                            targetState = minutes,
-                            transitionSpec = {
-                                fadeIn(tween(150)).togetherWith(fadeOut(tween(120)))
-                            },
-                            label = "phaseTimerMinCounter"
-                        ) { mins ->
-                            Text(
-                                text = "$mins min",
-                                style = TextStyle(
-                                    fontFamily = NexaFontFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 15.5.sp,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = palette.ink
-                            )
-                        }
-
-                        Surface(
-                            shape = CircleShape,
-                            color = palette.elevatedCard,
-                            border = BorderStroke(1.dp, palette.border),
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .clickable(enabled = minutes < 240, onClick = onIncrement)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Augmenter la durée",
-                                    tint = palette.ink,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = label,
-                        color = palette.muted,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            Button(
-                onClick = onStart,
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AfroOrange,
-                    contentColor = Color.White
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                modifier = Modifier.height(42.dp)
-            ) {
+                TimerGauge(
+                    fraction = { timerDialFraction(minutes * 60) },
+                    isLive = false,
+                    strokeWidth = 4.dp,
+                    modifier = Modifier.matchParentSize()
+                )
                 Icon(
-                    imageVector = Icons.Default.PlayArrow,
+                    painter = painterResource(id = R.drawable.ic_solar_stopwatch_linear),
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(Modifier.width(5.dp))
-                AutoFitButtonText(
-                    text = tr("Démarrer", "Start", "Iniciar"),
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 13.5.sp
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = formatTimerDuration(minutes * 60),
+                    style = TextStyle(
+                        fontFamily = NexaFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 25.sp,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = palette.ink,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = tr("Toucher pour régler", "Tap to adjust", "Toca para ajustar"),
+                    color = palette.muted,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TimerRoundButton(
+                description = tr("Lancer", "Start", "Iniciar") + " · " + label,
+                color = AfroOrange,
+                size = 56.dp,
+                onClick = onStart
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_solar_play_bold),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         }

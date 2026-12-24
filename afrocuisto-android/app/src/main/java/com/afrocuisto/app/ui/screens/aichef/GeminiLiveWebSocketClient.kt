@@ -15,6 +15,7 @@ import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import android.util.Base64
 import android.util.Log
+import com.afrocuisto.app.data.repository.GeminiGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +79,7 @@ class GeminiLiveWebSocketClient(
     companion object {
         private const val TAG = "GeminiLiveWS"
         private const val WS_ENDPOINT =
-            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained"
 
         // Primary Gemini 3.8 Live low-latency native audio model
         private val LIVE_MODELS = listOf(
@@ -118,6 +119,7 @@ RÈGLES DE CONVERSATION LIVE :
     private var micCaptureJob: Job? = null
     private var playbackWorkerJob: Job? = null
     private var connectTimeoutJob: Job? = null
+    private var openSocketJob: Job? = null
 
     private var audioRecord: AudioRecord? = null
     private var echoCanceler: AcousticEchoCanceler? = null
@@ -136,13 +138,11 @@ RÈGLES DE CONVERSATION LIVE :
     private var previousAudioMode: Int? = null
     private var wasSpeakerphoneOn: Boolean? = null
 
-    private var activeApiKey: String = ""
     private var activeVoiceName: String = "Aoede"
     private var modelAttemptIndex = 0
     private var pendingInitialGreetingPrompt: String? = null
 
     fun connect(
-        apiKey: String,
         voiceProfile: GeminiLiveVoiceProfile,
         hasMicPermission: Boolean,
         initialGreetingPrompt: String? = "Salue chaleureusement l'utilisateur en une courte phrase naturelle et demande-lui ce qu'il a dans son frigo ou ce qu'il veut cuisiner."
@@ -150,15 +150,9 @@ RÈGLES DE CONVERSATION LIVE :
         disconnectInternal(restoreAudioMode = false)
         isClosed.set(false)
         isSetupComplete.set(false)
-        activeApiKey = apiKey.trim()
         activeVoiceName = voiceProfile.geminiApiVoice
         pendingInitialGreetingPrompt = initialGreetingPrompt
         modelAttemptIndex = 0
-
-        if (activeApiKey.isEmpty()) {
-            callbacks.onConnectionFailed("Missing API key")
-            return
-        }
 
         configureCommunicationAudioRouting()
         startPlaybackPipeline()
@@ -166,9 +160,22 @@ RÈGLES DE CONVERSATION LIVE :
     }
 
     private fun openWebSocketForAttempt(hasMicPermission: Boolean) {
+        openSocketJob?.cancel()
+        openSocketJob = scope.launch {
+            // Un jeton par ouverture : il ne sert qu'une fois
+            val token = GeminiGateway.liveToken()
+            if (isClosed.get()) return@launch
+            if (token == null) {
+                handleModelFailureOrFallback("No live token", hasMicPermission)
+            } else {
+                openWebSocket(token, hasMicPermission)
+            }
+        }
+    }
+
+    private fun openWebSocket(token: String, hasMicPermission: Boolean) {
         val modelName = LIVE_MODELS.getOrElse(modelAttemptIndex) { LIVE_MODELS.first() }
-        val wsUrl = "$WS_ENDPOINT?key=$activeApiKey"
-        val request = Request.Builder().url(wsUrl).build()
+        val request = Request.Builder().url(WS_ENDPOINT).header("Authorization", "Token $token").build()
 
         connectTimeoutJob?.cancel()
         connectTimeoutJob = scope.launch {
@@ -839,6 +846,8 @@ RÈGLES DE CONVERSATION LIVE :
     private fun disconnectInternal(restoreAudioMode: Boolean) {
         isClosed.set(true)
         isSetupComplete.set(false)
+        openSocketJob?.cancel()
+        openSocketJob = null
         connectTimeoutJob?.cancel()
         connectTimeoutJob = null
         stopMicrophoneStreaming(sendStreamEnd = false)

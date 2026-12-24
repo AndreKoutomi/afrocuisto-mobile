@@ -28,6 +28,8 @@ data class RecipePreparationProgress(
     val activePhase: String = "",
     val prepStepIndices: List<Int> = emptyList(),
     val cookStepIndices: List<Int> = emptyList(),
+    /** Phases started with their « Commencer » button. Null for progress saved before this field existed. */
+    val startedPhases: Set<String>? = null,
     val updatedAtMillis: Long = System.currentTimeMillis()
 ) {
     /**
@@ -79,6 +81,14 @@ data class RecipePreparationProgress(
             checkedIngredientIndices.isNotEmpty() ||
             completedStepIndices.isNotEmpty() ||
             activeStep > 0
+
+    /**
+     * The current phase was really started, so it deserves a notification and the in-app card.
+     * Ticked ingredients alone, or a phase cancelled with « Reprendre », do not count.
+     */
+    val isTracked: Boolean
+        get() = phaseCompletedCount > 0 ||
+            (startedPhases?.contains(resolvedPhase) ?: (activeStep > 0))
 
     val isFinished: Boolean
         get() = if (phaseTotalSteps > 0) {
@@ -238,14 +248,17 @@ object RecipeProgressRepository {
     fun clearProgress(recipeId: String) {
         if (!_progressMap.value.containsKey(recipeId)) return
         _progressMap.value = _progressMap.value - recipeId
-        if (activeRecipeId == recipeId) {
+        val wasActive = activeRecipeId == recipeId
+        if (wasActive) {
             activeRecipeId = _progressMap.value.values
-                .filter { it.hasStarted && !it.isFinished }
+                .filter { it.isTracked && !it.isFinished }
                 .maxByOrNull { it.updatedAtMillis }
                 ?.recipeId
         }
         persistState()
-        refreshActiveProgress(notifyNative = true)
+        // The cleared recipe owned the system notification: remove it without announcing another recipe instead.
+        refreshActiveProgress(notifyNative = !wasActive)
+        if (wasActive) dismissActiveNotificationOnly()
     }
 
     fun dismissActiveNotificationOnly() {
@@ -254,15 +267,15 @@ object RecipeProgressRepository {
 
     private fun refreshActiveProgress(notifyNative: Boolean) {
         val currentMap = _progressMap.value
-        val candidate = activeRecipeId?.let { currentMap[it] }?.takeIf { it.hasStarted }
+        val candidate = activeRecipeId?.let { currentMap[it] }?.takeIf { it.isTracked }
             ?: currentMap.values
-                .filter { it.hasStarted }
+                .filter { it.isTracked }
                 .maxByOrNull { it.updatedAtMillis }
 
         _activeProgress.value = candidate
         if (notifyNative) {
             val ctx = appContext ?: return
-            if (candidate != null && candidate.hasStarted && !candidate.isFinished) {
+            if (candidate != null && candidate.recipeId == activeRecipeId && !candidate.isFinished) {
                 RecipeProgressNotificationManager.showOrUpdate(ctx, candidate)
             } else {
                 RecipeProgressNotificationManager.cancel(ctx)

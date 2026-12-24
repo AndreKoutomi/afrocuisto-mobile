@@ -55,3 +55,7 @@ content_path = "./supabase/templates/recovery.html"
 [auth.mfa.totp]
 enroll_enabled = true
 verify_enabled = true
+
+# La fonction vérifie elle-même la session : la clé publique seule ne suffit pas
+[functions.gemini]
+verify_jwt = false

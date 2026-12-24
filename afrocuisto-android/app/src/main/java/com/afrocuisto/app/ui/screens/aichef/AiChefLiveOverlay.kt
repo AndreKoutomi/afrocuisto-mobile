@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import com.afrocuisto.app.ui.components.AfroSheet
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -49,7 +50,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -798,7 +798,8 @@ private fun LiveVoiceSheet(
     onSelect: (GeminiLiveVoiceProfile) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = LiveSheet,

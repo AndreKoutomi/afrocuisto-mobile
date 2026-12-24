@@ -3,12 +3,14 @@ package com.afrocuisto.app.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -37,6 +39,38 @@ fun rememberAfroWindowWidthClass(): AfroWindowWidthClass {
 @Composable
 fun rememberIsTablet(): Boolean = rememberAfroWindowWidthClass() != AfroWindowWidthClass.COMPACT
 
+/**
+ * Landscape tablets: wide enough for side-by-side panes and tall enough for a side navigation rail.
+ * A phone lying on its side is wide too, but far too short for either.
+ */
+@Composable
+fun rememberIsWideLayout(): Boolean =
+    rememberAfroWindowWidthClass() == AfroWindowWidthClass.EXPANDED &&
+        LocalConfiguration.current.screenHeightDp >= 560
+
+/** A tablet is held further away than a phone: everything is drawn a little larger on it. */
+private const val LARGE_SCREEN_SCALE = 1.12f
+
+/**
+ * Enlarges text, icons and touch targets together on tablets; phones are left untouched.
+ * Every window (dialog, sheet) starts again from the device density, so each one has to apply it.
+ */
+@Composable
+fun AfroLargeScreenScale(content: @Composable () -> Unit) {
+    val configuration = LocalConfiguration.current
+    if (configuration.smallestScreenWidthDp < 600) {
+        content()
+    } else {
+        CompositionLocalProvider(
+            LocalDensity provides Density(
+                density = configuration.densityDpi / 160f * LARGE_SCREEN_SCALE,
+                fontScale = LocalDensity.current.fontScale
+            ),
+            content = content
+        )
+    }
+}
+
 fun adaptiveGridColumns(widthClass: AfroWindowWidthClass): Int = when (widthClass) {
     AfroWindowWidthClass.COMPACT -> 2
     AfroWindowWidthClass.MEDIUM -> 3
@@ -63,8 +97,9 @@ fun AdaptiveCenteredContainer(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = maxWidth),
+                    // The cap has to come first: after fillMaxWidth it would have no effect.
+                    .widthIn(max = maxWidth)
+                    .fillMaxSize(),
                 content = content
             )
         }

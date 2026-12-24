@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.theme.LikeRed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,7 +28,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
@@ -97,7 +97,8 @@ internal fun PostOptionsSheet(
     onDismiss: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = SheetShape,
@@ -165,7 +166,8 @@ internal fun ReportPostSheet(
     val colors = MaterialTheme.colorScheme
     var selected by remember { mutableStateOf<String?>(null) }
     var details by remember { mutableStateOf("") }
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = SheetShape,
@@ -249,7 +251,8 @@ internal fun EditPostSheet(
 ) {
     val colors = MaterialTheme.colorScheme
     var text by remember { mutableStateOf(initial) }
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = SheetShape,
@@ -338,7 +341,7 @@ internal fun AuthorSheet(
     val accent = afroReadableAccent()
     val reactionsReceived = posts.sumOf { it.likesCount }
     val recipesShared = posts.count { !it.recipeName.isNullOrBlank() || it.type == "recipe" }
-    ModalBottomSheet(
+    AfroSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = SheetShape,
@@ -432,7 +435,8 @@ internal fun HiddenContentSheet(
     onRestoreAll: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    ModalBottomSheet(
+    AfroSheet(
+        tabletScroll = true,
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = SheetShape,

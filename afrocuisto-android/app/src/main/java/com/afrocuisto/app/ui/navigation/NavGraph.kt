@@ -97,6 +97,7 @@ import com.afrocuisto.app.R
 import com.afrocuisto.app.data.network.NetworkMonitor
 import com.afrocuisto.app.data.repository.AiChefRepository
 import com.afrocuisto.app.data.repository.AuthRepository
+import com.afrocuisto.app.data.repository.GeminiGateway
 import com.afrocuisto.app.data.repository.AuthResult
 import com.afrocuisto.app.data.repository.AuthSessionState
 import com.afrocuisto.app.data.repository.CommunityRepository
@@ -115,6 +116,7 @@ import com.afrocuisto.app.ui.components.ConnectivityBanner
 import com.afrocuisto.app.ui.components.InteractiveTimerPill
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
 import com.afrocuisto.app.ui.components.rememberIsTablet
+import com.afrocuisto.app.ui.components.rememberIsWideLayout
 import com.afrocuisto.app.ui.components.rememberKeyboardDismisser
 import com.afrocuisto.app.ui.screens.aichef.AiChefScreen
 import com.afrocuisto.app.ui.screens.aichef.GeminiVoiceCatalog
@@ -160,7 +162,9 @@ fun NavGraph(
     val haptics = rememberAfroHaptics()
     val prefsRepo = userPreferencesRepository
         ?: remember { UserPreferencesRepository(context.applicationContext) }
-    val authRepository = remember { AuthRepository(context.applicationContext, prefsRepo) }
+    val authRepository = remember {
+        AuthRepository(context.applicationContext, prefsRepo).also(GeminiGateway::init)
+    }
     val voicePrefs = remember { GeminiVoicePreferences(context.applicationContext) }
     val aiChefRepository = remember { AiChefRepository(context.applicationContext) }
     val communityRepository = remember { CommunityRepository(context.applicationContext) }
@@ -518,10 +522,19 @@ fun NavGraph(
         label = "recipeOverlayParallax"
     )
     val isTablet = rememberIsTablet()
-    val tabScreenModifier = if (isTablet) {
+    val useNavRail = rememberIsWideLayout()
+    val tabScreenModifier = if (useNavRail) {
+        Modifier
+            .fillMaxSize()
+            .padding(start = TabletRailWidth)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    } else if (isTablet) {
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(bottom = TabletBarHeight)
     } else {
         Modifier
             .fillMaxSize()
@@ -532,6 +545,14 @@ fun NavGraph(
     val standardPushModifier = Modifier
         .fillMaxSize()
         .statusBarsPadding()
+    // The profile pages have their own background: on a tablet it has to reach the edges around the column.
+    val profilePushModifier = if (isTablet) {
+        Modifier
+            .background(if (isAfroDarkTheme()) MaterialTheme.colorScheme.background else Color(0xFFF8F9FA))
+            .then(standardPushModifier)
+    } else {
+        standardPushModifier
+    }
 
     Box(
         modifier = Modifier
@@ -685,7 +706,7 @@ fun NavGraph(
                     }
 
                     composable(Screen.Market.route) {
-                        AdaptiveCenteredContainer(modifier = tabScreenModifier, maxWidth = 960.dp) {
+                        AdaptiveCenteredContainer(modifier = tabScreenModifier, maxWidth = if (useNavRail) 1200.dp else 960.dp) {
                             AfroDeferredScreen(skeleton = { MarketSkeleton() }) {
                                 MarketScreen(repository = shoppingRepository)
                             }
@@ -693,7 +714,7 @@ fun NavGraph(
                     }
 
                     composable(Screen.Community.route) {
-                        AdaptiveCenteredContainer(modifier = tabScreenModifier, maxWidth = 820.dp) {
+                        AdaptiveCenteredContainer(modifier = tabScreenModifier, maxWidth = 720.dp) {
                             AfroDeferredScreen(skeleton = { CommunitySkeleton() }) {
                                 CommunityScreen(
                                     onNavigateToRecipeDetail = { recipeId ->
@@ -731,7 +752,7 @@ fun NavGraph(
                     }
 
                     composable(Screen.AiChef.route) {
-                        AdaptiveCenteredContainer(maxWidth = 860.dp) {
+                        Box(Modifier.fillMaxSize()) {
                             AfroDeferredScreen(skeleton = { AiChefSkeleton() }) {
                                 AiChefScreen(
                                     onBack = ::popWithHaptic,
@@ -843,7 +864,7 @@ fun NavGraph(
                     }
 
                     composable(Screen.Profile.route) {
-                        AdaptiveCenteredContainer(modifier = standardPushModifier, maxWidth = 860.dp) {
+                        AdaptiveCenteredContainer(modifier = profilePushModifier, maxWidth = 760.dp) {
                             AfroDeferredScreen(skeleton = { ProfileSkeleton() }) {
                                 ProfileScreen(
                                     onBack = ::popWithHaptic,
@@ -889,7 +910,7 @@ fun NavGraph(
                     }
 
                     composable(Screen.AccountProfile.route) {
-                        AdaptiveCenteredContainer(modifier = standardPushModifier, maxWidth = 860.dp) {
+                        AdaptiveCenteredContainer(modifier = profilePushModifier, maxWidth = 760.dp) {
                             AfroDeferredScreen(skeleton = { AccountProfileSkeleton() }) {
                                 UserProfileDetailScreen(
                                     onBack = ::popWithHaptic,
@@ -916,8 +937,10 @@ fun NavGraph(
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .padding(
+                                start = if (showBottomBar && useNavRail) TabletRailWidth else 0.dp,
                                 bottom = when {
-                                    showBottomBar && isTablet -> 88.dp
+                                    showBottomBar && useNavRail -> 16.dp
+                                    showBottomBar && isTablet -> TabletBarHeight + 10.dp
                                     showBottomBar -> 73.dp
                                     else -> 12.dp
                                 }
@@ -931,14 +954,27 @@ fun NavGraph(
                 // Permanently composed navigation bar animated strictly on GPU (zero mount/unmount/reflow jank)
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
+                        .align(if (useNavRail) Alignment.CenterStart else Alignment.BottomCenter)
                         .graphicsLayer {
-                            translationY = bottomBarHideProgress * size.height
+                            if (useNavRail) {
+                                translationX = -bottomBarHideProgress * size.width
+                            } else {
+                                translationY = bottomBarHideProgress * size.height
+                            }
                             alpha = 1f - bottomBarHideProgress
                         }
                 ) {
-                    if (isTablet) {
-                        TabletFloatingNavBar(
+                    if (useNavRail) {
+                        TabletNavRail(
+                            currentRoute = currentRoute,
+                            onNavigate = { route -> if (showBottomBar && !isRecipeDetailOpen && !isAiChefOpen) switchBottomTab(route) },
+                            onOpenAiChef = {
+                                if (showBottomBar && !isRecipeDetailOpen) openAiChef(null)
+                            },
+                            marketBadgeCount = pendingMarketCount
+                        )
+                    } else if (isTablet) {
+                        TabletBottomBar(
                             currentRoute = currentRoute,
                             onNavigate = { route -> if (showBottomBar && !isRecipeDetailOpen && !isAiChefOpen) switchBottomTab(route) },
                             onOpenAiChef = {
@@ -968,7 +1004,7 @@ fun NavGraph(
                     BackHandler(enabled = isAiChefOpen && !isRecipeDetailOpen) {
                         closeAiChef(withHaptic = true)
                     }
-                    AdaptiveCenteredContainer(maxWidth = 860.dp) {
+                    Box(Modifier.fillMaxSize()) {
                         AiChefScreen(
                             onBack = { closeAiChef(withHaptic = true) },
                             repository = aiChefRepository,
@@ -1038,11 +1074,12 @@ fun NavGraph(
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(
-                        start = 18.dp,
+                        start = if (showBottomBar && useNavRail && !isRecipeDetailOpen) TabletRailWidth + 18.dp else 18.dp,
                         end = 18.dp,
                         bottom = when {
                             isRecipeDetailOpen -> 18.dp
-                            showBottomBar && isTablet -> 90.dp
+                            showBottomBar && useNavRail -> 18.dp
+                            showBottomBar && isTablet -> TabletBarHeight + 12.dp
                             showBottomBar -> 74.dp
                             else -> 16.dp
                         }

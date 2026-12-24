@@ -43,7 +43,7 @@ object RecipeProgressNotificationManager {
     }
 
     fun showOrUpdate(context: Context, progress: RecipePreparationProgress) {
-        if (!progress.hasStarted || progress.isFinished) {
+        if (!progress.isTracked || progress.isFinished) {
             cancel(context)
             return
         }

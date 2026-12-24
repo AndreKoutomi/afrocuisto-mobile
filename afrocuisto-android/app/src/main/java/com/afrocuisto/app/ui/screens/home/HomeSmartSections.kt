@@ -1,5 +1,8 @@
 package com.afrocuisto.app.ui.screens.home
 
+import androidx.compose.foundation.layout.widthIn
+import com.afrocuisto.app.ui.components.rememberIsWideLayout
+import com.afrocuisto.app.ui.components.rememberIsTablet
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -191,6 +194,7 @@ internal fun HomeCategoryCircles(
     }
     if (entries.isEmpty()) return
 
+    val isTablet = rememberIsTablet()
     Column(modifier.fillMaxWidth()) {
         if (config.showTitle && title.isNotBlank()) {
             HomeSectionHeader(title = title, onSeeAll = null)
@@ -198,13 +202,13 @@ internal fun HomeCategoryCircles(
         }
         LazyRow(
             contentPadding = PaddingValues(horizontal = HomeGutter),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 16.dp),
             flingBehavior = rememberSmoothFlingBehavior()
         ) {
             items(entries, key = { it.first.id }, contentType = { "category" }) { (category, dish, _) ->
                 Column(
                     modifier = Modifier
-                        .width(76.dp)
+                        .width(if (isTablet) 104.dp else 76.dp)
                         .afroSpringClickable(pressedScale = 0.92f, haptic = AfroHapticKind.NONE) { onOpen(category.id) },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -213,7 +217,7 @@ internal fun HomeCategoryCircles(
                         contentDescription = null,
                         iconSize = 22.dp,
                         modifier = Modifier
-                            .size(74.dp)
+                            .size(if (isTablet) 96.dp else 74.dp)
                             .clip(CircleShape)
                             .border(1.dp, homeHairline(), CircleShape)
                     )
@@ -260,7 +264,9 @@ internal fun HomeSmartCollections(
             modifier = Modifier.padding(horizontal = HomeGutter),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            entries.chunked(columns).forEach { row ->
+            // Three wider cards rather than a last row with holes in it.
+            val perRow = if (columns == 4 && entries.size % 4 != 0 && entries.size % 3 == 0) 3 else columns
+            entries.chunked(perRow).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (collection, dish, count) ->
                         Surface(
@@ -303,7 +309,7 @@ internal fun HomeSmartCollections(
                             }
                         }
                     }
-                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -324,7 +330,7 @@ internal fun HomeRecipeRow(
         flingBehavior = rememberSmoothFlingBehavior()
     ) {
         items(recipes, key = { it.id }, contentType = { "recipe" }) { recipe ->
-            Box(Modifier.width(184.dp)) {
+            Box(Modifier.width(if (rememberIsTablet()) 208.dp else 184.dp)) {
                 SunRecipeCard(
                     recipe = recipe,
                     isFavorite = recipe.id in favoriteIds,
@@ -357,6 +363,7 @@ internal fun HomeTimePicker(
         }
     }
     if (slots.isEmpty()) return
+    val isTablet = rememberIsTablet()
     var chosen by rememberSaveable { mutableStateOf(0) }
     val current = slots.firstOrNull { it.first == chosen } ?: slots[slots.size / 2]
 
@@ -372,12 +379,13 @@ internal fun HomeTimePicker(
             modifier = Modifier.fillMaxWidth().padding(horizontal = HomeGutter),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Stretched over a tablet, three short choices would look like empty bars.
             slots.forEach { (limit, _) ->
                 HomeChoiceChip(
                     label = if (limit % 60 == 0) "${limit / 60} h" else if (limit > 60) "${limit / 60} h ${limit % 60}" else "$limit min",
                     selected = limit == current.first,
                     onClick = { chosen = limit },
-                    modifier = Modifier.weight(1f)
+                    modifier = if (isTablet) Modifier.widthIn(min = 120.dp) else Modifier.weight(1f)
                 )
             }
         }
@@ -462,9 +470,10 @@ internal fun HomeTopRanked(
             border = BorderStroke(1.dp, homeHairline()),
             modifier = Modifier.fillMaxWidth().padding(horizontal = HomeGutter)
         ) {
-            Column(Modifier.padding(vertical = 6.dp)) {
-                ranked.forEachIndexed { index, recipe ->
-                    if (index > 0) {
+            val rankedColumn: @Composable (List<IndexedValue<Recipe>>, Modifier) -> Unit = { entries, columnModifier ->
+            Column(columnModifier.padding(vertical = 6.dp)) {
+                entries.forEachIndexed { position, (index, recipe) ->
+                    if (position > 0) {
                         HorizontalDivider(
                             modifier = Modifier.padding(start = 122.dp, end = 16.dp),
                             thickness = 1.dp, color = homeHairline()
@@ -514,6 +523,17 @@ internal fun HomeTopRanked(
                         )
                     }
                 }
+            }
+            }
+            val entries = ranked.withIndex().toList()
+            if (rememberIsWideLayout()) {
+                val half = (entries.size + 1) / 2
+                Row(Modifier.fillMaxWidth()) {
+                    rankedColumn(entries.take(half), Modifier.weight(1f))
+                    rankedColumn(entries.drop(half), Modifier.weight(1f))
+                }
+            } else {
+                rankedColumn(entries, Modifier)
             }
         }
     }

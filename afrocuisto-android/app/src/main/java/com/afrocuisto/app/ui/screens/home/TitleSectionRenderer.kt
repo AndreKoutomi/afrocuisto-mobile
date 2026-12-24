@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.home
 
+import com.afrocuisto.app.ui.components.rememberIsTablet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -179,11 +180,17 @@ fun HomeCmsTitleSection(
     val formattedTitle = applyTextTransform(section.title, config.textTransform)
     val containerShape = RoundedCornerShape(config.borderRadius.coerceIn(0f, 28f).dp)
 
+    // On a tablet the title lines up with the sections around it, whose margin is fixed.
+    val sidePadding = if (rememberIsTablet() && resolvedBgColor == null) {
+        HomeGutter
+    } else {
+        config.paddingHorizontal.coerceIn(0f, 32f).dp
+    }
     val containerModifier = Modifier
         .fillMaxWidth()
         .padding(
-            start = config.paddingHorizontal.coerceIn(0f, 32f).dp,
-            end = config.paddingHorizontal.coerceIn(0f, 32f).dp,
+            start = sidePadding,
+            end = sidePadding,
             top = config.paddingTop.coerceIn(0f, 32f).dp,
             bottom = config.paddingBottom.coerceIn(0f, 32f).dp
         )

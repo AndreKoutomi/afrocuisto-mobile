@@ -127,10 +127,9 @@ class RecipeRepository {
                             isActive = obj["is_active"]?.jsonPrimitive?.booleanOrNull ?: true
                         )
                     }.getOrNull()
-                }
+                }.filter { it.sectionType != "ai_config" }
                 remoteSectionsLoaded = true
                 _homeSections.value = sections
-                syncRemoteAiConfig(sections)
                 persistHomeSections(sections)
             }
         }
@@ -290,8 +289,6 @@ class RecipeRepository {
         private var favPrefs: android.content.SharedPreferences? = null
         private val sharedRecipes = MutableStateFlow<List<Recipe>>(getMockRecipes())
         private val sharedHomeSections = MutableStateFlow<List<HomeSection>>(emptyList())
-        private val sharedGeminiApiKey = MutableStateFlow(BuildConfig.GEMINI_API_KEY.trim())
-        val remoteGeminiApiKey: StateFlow<String> = sharedGeminiApiKey.asStateFlow()
         private val sharedFavoriteIds = MutableStateFlow<Set<String>>(emptySet())
         private val sharedFavoriteAddedEvent = MutableStateFlow<FavoriteAddedEvent?>(null)
         @Volatile private var remoteRecipesLoaded = false
@@ -329,20 +326,9 @@ class RecipeRepository {
                     val decoded = cacheJson.decodeFromString<List<HomeSection>>(sectionsFile.readText())
                     if (decoded.isNotEmpty() && !remoteSectionsLoaded) {
                         sharedHomeSections.value = decoded
-                        syncRemoteAiConfig(decoded)
                     }
                 }
             }
-        }
-
-        private fun syncRemoteAiConfig(sections: List<HomeSection>) {
-            val aiSection = sections.firstOrNull { it.sectionType == "ai_config" }
-            val remoteKey = aiSection?.itemIds
-                ?.firstOrNull { it.startsWith("key:") }
-                ?.removePrefix("key:")
-                ?.trim()
-                .orEmpty()
-            sharedGeminiApiKey.value = remoteKey.ifBlank { BuildConfig.GEMINI_API_KEY.trim() }
         }
 
         private fun persistRecipes(recipes: List<Recipe>) {

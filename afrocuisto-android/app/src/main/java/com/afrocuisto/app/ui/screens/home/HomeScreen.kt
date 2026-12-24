@@ -361,7 +361,7 @@ fun HomeScreen(
                             if (searchQuery.isEmpty()) {
                                 Text(
                                     text = homeSettings.searchPlaceholder.ifBlank { "Plat, pays ou ingrédient..." },
-                                    fontSize = 12.sp,
+                                    fontSize = if (isTablet) 14.sp else 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = placeholderColor,
                                     maxLines = 1,
@@ -375,7 +375,7 @@ fun HomeScreen(
                                 textStyle = TextStyle(
                                     fontFamily = NexaFontFamily,
                                     color = titleColor,
-                                    fontSize = 12.5.sp,
+                                    fontSize = if (isTablet) 14.sp else 12.5.sp,
                                     fontWeight = FontWeight.Medium
                                 ),
                                 cursorBrush = SolidColor(AfroOrange),
@@ -1000,14 +1000,14 @@ private fun AppleAutoScrollDishCarousel(
     ) {
         HorizontalPager(
             state = pagerState,
-            pageSize = if (isTablet) PageSize.Fixed(316.dp) else PageSize.Fill,
+            pageSize = if (isTablet) PageSize.Fixed(328.dp) else PageSize.Fill,
             contentPadding = if (isTablet) {
-                PaddingValues(horizontal = 24.dp, vertical = 18.dp)
+                PaddingValues(horizontal = HomeGutter, vertical = 18.dp)
             } else {
                 // Carte centrale plus étroite : les cartes voisines dépassent sur les côtés.
                 PaddingValues(horizontal = 44.dp, vertical = 18.dp)
             },
-            pageSpacing = if (isTablet) 8.dp else 10.dp,
+            pageSpacing = if (isTablet) 14.dp else 10.dp,
             beyondViewportPageCount = if (isTablet) 3 else 2,
             flingBehavior = flingBehavior,
             key = { page ->
@@ -1024,7 +1024,8 @@ private fun AppleAutoScrollDishCarousel(
                 isFavorite = favoriteIds.contains(recipe.id),
                 isDark = isDark,
                 pageOffsetProvider = {
-                    if (page in 0 until pagerState.pageCount) pagerState.getOffsetDistanceInPages(page) else 0f
+                    // Several cards are fully visible on a tablet: none of them fades.
+                    if (!isTablet && page in 0 until pagerState.pageCount) pagerState.getOffsetDistanceInPages(page) else 0f
                 },
                 onToggleFavorite = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
