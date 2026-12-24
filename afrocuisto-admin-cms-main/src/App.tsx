@@ -20,6 +20,7 @@ import { Community } from './pages/Community';
 import { Bugs } from './pages/Bugs';
 import { Login } from './pages/Login';
 import { supabase } from './lib/supabase';
+import { isSessionVerified } from './lib/mfa';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -64,7 +65,7 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!session) {
+  if (!isSessionVerified(session)) {
     return <Navigate to="/login" replace />;
   }
 
@@ -83,7 +84,7 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     if (location.pathname === '/notifications') return 'Notifications';
     if (location.pathname === '/releases') return 'Mises à jour';
     if (location.pathname === '/backups') return 'Sauvegardes';
-    if (location.pathname === '/settings') return 'Réglages de l’IA';
+    if (location.pathname === '/settings') return 'Réglages';
     if (location.pathname === '/community') return 'Communauté';
     return 'Kokot Studio';
   };
@@ -244,7 +245,7 @@ function App() {
     <Router>
       <DialogHost />
       <Routes>
-        <Route path="/login" element={!session ? <Login /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/login" element={isSessionVerified(session) ? <Navigate to="/dashboard" replace /> : <Login awaitingCode={Boolean(session)} />} />
         <Route
           path="/*"
           element={

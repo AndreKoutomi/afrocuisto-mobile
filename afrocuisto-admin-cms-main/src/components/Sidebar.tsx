@@ -235,7 +235,7 @@ export function Sidebar({
 
       {/* Settings + Profile Footer */}
       <div className="sb-bottom">
-        {renderNavLink({ to: '/settings', label: 'Réglages de l’IA', icon: Settings })}
+        {renderNavLink({ to: '/settings', label: 'Réglages', icon: Settings })}
 
         <div className="sb-user-card">
           <div className="sb-avatar" title={userEmail || 'Administrateur'}>

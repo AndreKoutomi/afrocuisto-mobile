@@ -15,27 +15,26 @@ function localApiProxyPlugin(): Plugin {
         .map((e) => e.trim().toLowerCase())
         .filter(Boolean)
 
-      const verifyAdmin = async (req: import('http').IncomingMessage) => {
-        const raw = String(req.headers['x-admin-auth'] || req.headers.authorization || '')
-        const token = raw.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
-        if (!token || !supabaseUrl || !serviceKey) return false
-        const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
-          headers: { apikey: serviceKey, Authorization: `Bearer ${token}` },
-        })
-        if (!res.ok) return false
-        const user = (await res.json()) as { email?: string }
-        return Boolean(user?.email && allowedEmails.includes(user.email.trim().toLowerCase()))
+      process.env.SUPABASE_URL = supabaseUrl
+      process.env.SUPABASE_SERVICE_ROLE_KEY = serviceKey
+      process.env.ADMIN_ALLOWED_EMAILS = allowedEmails.join(',')
+
+      // Même contrôle qu’en production, double authentification comprise.
+      const checkAdmin = async (req: import('http').IncomingMessage) => {
+        const { requireAdmin } = await server.ssrLoadModule('/api/_auth.ts')
+        const token = String(req.headers['x-admin-auth'] || req.headers.authorization || '')
+        return requireAdmin(new Request('http://localhost/', { headers: { 'x-admin-auth': token } }))
       }
 
       server.middlewares.use(async (req, res, next) => {
         const reqUrl = req.url || ''
         if (!reqUrl.startsWith('/api/')) return next()
 
-        const authorized = await verifyAdmin(req)
-        if (!authorized) {
-          res.statusCode = 401
+        const auth = await checkAdmin(req)
+        if (!auth.ok) {
+          res.statusCode = auth.response.status
           res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify({ error: 'Authentification administrateur requise.' }))
+          res.end(await auth.response.text())
           return
         }
 

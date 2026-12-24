@@ -1,0 +1,102 @@
+.two-factor-code {
+  font-family: var(--font-mono);
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+
+.login-field .two-factor-code {
+  font-size: 20px;
+}
+
+.login-form > .login-error {
+  margin-top: 0;
+}
+
+.two-factor-enroll {
+  margin-top: 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* Fond blanc dans les deux thèmes : un QR code inversé se scanne mal. */
+.two-factor-enroll img {
+  display: block;
+  margin: 20px auto;
+  padding: 12px;
+  box-sizing: content-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+
+.two-factor-enroll summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.two-factor-enroll details p {
+  margin: 10px 0;
+}
+
+.two-factor-enroll code {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--fill);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.two-factor-switch {
+  display: block;
+  margin: 20px auto 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+
+.two-factor-card {
+  padding: 28px;
+}
+
+.two-factor-card h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.two-factor-card > p {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.two-factor-devices {
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.two-factor-devices li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.two-factor-devices div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.two-factor-devices small {
+  display: block;
+  color: var(--text-muted);
+}
+
+.two-factor-add {
+  max-width: 360px;
+}

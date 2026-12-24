@@ -25,6 +25,15 @@ export function getSupabaseServerConfig(): { supabaseUrl: string; serviceRoleKey
   return { supabaseUrl, serviceRoleKey };
 }
 
+/** Niveau de la session : « aal2 » après un code Google Authenticator, « aal1 » avec le seul mot de passe. */
+function sessionLevel(accessToken: string): string | undefined {
+  try {
+    return JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString('utf8')).aal;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function requireAdmin(request: Request): Promise<AdminAuthResult> {
   const config = getSupabaseServerConfig();
   if (!config) {
@@ -83,6 +92,17 @@ export async function requireAdmin(request: Request): Promise<AdminAuthResult> {
         ok: false,
         response: Response.json(
           { error: 'Accès refusé : compte non autorisé.' },
+          { status: 403 }
+        ),
+      };
+    }
+
+    // Le jeton est lu seulement ici, une fois sa signature validée par Supabase ci-dessus.
+    if (sessionLevel(accessToken) !== 'aal2') {
+      return {
+        ok: false,
+        response: Response.json(
+          { error: 'Code Google Authenticator requis.', code: 'mfa_required' },
           { status: 403 }
         ),
       };

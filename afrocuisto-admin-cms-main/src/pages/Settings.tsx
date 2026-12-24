@@ -6,6 +6,7 @@ import {
 } from '../components/SolarIcons';
 import { AI_STORAGE_KEYS, getStoredAiModel, getStoredGeminiKey } from '../lib/ai';
 import { supabase, supabaseAdmin } from '../lib/supabase';
+import { TwoFactorSettings } from '../components/TwoFactorSettings';
 
 interface GeminiModelOption {
     value: string;
@@ -259,6 +260,7 @@ export function SettingsPage() {
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <TwoFactorSettings />
             <form onSubmit={handleSave} className="card" style={{ padding: '28px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '24px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
