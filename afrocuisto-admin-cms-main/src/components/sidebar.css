@@ -155,7 +155,6 @@
 
 .content-area {
   width: 100%;
-  max-width: 1440px;
   padding: 28px 40px 64px;
   animation: page-in 0.32s var(--ease);
 }

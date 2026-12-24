@@ -277,7 +277,7 @@ export function BackupsPage() {
     }
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '1180px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {feedback && (
                 <div style={{
                     display: 'flex',
