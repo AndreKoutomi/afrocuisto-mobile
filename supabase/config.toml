@@ -24,20 +24,29 @@ additional_redirect_urls = ["https://afrocuisto.app", "com.afrocuisto.app://auth
 jwt_expiry = 3600
 enable_signup = true
 
+[auth.rate_limit]
+email_sent = 30
+
 [auth.email]
 enabled = true
 double_confirm_changes = true
 enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
 
 [auth.email.smtp]
 enabled = true
-host = "smtp.gmail.com"
+host = "smtp.resend.com"
 port = 465
-user = "kokotcuisine@gmail.com"
+user = "resend"
 pass = "env(SUPABASE_AUTH_SMTP_PASS)"
-admin_email = "kokotcuisine@gmail.com"
+admin_email = "no-reply@kokotcuisines.com"
 sender_name = "Kokot"
 
+[auth.email.template.confirmation]
+subject = "Confirmez votre adresse e-mail Kokot"
+content_path = "./supabase/templates/confirmation.html"
+
 [auth.email.template.recovery]
-subject = "Kokot — Code de réinitialisation de votre mot de passe"
+subject = "Votre code de vérification Kokot"
 content_path = "./supabase/templates/recovery.html"
