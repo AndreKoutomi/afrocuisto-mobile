@@ -73,19 +73,8 @@ jobs:
             KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
             KEY_PASS="${{ secrets.ANDROID_KEY_PASSWORD }}"
           else
-            echo "Generating automated Keystore..."
-            keytool -genkeypair -v -storetype PKCS12 \
-              -keystore app/release.keystore \
-              -alias afrocuisto-release \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -storepass afrocuisto123 \
-              -keypass afrocuisto123 \
-              -dname "CN=Kokot, OU=Mobile, O=Kokot, L=Paris, S=IDF, C=FR"
-            KEYSTORE_PASS="afrocuisto123"
-            KEY_ALIAS="afrocuisto-release"
-            KEY_PASS="afrocuisto123"
+            echo "::error::ANDROID_KEYSTORE_BASE64 est absent : une clé de remplacement empêcherait toute mise à jour de l'app."
+            exit 1
           fi
 
           {
@@ -116,17 +105,43 @@ jobs:
             -PAFROCUISTO_APP_ENV=${{ env.TARGET_ENV }} \
             -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseParallelGC"
 
+      - name: Sign with the official Kokot key
+        env:
+          OFFICIAL_KEYSTORE: ${{ secrets.ANDROID_OFFICIAL_KEYSTORE_BASE64 }}
+          OFFICIAL_PASS: ${{ secrets.ANDROID_OFFICIAL_KEYSTORE_PASSWORD }}
+          LINEAGE: ${{ secrets.ANDROID_SIGNING_LINEAGE_BASE64 }}
+          OLD_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          OLD_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          OLD_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$OFFICIAL_KEYSTORE$OFFICIAL_PASS$LINEAGE" ]; then
+            echo "::warning::Clé officielle non configurée : l'APK garde l'ancienne signature."
+            exit 0
+          fi
+          printf '%s' "$OFFICIAL_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/officielle.keystore"
+          printf '%s' "$LINEAGE" | base64 --decode > "$RUNNER_TEMP/filiation.bin"
+          APK="$(find afrocuisto-android/app/build/outputs/apk/release -name '*.apk' | head -1)"
+          bash scripts/signer-apk.sh "$APK" afrocuisto-android/app/release.keystore "$OLD_ALIAS" \
+            "$RUNNER_TEMP/officielle.keystore" "$RUNNER_TEMP/filiation.bin"
+
       - name: Prepare & Rename APK Artifact
         run: |
+          # Nom visible par les utilisateurs au téléchargement
+          if [ "${{ env.TARGET_ENV }}" = "production" ]; then
+            APK_BASENAME="Kokot-${{ env.APP_VERSION }}"
+          else
+            APK_BASENAME="Kokot-beta-${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}"
+          fi
+          echo "APK_BASENAME=$APK_BASENAME" >> "$GITHUB_ENV"
           mkdir -p build-output
-          find afrocuisto-android/app/build/outputs/apk/release/ -name "*.apk" -exec cp {} build-output/AfroCuisto-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}.apk \;
+          find afrocuisto-android/app/build/outputs/apk/release/ -name "*.apk" -exec cp {} "build-output/$APK_BASENAME.apk" \;
           echo "Generated APK:"
           ls -la build-output/
 
       - name: Upload APK Artifact to GitHub
         uses: actions/upload-artifact@v4
         with:
-          name: AfroCuisto-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}
+          name: ${{ env.APK_BASENAME }}
           path: build-output/*.apk
           retention-days: 14
 
@@ -136,7 +151,7 @@ jobs:
           appId: ${{ env.TARGET_ENV == 'production' && secrets.FIREBASE_APP_ID || '1:983989027916:android:27120d6e848c4a164c60e9' }}
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           groups: ${{ env.TARGET_ENV == 'production' && 'production-testers' || 'beta-testers' }}
-          file: build-output/AfroCuisto-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}.apk
+          file: build-output/${{ env.APK_BASENAME }}.apk
           releaseNotes: |
             Kokot [${{ env.TARGET_ENV }}] — v${{ env.APP_VERSION }} (Build #${{ env.BUILD_NUMBER }})
             Mode hors ligne intelligent, interface adaptative Tablette (navbar flottante, carrousels multi-cartes, fiche recette 2 colonnes) et animation vectorielle haute résolution 120 FPS de fin de recette.
@@ -148,13 +163,13 @@ jobs:
           tag_name: ota-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}
           name: Kokot ${{ env.TARGET_ENV }} v${{ env.APP_VERSION }} (#${{ env.BUILD_NUMBER }})
           prerelease: ${{ env.TARGET_ENV != 'production' }}
-          files: build-output/AfroCuisto-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}.apk
+          files: build-output/${{ env.APK_BASENAME }}.apk
           body: |
             Version ${{ env.APP_VERSION }} (Build #${{ env.BUILD_NUMBER }}) — Canal ${{ env.TARGET_ENV }}
 
       - name: Prepare Firebase Hosting OTA Manifests
         run: |
-          APK_NAME="AfroCuisto-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}.apk"
+          APK_NAME="${{ env.APK_BASENAME }}.apk"
           APK_SIZE=$(stat -c%s "build-output/${APK_NAME}")
           APK_URL="https://github.com/${{ github.repository }}/releases/download/ota-${{ env.TARGET_ENV }}-v${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}/${APK_NAME}"
 
