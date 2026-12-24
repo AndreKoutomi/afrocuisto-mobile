@@ -1,5 +1,8 @@
 package com.afrocuisto.app.ui.screens.auth
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import com.afrocuisto.app.ui.theme.AfroDarkBody
 import com.afrocuisto.app.ui.theme.md_theme_dark_onSurfaceVariant
 import com.afrocuisto.app.ui.theme.md_theme_dark_onSurface
@@ -219,6 +222,7 @@ fun AuthPage(
     canNavigateBack: Boolean,
     onBack: () -> Unit,
     stepLabel: String? = null,
+    showWholeDish: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val view = LocalView.current
@@ -257,7 +261,8 @@ fun AuthPage(
                 subtitle = subtitle,
                 canNavigateBack = canNavigateBack,
                 onBack = onBack,
-                stepLabel = stepLabel
+                stepLabel = stepLabel,
+                showWholeDish = showWholeDish
             )
             Column(
                 modifier = Modifier
@@ -288,12 +293,26 @@ private fun AuthHero(
     subtitle: String,
     canNavigateBack: Boolean,
     onBack: () -> Unit,
-    stepLabel: String?
+    stepLabel: String?,
+    showWholeDish: Boolean
 ) {
     val animate = animationsEnabled()
     val dishProgress = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) {
         dishProgress.animateTo(1f, tween(durationMillis = 620, easing = FastOutSlowInEasing))
+    }
+
+    // Either the whole plate next to the title, or a larger one running off the edge
+    val dishSize = if (showWholeDish) {
+        (LocalConfiguration.current.screenWidthDp * 0.46f).dp.coerceIn(150.dp, 220.dp)
+    } else {
+        256.dp
+    }
+    val dishEnd = if (showWholeDish) 10.dp else (-56).dp
+    val dishTop = if (showWholeDish) {
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 6.dp
+    } else {
+        30.dp
     }
 
     Box(
@@ -302,12 +321,30 @@ private fun AuthHero(
             .clipToBounds()
             .background(AuthHeroColor)
             .drawBehind {
-                val center = Offset(size.width - 72.dp.toPx(), 158.dp.toPx())
+                val center = Offset(
+                    size.width - (dishEnd + dishSize / 2).toPx(),
+                    (dishTop + dishSize / 2).toPx()
+                )
                 drawCircle(Color(0xFF780104), 236.dp.toPx(), center)
                 drawCircle(Color(0xFF880206), 158.dp.toPx(), center)
                 val ring = Stroke(width = 1.dp.toPx())
                 drawCircle(Color.White.copy(alpha = 0.16f), 196.dp.toPx(), center, style = ring)
                 drawCircle(Color.White.copy(alpha = 0.10f), 288.dp.toPx(), center, style = ring)
+                if (showWholeDish) {
+                    val shadowCenter = center + Offset(0f, 12.dp.toPx())
+                    val shadowRadius = dishSize.toPx() * 0.6f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.72f to Color.Black.copy(alpha = 0.42f),
+                            1f to Color.Transparent,
+                            center = shadowCenter,
+                            radius = shadowRadius
+                        ),
+                        radius = shadowRadius,
+                        center = shadowCenter,
+                        alpha = dishProgress.value
+                    )
+                }
             }
     ) {
         Image(
@@ -316,8 +353,8 @@ private fun AuthHero(
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = 56.dp, y = 30.dp)
-                .size(256.dp)
+                .offset(x = -dishEnd, y = dishTop)
+                .size(dishSize)
                 .graphicsLayer {
                     val p = dishProgress.value
                     alpha = p
@@ -369,7 +406,7 @@ private fun AuthHero(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, top = if (stepLabel == null) 84.dp else 60.dp, bottom = 26.dp)
+                    .padding(start = 24.dp, end = 24.dp, top = if (showWholeDish) 76.dp + (if (stepLabel == null) 40.dp else 0.dp) else if (stepLabel == null) 84.dp else 60.dp, bottom = 26.dp)
             ) {
                 if (stepLabel != null) {
                     Text(

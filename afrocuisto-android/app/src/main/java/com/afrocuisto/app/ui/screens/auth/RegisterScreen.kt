@@ -249,6 +249,7 @@ fun RegisterScreen(
     AuthPage(
         palette = palette,
         dishRes = R.drawable.auth_dish_wassa,
+        showWholeDish = true,
         title = when {
             confirming -> "Vérifiez votre boîte mail"
             currentStep == 1 -> "Créez votre compte"
