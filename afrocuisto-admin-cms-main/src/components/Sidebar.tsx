@@ -71,7 +71,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { to: '/community', label: 'Communauté', icon: Share2 },
       { to: '/feedback', label: 'Avis', icon: MessageSquare },
       { to: '/bugs', label: 'Bugs', icon: Bug, badgeKey: 'bugs', badgeTone: 'red' },
-      { to: '/beta-testers', label: 'Waitlist Bêta', icon: UserCheck },
+      { to: '/waitlist', label: 'Inscrits Play Store', icon: UserCheck },
       { to: '/notifications', label: 'Notifications', icon: Bell },
       { to: '/releases', label: 'Mises à jour', icon: Smartphone },
       { to: '/backups', label: 'Sauvegardes', icon: Database },

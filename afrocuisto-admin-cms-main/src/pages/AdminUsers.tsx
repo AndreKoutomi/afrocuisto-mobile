@@ -19,6 +19,7 @@ const EVENT_LABELS: Record<string, string> = {
     reset_mfa: 'Double authentification réinitialisée',
     sign_out: 'Sessions fermées',
     remove: 'Accès retiré',
+    waitlist_mail: 'Annonce Google Play envoyée',
 };
 
 const formatDate = (value: string) =>

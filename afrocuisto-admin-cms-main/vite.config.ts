@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
-const API_ROUTES = ['admins', 'ai', 'ai-models', 'backup', 'supabase']
+const API_ROUTES = ['admins', 'ai', 'ai-models', 'backup', 'supabase', 'waitlist']
 
 /** Fait tourner en local les mêmes fonctions qu’en production (dossier api/), contrôle d’accès compris. */
 function localApiProxyPlugin(): Plugin {
@@ -9,12 +9,13 @@ function localApiProxyPlugin(): Plugin {
     name: 'afrocuisto-local-api-proxy',
     configureServer(server) {
       // Vite redémarre dans le même processus quand .env change : sans cela, les anciennes valeurs resteraient prioritaires.
-      for (const name of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'GEMINI_API_KEY', 'AI_MODEL']) delete process.env[name]
+      for (const name of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'GEMINI_API_KEY', 'AI_MODEL', 'RESEND_API_KEY']) delete process.env[name]
       const env = loadEnv('development', process.cwd(), '')
       process.env.SUPABASE_URL = env.SUPABASE_URL || env.VITE_SUPABASE_URL || ''
       process.env.SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY || ''
       process.env.GEMINI_API_KEY = env.GEMINI_API_KEY || ''
       process.env.AI_MODEL = env.AI_MODEL || 'gemini-3.8-flash'
+      process.env.RESEND_API_KEY = env.RESEND_API_KEY || ''
 
       server.middlewares.use(async (req, res, next) => {
         const reqUrl = req.url || ''

@@ -1,0 +1,10 @@
+.waitlist-dialog { width: min(980px, 100%); }
+.waitlist-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.waitlist-fields { display: flex; flex-direction: column; gap: 18px; }
+.waitlist-columns iframe { width: 100%; height: 100%; min-height: 480px; border: 1px solid var(--border); border-radius: var(--radius); background: #f5efef; }
+.waitlist-checks { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); }
+.waitlist-report { display: flex; flex-direction: column; gap: 14px; }
+
+@media (max-width: 760px) {
+  .waitlist-columns { grid-template-columns: minmax(0, 1fr); }
+}

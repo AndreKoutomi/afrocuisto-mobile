@@ -62,7 +62,7 @@ const TABLE_LABELS: Record<string, string> = {
     bug_reports: 'Rapports de bugs',
     app_notifications: 'Notifications app',
     app_releases: 'Releases OTA',
-    waitlist: 'Waitlist Bêta',
+    waitlist: 'Inscrits Play Store',
 };
 
 function formatBytes(bytes: number): string {

@@ -14,7 +14,7 @@ import { Contributions } from './pages/Contributions';
 import { UsersPage } from './pages/Users';
 import { AdminUsersPage } from './pages/AdminUsers';
 import { AccountPage } from './pages/Account';
-import { BetaTesters } from './pages/BetaTesters';
+import { WaitlistPage } from './pages/Waitlist';
 import { Notifications } from './pages/Notifications';
 import { Releases } from './pages/Releases';
 import { SettingsPage } from './pages/Settings';
@@ -85,7 +85,7 @@ function AppLayout({ children, onLogout, theme, onToggleTheme }: AppLayoutProps)
     if (location.pathname === '/users') return 'Utilisateurs de l’app';
     if (location.pathname === '/admin-users') return 'Utilisateurs admin';
     if (location.pathname === '/account') return 'Mon compte';
-    if (location.pathname === '/beta-testers') return 'Liste d’attente bêta';
+    if (location.pathname === '/waitlist') return 'Inscrits Play Store';
     if (location.pathname === '/notifications') return 'Notifications';
     if (location.pathname === '/releases') return 'Mises à jour';
     if (location.pathname === '/backups') return 'Sauvegardes';
@@ -99,7 +99,7 @@ function AppLayout({ children, onLogout, theme, onToggleTheme }: AppLayoutProps)
     if (location.pathname.startsWith('/sections') || location.pathname === '/app-pages') return 'Contenu';
     if (location.pathname.startsWith('/contributions')) return 'Contenu';
     if (location.pathname.startsWith('/users')) return 'Communauté';
-    if (location.pathname.startsWith('/beta-testers')) return 'Communauté';
+    if (location.pathname.startsWith('/waitlist')) return 'Communauté';
     if (location.pathname.startsWith('/community')) return 'Communauté';
     if (location.pathname.startsWith('/feedback')) return 'Retours';
     if (location.pathname.startsWith('/bugs')) return 'Retours';
@@ -330,7 +330,7 @@ function App() {
                 <Route path="/users" element={<UsersPage />} />
                 <Route path="/admin-users" element={<AdminUsersPage />} />
                 <Route path="/account" element={<AccountPage />} />
-                <Route path="/beta-testers" element={<BetaTesters />} />
+                <Route path="/waitlist" element={<WaitlistPage />} />
                 <Route path="/feedback" element={<Feedback />} />
                 <Route path="/contributions" element={<Contributions />} />
                 <Route path="/notifications" element={<Notifications />} />

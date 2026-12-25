@@ -331,7 +331,7 @@ export function KpiBento() {
                     <Bars values={k.users.weekly} />
                 </div>
                 <div className="kb-foot">
-                    <span>Liste bêta</span>
+                    <span>Inscrits Play Store</span>
                     <strong>{fmt(k.users.waitlist)}</strong>
                     <em>+{k.users.waitlistWeek} cette semaine</em>
                 </div>
