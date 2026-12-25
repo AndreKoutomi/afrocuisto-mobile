@@ -573,7 +573,7 @@ fun ProfileScreen(
                                 shape = RoundedCornerShape(24.dp),
                                 color = palette.card,
                                 border = BorderStroke(1.dp, palette.border),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.tipAnchor(AppTip.PROFILE_ONE_DEVICE).fillMaxWidth()
                             ) {
                                 Text(
                                     text = if (session.isAuthenticated) {

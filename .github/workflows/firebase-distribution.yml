@@ -153,7 +153,7 @@ jobs:
           file: build-output/${{ env.APK_BASENAME }}.apk
           releaseNotes: |
             Kokot [${{ env.TARGET_ENV }}] — v${{ env.APP_VERSION }} (Build #${{ env.BUILD_NUMBER }})
-            Page Enfants, liste de courses et planning repensés, quantités faciles à mesurer et profil redessiné.
+            Un compte reste ouvert sur un seul appareil à la fois, avec un message sur l'ancien appareil.
             Branche: ${{ github.ref_name }} (${{ github.sha }})
 
       - name: Publish OTA APK to GitHub Release

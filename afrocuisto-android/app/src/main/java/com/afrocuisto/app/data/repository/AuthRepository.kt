@@ -2,6 +2,7 @@ package com.afrocuisto.app.data.repository
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.util.Base64
 import android.util.Patterns
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -17,7 +18,11 @@ import com.afrocuisto.app.data.model.ShoppingItem
 import com.afrocuisto.app.data.security.SecureTokenVault
 import com.afrocuisto.app.ui.screens.aichef.GeminiVoicePreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -275,7 +280,14 @@ class AuthRepository(
         .writeTimeout(15, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .cache(null)
+        .addInterceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
+        }
         .build()
+
+    init {
+        restoreNotice(appContext)
+    }
 
     private object Keys {
         val STATUS = stringPreferencesKey("auth_status")
@@ -1141,7 +1153,14 @@ class AuthRepository(
                 httpClient.newCall(request).execute().use { response ->
                     val bodyStr = response.body?.string()
                     if (!response.isSuccessful || bodyStr.isNullOrBlank()) {
-                        current
+                        // Refused, not unreachable: the account may have been opened elsewhere.
+                        val replaced = if (response.code in 400..403) askReplaced(current.accessToken) else null
+                        if (replaced != null) {
+                            withContext(NonCancellable) { wipeReplaced(replaced) }
+                            null
+                        } else {
+                            current
+                        }
                     } else {
                         val refreshed = parseAuthenticatedSession(
                             bodyStr = bodyStr,
@@ -1611,6 +1630,54 @@ class AuthRepository(
         AccountDeletion.DONE
     }
 
+    /**
+     * Asks whether the account was opened on another device since. If so, signs out here and
+     * leaves the reason in [replacedSession]. False when offline: nothing is known then.
+     */
+    suspend fun signOutIfReplaced(): Boolean = withContext(Dispatchers.IO) {
+        val token = sessionFlow.first().accessToken
+        val sessionId = SessionProtocol.sessionIdOf(token) ?: return@withContext false
+        val replaced = askReplaced(token) ?: return@withContext false
+        signOutReplaced(sessionId, replaced.device)
+        true
+    }
+
+    /** Never signs out a session opened here in the meantime: only [sessionId]. */
+    suspend fun signOutReplaced(sessionId: String, device: String) = withContext(Dispatchers.IO + NonCancellable) {
+        // Under the lock, or a renewal in progress would write the session back.
+        globalRefreshMutex.withLock {
+            if (SessionProtocol.sessionIdOf(sessionFlow.first().accessToken) == sessionId) {
+                wipeReplaced(ReplacedSession(device))
+            }
+        }
+    }
+
+    private fun askReplaced(accessToken: String): ReplacedSession? {
+        val baseUrl = secureBaseUrl() ?: return null
+        val sessionId = SessionProtocol.sessionIdOf(accessToken) ?: return null
+        // With the public key: the answer is still needed once the token has expired.
+        val request = Request.Builder()
+            .url("$baseUrl/rest/v1/rpc/app_session_replaced_by")
+            .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
+            .addHeader("Authorization", "Bearer ${BuildConfig.SUPABASE_ANON_KEY}")
+            .post(buildJsonObject { put("p_session", sessionId) }.toString().toRequestBody(jsonMediaType))
+            .build()
+        return runCatching {
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val answer = json.parseToJsonElement(response.body?.string().orEmpty()) as? JsonObject
+                answer?.let { ReplacedSession(it["device"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
+            }
+        }.getOrNull()
+    }
+
+    private suspend fun wipeReplaced(replaced: ReplacedSession) {
+        saveNotice(appContext, replaced)
+        wipeLocalSession()
+    }
+
+    fun acknowledgeReplacedSession() = saveNotice(appContext, null)
+
     private suspend fun wipeLocalSession() {
         lastRefreshedSession = null
         setAuthGateSync(false)
@@ -1772,6 +1839,30 @@ class AuthRepository(
         private val globalRefreshMutex = Mutex()
         @Volatile
         private var lastRefreshedSession: AuthSessionState? = null
+
+        private val userAgent = SessionProtocol.userAgent(
+            BuildConfig.VERSION_NAME, SessionProtocol.deviceName(Build.MANUFACTURER, Build.MODEL)
+        )
+
+        private const val NOTICE_PREFS_NAME = "afrocuisto_session_notice"
+        private const val NOTICE_KEY_DEVICE = "replaced_by"
+        private val _replacedSession = MutableStateFlow<ReplacedSession?>(null)
+
+        /** Why the app signed out by itself. Kept until read, even if the app is closed first. */
+        val replacedSession: StateFlow<ReplacedSession?> = _replacedSession.asStateFlow()
+
+        private fun restoreNotice(context: Context) {
+            if (_replacedSession.value != null) return
+            _replacedSession.value = context.getSharedPreferences(NOTICE_PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(NOTICE_KEY_DEVICE, null)?.let(::ReplacedSession)
+        }
+
+        private fun saveNotice(context: Context, notice: ReplacedSession?) {
+            context.getSharedPreferences(NOTICE_PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .apply { if (notice == null) remove(NOTICE_KEY_DEVICE) else putString(NOTICE_KEY_DEVICE, notice.device) }
+                .apply()
+            _replacedSession.value = notice
+        }
 
         private const val SYNC_PREFS_NAME = "afrocuisto_auth_sync"
         private const val SYNC_KEY_AUTH_GATE = "auth_gate_completed"

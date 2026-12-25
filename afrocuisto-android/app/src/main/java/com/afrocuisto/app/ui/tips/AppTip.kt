@@ -194,6 +194,16 @@ enum class AppTip(
         ),
         cornerDp = 14
     ),
+    PROFILE_ONE_DEVICE(
+        "profile_one_device", TipSurface.PROFILE, since = 116,
+        TipText("Un seul appareil à la fois", "One device at a time", "Un solo dispositivo a la vez"),
+        TipText(
+            "Si vous ouvrez votre compte ailleurs, il se ferme aussitôt ici.",
+            "If you open your account elsewhere, it closes here right away.",
+            "Si abres tu cuenta en otro lugar, se cierra aquí al instante."
+        ),
+        cornerDp = 24
+    ),
     CHEF_LIVE(
         "chef_live", TipSurface.CHEF, since = 1,
         TipText("Parlez-lui de vive voix", "Talk to it out loud", "Háblale en voz alta"),

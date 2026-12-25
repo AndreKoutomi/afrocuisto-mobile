@@ -125,7 +125,12 @@ import com.afrocuisto.app.ui.components.rememberKeyboardDismisser
 import com.afrocuisto.app.ui.screens.aichef.AiChefScreen
 import com.afrocuisto.app.ui.screens.aichef.GeminiVoiceCatalog
 import com.afrocuisto.app.ui.screens.aichef.GeminiVoicePreferences
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.afrocuisto.app.data.repository.SessionWatcher
 import com.afrocuisto.app.ui.screens.auth.LoginScreen
+import com.afrocuisto.app.ui.screens.auth.ReplacedSessionDialog
 import com.afrocuisto.app.ui.screens.auth.RegisterScreen
 import com.afrocuisto.app.ui.screens.community.CommunityScreen
 import com.afrocuisto.app.ui.screens.favorites.FavoritesScreen
@@ -500,6 +505,32 @@ fun NavGraph(
         currentRoute == Screen.Register.route
     LaunchedEffect(isDarkSystemBarRoute) {
         onForceDarkSystemBarsChange(isDarkSystemBarRoute)
+    }
+
+    // One device at a time: the account opened elsewhere closes this one on the spot.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(authSession.isAuthenticated, authSession.userId, isOnline) {
+        if (authSession.isAuthenticated && isOnline) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                SessionWatcher(authRepository).watch()
+            }
+        }
+    }
+    val replacedSession by AuthRepository.replacedSession.collectAsState()
+    val isAuthRoute = currentRoute == Screen.Login.route || currentRoute == Screen.Register.route
+    LaunchedEffect(replacedSession, authSession.isAuthenticated, currentRoute) {
+        if (replacedSession != null && !authSession.isAuthenticated && currentRoute != null && !isAuthRoute) {
+            haptics.destructiveTick()
+            activeRecipeId = null
+            isAiChefOpen = false
+            navController.navigate(Screen.Login.route) {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+    replacedSession?.takeIf { isAuthRoute && !showSplash }?.let {
+        ReplacedSessionDialog(device = it.device, onDismiss = authRepository::acknowledgeReplacedSession)
     }
 
     // Automatic safety redirect: any authenticated session on Login/Register immediately enters Home
