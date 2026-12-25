@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import com.afrocuisto.app.data.shopping.AvoidedList
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
@@ -282,7 +283,7 @@ RÈGLES DE CONVERSATION LIVE :
                                 buildJsonArray {
                                     add(
                                         buildJsonObject {
-                                            put("text", LIVE_CULINARY_SYSTEM_INSTRUCTION.trim())
+                                            put("text", LIVE_CULINARY_SYSTEM_INSTRUCTION.trim() + AvoidedList.chefRule())
                                         }
                                     )
                                 }

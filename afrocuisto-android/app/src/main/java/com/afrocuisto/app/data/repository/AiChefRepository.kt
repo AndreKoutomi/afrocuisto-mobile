@@ -1,5 +1,6 @@
 package com.afrocuisto.app.data.repository
 
+import com.afrocuisto.app.data.shopping.AvoidedList
 import android.content.Context
 import android.util.Log
 import com.afrocuisto.app.data.model.AiChefConversationHistory
@@ -283,7 +284,7 @@ RÈGLES IMPÉRATIVES :
                     val payload = buildJsonObject {
                         put("model", modelName)
                         put("input", userText)
-                        put("system_instruction", "$STRICT_CULINARY_SYSTEM_PROMPT\nContexte : $personaDirective $modeDirective")
+                        put("system_instruction", "$STRICT_CULINARY_SYSTEM_PROMPT\nContexte : $personaDirective $modeDirective${AvoidedList.chefRule()}")
                         previousInteractionId?.let { put("previous_interaction_id", it) }
                         put("stream", true)
                         put(
@@ -582,7 +583,7 @@ Reste exclusivement dans le domaine de la cuisine, des recettes et des ingrédie
                 val payload = buildJsonObject {
                     put("model", "gemini-3.5-flash-lite")
                     put("input", userText)
-                    put("system_instruction", oralPrompt)
+                    put("system_instruction", oralPrompt + AvoidedList.chefRule())
                     previousInteractionId?.let { put("previous_interaction_id", it) }
                 }
 

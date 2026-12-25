@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.community
 
+import com.afrocuisto.app.ui.tips.AppTip
+import com.afrocuisto.app.ui.tips.tipAnchor
 import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.components.EditorialSearchButton
 import com.afrocuisto.app.ui.components.EditorialSearchReveal
@@ -856,6 +858,7 @@ private fun ThreadComposer(
             }
         }
         Surface(
+            modifier = Modifier.tipAnchor(AppTip.COMMUNITY_POST),
             color = Color.Transparent,
             shape = CommunityRadius28,
             border = BorderStroke(1.dp, border)

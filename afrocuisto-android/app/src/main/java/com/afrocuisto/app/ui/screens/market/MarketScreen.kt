@@ -1,283 +1,179 @@
 package com.afrocuisto.app.ui.screens.market
 
-import com.afrocuisto.app.ui.components.rememberIsWideLayout
-import com.afrocuisto.app.ui.components.AfroSheet
-import com.afrocuisto.app.ui.components.EditorialSearchButton
-import com.afrocuisto.app.ui.components.EditorialSearchReveal
-import com.afrocuisto.app.ui.theme.afroReadableAccent
-
-import com.afrocuisto.app.ui.components.AutoFitButtonText
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.R
 import com.afrocuisto.app.data.model.MarketCurrency
 import com.afrocuisto.app.data.model.ShoppingItem
+import com.afrocuisto.app.data.repository.AppLanguage
 import com.afrocuisto.app.data.repository.ShoppingRepository
+import com.afrocuisto.app.data.repository.ShoppingSnapshot
+import com.afrocuisto.app.data.shopping.Aisles
+import com.afrocuisto.app.data.shopping.ShoppingLine
+import com.afrocuisto.app.data.shopping.plain
+import com.afrocuisto.app.data.shopping.withoutWater
 import com.afrocuisto.app.ui.components.AfroHapticKind
-import com.afrocuisto.app.ui.components.AfroPullToRefreshBox
+import com.afrocuisto.app.ui.components.AfroNoticeBar
+import com.afrocuisto.app.ui.components.AutoFitButtonText
 import com.afrocuisto.app.ui.components.EditorialPageHeader
-import com.afrocuisto.app.ui.components.afroCardPressMotion
+import com.afrocuisto.app.ui.components.EditorialSearchButton
+import com.afrocuisto.app.ui.components.EditorialSearchReveal
 import com.afrocuisto.app.ui.components.afroSpringClickable
-import com.afrocuisto.app.ui.components.afroStaggeredEntrance
 import com.afrocuisto.app.ui.components.rememberAfroHaptics
-import com.afrocuisto.app.ui.components.rememberSmoothFlingBehavior
+import com.afrocuisto.app.ui.i18n.LocalAppLanguage
 import com.afrocuisto.app.ui.i18n.tr
+import com.afrocuisto.app.ui.i18n.trLang
+import com.afrocuisto.app.ui.screens.recipe.PlannerColors
+import com.afrocuisto.app.ui.screens.recipe.rememberPlannerColors
 import com.afrocuisto.app.ui.theme.AfroBurgundy
-import com.afrocuisto.app.ui.theme.AfroCrimson
-import com.afrocuisto.app.ui.theme.AfroOrange
-import com.afrocuisto.app.ui.theme.isAfroDarkTheme
+import com.afrocuisto.app.ui.tips.AppTip
+import com.afrocuisto.app.ui.tips.tipAnchor
 import kotlinx.coroutines.delay
-import java.text.NumberFormat
-import java.util.Locale
 
-private val MarketRadius28 = RoundedCornerShape(28.dp)
-private val MarketTopSheetRadius28 = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+internal val MarketCardShape = RoundedCornerShape(24.dp)
 
-private enum class ActiveListFilter(val label: String) {
-    ALL("Tout"),
-    PENDING("À acheter"),
-    CHECKED("Dans le panier")
+/** Name without the details between brackets, which stay visible in the recipe and in the item sheet. */
+internal fun shortName(name: String): String = name.substringBefore("(").trim().ifEmpty { name.trim() }
+
+internal fun aisleLabel(aisle: String, lang: AppLanguage): String = when (aisle) {
+    Aisles.VEGETABLES -> trLang(lang, "Fruits et légumes", "Fruit and vegetables", "Frutas y verduras")
+    Aisles.MEAT_FISH -> trLang(lang, "Viandes et poissons", "Meat and fish", "Carnes y pescados")
+    Aisles.DAIRY -> trLang(lang, "Crèmerie et œufs", "Dairy and eggs", "Lácteos y huevos")
+    Aisles.CEREALS -> trLang(lang, "Céréales et farines", "Grains and flours", "Cereales y harinas")
+    Aisles.PANTRY -> trLang(lang, "Huiles et conserves", "Oils and tins", "Aceites y conservas")
+    Aisles.SPICES -> trLang(lang, "Épices et terroir", "Spices and local products", "Especias y productos locales")
+    Aisles.SWEET -> trLang(lang, "Sucre et pâtisserie", "Sugar and baking", "Azúcar y repostería")
+    else -> aisle
 }
 
-private val MARKET_CATEGORIES = listOf(
-    "Légumes & Frais",
-    "Viandes & Poissons",
-    "Céréales & Féculents",
-    "Huiles & Conserves",
-    "Épices & Terroir"
-)
+internal fun articleCount(count: Int, lang: AppLanguage): String =
+    if (count == 1) trLang(lang, "1 article", "1 item", "1 artículo")
+    else trLang(lang, "$count articles", "$count items", "$count artículos")
 
-private val QUICK_QUANTITIES = listOf("250 g", "500 g", "1 kg", "1 boîte", "1 bouquet", "2 pièces")
+internal fun formatMarketAmount(amount: Double, currency: MarketCurrency): String = currency.format(amount)
+
+private data class MarketNotice(val text: String, val undoTo: ShoppingSnapshot? = null)
+
+/** What the item sheet is open on. */
+internal sealed interface MarketSheetTarget {
+    data class New(val name: String) : MarketSheetTarget
+    data class Existing(val line: ShoppingLine) : MarketSheetTarget
+}
+
+private fun ShoppingItem.matches(query: String): Boolean =
+    query in plain(name) || query in plain(recipeName.orEmpty()) || query in plain(category)
 
 @Composable
-fun MarketScreen(
-    repository: ShoppingRepository = remember { ShoppingRepository() }
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
+fun MarketScreen(repository: ShoppingRepository = remember { ShoppingRepository() }) {
+    val colors = rememberPlannerColors()
+    val lang = LocalAppLanguage.current
     val haptics = rememberAfroHaptics()
 
-    val items by repository.items.collectAsState()
-    val archivedItems by repository.archivedItems.collectAsState()
+    val storedItems by repository.items.collectAsState()
+    val storedArchived by repository.archivedItems.collectAsState()
+    val items = remember(storedItems) { withoutWater(storedItems) }
+    val archived = remember(storedArchived) { withoutWater(storedArchived) }
     val currency by repository.currency.collectAsState()
 
-    var showArchivesInList by remember { mutableStateOf(false) }
-    var activeFilter by remember { mutableStateOf(ActiveListFilter.ALL) }
-    var searchOrQuickName by remember { mutableStateOf("") }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    var byRecipe by rememberSaveable { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    var sheet by remember { mutableStateOf<MarketSheetTarget?>(null) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
 
-    var editorTarget by remember { mutableStateOf<MarketEditorTarget?>(null) }
-    var showClearArchivesDialog by remember { mutableStateOf(false) }
-    var archiveBannerMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(archiveBannerMessage) {
-        if (archiveBannerMessage != null) {
-            delay(3600L)
-            archiveBannerMessage = null
+    var notice by remember { mutableStateOf<MarketNotice?>(null) }
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            delay(6_000L)
+            notice = null
         }
     }
-
-    val checkedItems = remember(items) { items.filter { it.isChecked } }
-    val pendingItems = remember(items) { items.filterNot { it.isChecked } }
-
-    val totalEstimated = remember(items) { items.sumOf { it.price ?: 0.0 } }
-    val checkedTotal = remember(checkedItems) { checkedItems.sumOf { it.price ?: 0.0 } }
-    val remainingTotal = remember(pendingItems) { pendingItems.sumOf { it.price ?: 0.0 } }
-    val pricedCount = remember(items) { items.count { (it.price ?: 0.0) > 0.0 } }
-
-    val filteredActiveItems = remember(items, searchOrQuickName, activeFilter) {
-        val q = searchOrQuickName.trim()
-        items.filter { item ->
-            val matchesQuery = q.isEmpty() ||
-                item.name.contains(q, ignoreCase = true) ||
-                item.category.contains(q, ignoreCase = true) ||
-                (item.recipeName?.contains(q, ignoreCase = true) == true)
-            val matchesStatus = when (activeFilter) {
-                ActiveListFilter.ALL -> true
-                ActiveListFilter.PENDING -> !item.isChecked
-                ActiveListFilter.CHECKED -> item.isChecked
-            }
-            matchesQuery && matchesStatus
-        }
+    fun change(text: String, action: () -> Unit) {
+        val before = repository.snapshot()
+        action()
+        notice = MarketNotice(text, before)
     }
 
-    val filteredArchivedItems = remember(archivedItems, searchOrQuickName) {
-        val q = searchOrQuickName.trim()
-        if (q.isEmpty()) archivedItems
-        else archivedItems.filter { item ->
-            item.name.contains(q, ignoreCase = true) ||
-                item.category.contains(q, ignoreCase = true) ||
-                (item.recipeName?.contains(q, ignoreCase = true) == true) ||
-                (item.archiveBatchLabel?.contains(q, ignoreCase = true) == true)
-        }
-    }
-
-    val archiveBatches = remember(filteredArchivedItems) {
-        filteredArchivedItems.groupBy { it.archiveBatchLabel ?: "Achats récents" }
-    }
-    val archivedTotalSpent = remember(archivedItems) { archivedItems.sumOf { it.price ?: 0.0 } }
-
-    val canvasBg = if (isDark) colorScheme.background else Color(0xFFF8F9FA)
-
-    val addReadyScale by animateFloatAsState(
-        targetValue = if (searchOrQuickName.isNotBlank()) 1.06f else 1f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
-        label = "addReadyScale"
-    )
+    val query = plain(search.trim())
+    val shownItems = remember(items, query) { if (query.isEmpty()) items else items.filter { it.matches(query) } }
+    val shownArchived = remember(archived, query) { if (query.isEmpty()) archived else archived.filter { it.matches(query) } }
 
     Box(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
-            .background(canvasBg)
+            .background(colors.canvas)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             EditorialPageHeader(
-                title = "Ma liste",
+                title = tr("Ma liste", "My list", "Mi lista"),
                 trailingAction = {
-                    Surface(
-                        shape = MarketRadius28,
-                        color = AfroOrange.copy(alpha = 0.14f)
-                    ) {
-                        AnimatedContent(
-                            targetState = if (showArchivesInList) archivedItems.size else pendingItems.size,
-                            transitionSpec = {
-                                (scaleIn(spring(dampingRatio = 0.65f)) + fadeIn()).togetherWith(
-                                    scaleOut() + fadeOut()
-                                )
-                            },
-                            label = "marketPendingCounter"
-                        ) { count ->
-                            Text(
-                                text = if (showArchivesInList) "$count archivés" else "$count à acheter",
-                                fontSize = 12.sp,
-                                lineHeight = 14.sp,
-                                color = afroReadableAccent(),
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
+                    EditorialSearchButton(
+                        open = searchOpen,
+                        onToggle = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) search = ""
                         }
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    EditorialSearchButton(open = searchOpen, onToggle = { searchOpen = !searchOpen; if (!searchOpen) searchOrQuickName = "" })
-                    if (!showArchivesInList) {
-                        Spacer(modifier = Modifier.width(8.dp))
-
+                    )
+                    if (!showHistory) {
+                        Spacer(Modifier.width(8.dp))
                         Surface(
-                            shape = MarketRadius28,
-                            color = AfroOrange,
+                            shape = CircleShape,
+                            color = AfroBurgundy,
                             modifier = Modifier
                                 .size(42.dp)
-                                .graphicsLayer {
-                                    scaleX = addReadyScale
-                                    scaleY = addReadyScale
-                                }
-                                .afroSpringClickable(
-                                    pressedScale = 0.86f,
-                                    haptic = AfroHapticKind.SELECTION
-                                ) {
-                                    editorTarget = MarketEditorTarget.NewItem(
-                                        prefillName = searchOrQuickName.trim()
-                                    )
-                                }
+                                .tipAnchor(AppTip.MARKET_ADD)
+                                .afroSpringClickable(pressedScale = 0.88f) { sheet = MarketSheetTarget.New(search.trim()) }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.ic_solar_add_linear),
-                                    contentDescription = "Ajouter un produit avec montant",
+                                    painter = painterResource(R.drawable.ic_solar_add_linear),
+                                    contentDescription = tr("Ajouter un article", "Add an item", "Añadir un artículo"),
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -288,1852 +184,283 @@ fun MarketScreen(
             ) {
                 EditorialSearchReveal(
                     open = searchOpen,
-                    value = searchOrQuickName,
-                    onValueChange = { searchOrQuickName = it },
+                    value = search,
+                    onValueChange = { search = it },
                     onClose = { searchOpen = false },
-                    placeholder = if (showArchivesInList) {
-                        "Rechercher dans les archives..."
+                    placeholder = if (showHistory) {
+                        tr("Rechercher dans les achats", "Search past purchases", "Buscar en las compras")
                     } else {
-                        "Rechercher ou ajouter (ex: Gombo...)"
+                        tr("Rechercher ou ajouter", "Search or add", "Buscar o añadir")
                     }
                 )
             }
 
-            // Sous-sélecteur Ma liste / Archives
-            Row(
+            Segments(
+                labels = listOf(
+                    tr("À acheter", "To buy", "Por comprar"),
+                    tr("Achats passés", "Past purchases", "Compras pasadas")
+                ),
+                selected = if (showHistory) 1 else 0,
+                colors = colors,
+                onSelect = { showHistory = it == 1 },
                 modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(
-                        false to "Liste active (${items.size})",
-                        true to "Archives (${archivedItems.size})"
-                    ).forEach { (isArchive, label) ->
-                        val selected = showArchivesInList == isArchive
-                        Surface(
-                            shape = CircleShape,
-                            color = if (selected) {
-                                if (isDark) afroReadableAccent() else Color(0xFF1E1E2D)
-                            } else {
-                                if (isDark) colorScheme.surface else Color.White
-                            },
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) Color.Transparent
-                                else if (isDark) colorScheme.outline else Color(0xFFE2E8F0)
-                            ),
-                            modifier = Modifier.afroSpringClickable(
-                                pressedScale = 0.95f,
-                                haptic = AfroHapticKind.SELECTION
-                            ) { showArchivesInList = isArchive }
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                lineHeight = 14.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) { if (isDark) colorScheme.surface else Color.White } else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 6.dp)
+            )
 
-            // Confirmation banner right after archiving
-            AnimatedVisibility(
-                visible = archiveBannerMessage != null,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                archiveBannerMessage?.let { msg ->
-                    Surface(
-                        shape = MarketRadius28,
-                        color = AfroCrimson.copy(alpha = if (isDark) 0.22f else 0.12f),
-                        border = BorderStroke(1.dp, AfroCrimson.copy(alpha = 0.35f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 4.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_solar_check_circle_linear),
-                                    contentDescription = null,
-                                    tint = afroReadableAccent(),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = msg,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurface
-                                )
-                            }
-                            Text(
-                                text = "Voir",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = afroReadableAccent(),
-                                modifier = Modifier
-                                    .clip(MarketRadius28)
-                                    .clickable {
-                                        haptics.selectionTick()
-                                        showArchivesInList = true
-                                        archiveBannerMessage = null
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            AfroPullToRefreshBox(
-                onRefresh = {
-                    delay(250L)
-                },
+            AnimatedContent(
+                targetState = showHistory,
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(160)) },
+                label = "marketTab",
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-            ) {
-            AnimatedContent(
-                targetState = showArchivesInList,
-                transitionSpec = {
-                    fadeIn(tween(220)) togetherWith fadeOut(tween(180))
-                },
-                label = "marketTabContent",
-                modifier = Modifier.fillMaxSize()
-            ) { showArchives ->
-                when {
-                    !showArchives -> {
-                        ActiveMarketContent(
-                            items = items,
-                            filteredItems = filteredActiveItems,
-                            pendingCount = pendingItems.size,
-                            checkedCount = checkedItems.size,
-                            totalEstimated = totalEstimated,
-                            checkedTotal = checkedTotal,
-                            remainingTotal = remainingTotal,
-                            pricedCount = pricedCount,
-                            currency = currency,
-                            activeFilter = activeFilter,
-                            onSelectFilter = { f ->
-                                haptics.selectionTick()
-                                activeFilter = f
-                            },
-                            onToggleCheck = { item ->
-                                haptics.toggleSwitch(!item.isChecked)
-                                repository.toggleCheck(item.id)
-                            },
-                            onEditItem = { item ->
-                                haptics.selectionTick()
-                                editorTarget = MarketEditorTarget.EditExisting(item)
-                            },
-                            onArchiveSingle = { item ->
-                                haptics.actionSuccess()
-                                repository.archiveSingleItem(item.id)
-                                archiveBannerMessage = "\"${item.name}\" archivé"
-                            },
-                            onDeleteItem = { item ->
-                                repository.deleteItem(item.id)
-                            },
-                            onMoveItem = { fromId, toId ->
-                                repository.moveItem(fromId, toId)
-                            },
-                            onOpenAddSheet = {
-                                haptics.selectionTick()
-                                editorTarget = MarketEditorTarget.NewItem(searchOrQuickName.trim())
+            ) { history ->
+                if (history) {
+                    MarketHistory(
+                        archived = shownArchived,
+                        searching = query.isNotEmpty(),
+                        currency = currency,
+                        colors = colors,
+                        onBuyAgain = { ids ->
+                            val before = repository.snapshot()
+                            val added = repository.buyAgain(ids)
+                            haptics.actionSuccess()
+                            notice = if (added == 0) {
+                                MarketNotice(
+                                    trLang(lang, "Déjà dans votre liste", "Already on your list", "Ya está en tu lista")
+                                )
+                            } else {
+                                MarketNotice(
+                                    trLang(
+                                        lang,
+                                        "${articleCount(added, lang)} dans votre liste",
+                                        "${articleCount(added, lang)} on your list",
+                                        "${articleCount(added, lang)} en tu lista"
+                                    ),
+                                    undoTo = before
+                                )
                             }
-                        )
-                    }
-
-                    else -> {
-                        ArchivedMarketContent(
-                            archivedItems = archivedItems,
-                            archiveBatches = archiveBatches,
-                            totalSpent = archivedTotalSpent,
-                            currency = currency,
-                            onRestoreItem = { item ->
-                                haptics.actionSuccess()
-                                repository.restoreArchivedItem(item.id)
-                            },
-                            onRestoreBatch = { batchLabel ->
-                                haptics.actionSuccess()
-                                repository.restoreArchiveBatch(batchLabel)
-                            },
-                            onDeleteArchivedItem = { item ->
-                                repository.deleteArchivedItem(item.id)
-                            },
-                            onRequestClearAll = {
-                                haptics.destructiveTick()
-                                showClearArchivesDialog = true
+                        },
+                        onDelete = { ids ->
+                            haptics.destructiveTick()
+                            change(trLang(lang, "Achat supprimé", "Purchase deleted", "Compra eliminada")) {
+                                repository.deleteArchived(ids)
                             }
-                        )
-                    }
+                        },
+                        onClear = { confirmClearHistory = true }
+                    )
+                } else {
+                    MarketList(
+                        items = shownItems,
+                        query = search.trim(),
+                        byRecipe = byRecipe,
+                        currency = currency,
+                        colors = colors,
+                        onByRecipe = { byRecipe = it },
+                        onAdd = { sheet = MarketSheetTarget.New(search.trim()) },
+                        onOpen = { sheet = MarketSheetTarget.Existing(it) },
+                        onToggle = { line ->
+                            val bought = !line.isChecked
+                            haptics.toggleSwitch(bought)
+                            val name = shortName(line.name)
+                            if (bought) {
+                                change(trLang(lang, "$name dans le panier", "$name in the basket", "$name en la cesta")) {
+                                    repository.setChecked(line.ids, true)
+                                }
+                            } else {
+                                notice = null
+                                repository.setChecked(line.ids, false)
+                            }
+                        },
+                        onEmptyBasket = {
+                            haptics.destructiveTick()
+                            change(trLang(lang, "Panier vidé", "Basket emptied", "Cesta vaciada")) {
+                                repository.clearCheckedItems()
+                            }
+                        },
+                        onFinish = {
+                            haptics.actionSuccess()
+                            change(
+                                trLang(
+                                    lang,
+                                    "Courses rangées dans les achats passés",
+                                    "Moved to past purchases",
+                                    "Guardado en compras pasadas"
+                                )
+                            ) { repository.archiveCheckedItems() }
+                        }
+                    )
                 }
-            }
             }
         }
 
-        // Sticky Bottom Archive Dock when 1+ items are marked on the Active list
+        var lastNotice by remember { mutableStateOf<MarketNotice?>(null) }
+        LaunchedEffect(notice) { notice?.let { lastNotice = it } }
         AnimatedVisibility(
-            visible = !showArchivesInList && checkedItems.isNotEmpty(),
-            enter = slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
-            ) + fadeIn(tween(200)),
-            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(180)),
+            visible = notice != null,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
-            MarketArchiveActionDock(
-                checkedCount = checkedItems.size,
-                checkedTotal = checkedTotal,
-                currency = currency,
-                onClearChecked = {
-                    haptics.destructiveTick()
-                    repository.clearCheckedItems()
-                },
-                onArchiveChecked = {
-                    haptics.actionSuccess()
-                    val count = repository.archiveCheckedItems()
-                    if (count > 0) {
-                        val totalTxt = if (checkedTotal > 0.0) {
-                            " • ${formatMarketAmount(checkedTotal, currency)}"
-                        } else {
-                            ""
-                        }
-                        archiveBannerMessage = "$count produit${if (count > 1) "s" else ""} archivé${if (count > 1) "s" else ""}$totalTxt"
+            (notice ?: lastNotice)?.let { shown ->
+                AfroNoticeBar(
+                    text = shown.text,
+                    action = tr("Annuler", "Undo", "Deshacer").takeIf { shown.undoTo != null },
+                    onAction = {
+                        haptics.selectionTick()
+                        notice = null
+                        shown.undoTo?.let(repository::restore)
                     }
-                }
-            )
-        }
-
-        // Add / Edit Product & Montant Sheet
-        editorTarget?.let { target ->
-            MarketItemEditorSheet(
-                target = target,
-                currency = currency,
-                onDismiss = { editorTarget = null },
-                onSaveNew = { name, qty, category, price ->
-                    haptics.actionSuccess()
-                    repository.addItem(
-                        name = name,
-                        quantity = qty,
-                        category = category,
-                        price = price
-                    )
-                    searchOrQuickName = ""
-                    editorTarget = null
-                },
-                onSaveExisting = { id, name, qty, category, price ->
-                    haptics.actionSuccess()
-                    repository.updateItemDetails(
-                        id = id,
-                        name = name,
-                        quantity = qty,
-                        category = category,
-                        price = price
-                    )
-                    editorTarget = null
-                }
-            )
-        }
-
-        if (showClearArchivesDialog) {
-            AlertDialog(
-                onDismissRequest = { showClearArchivesDialog = false },
-                shape = MarketRadius28,
-                title = {
-                    Text(
-                        text = "Vider les archives ?",
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                text = {
-                    Text("Tous les produits archivés et l'historique de vos montants seront supprimés.")
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            haptics.destructiveTick()
-                            repository.clearArchives()
-                            showClearArchivesDialog = false
-                        }
-                    ) {
-                        AutoFitButtonText("Vider", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showClearArchivesDialog = false }) {
-                        AutoFitButtonText("Annuler")
-                    }
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun ActiveMarketContent(
-    items: List<ShoppingItem>,
-    filteredItems: List<ShoppingItem>,
-    pendingCount: Int,
-    checkedCount: Int,
-    totalEstimated: Double,
-    checkedTotal: Double,
-    remainingTotal: Double,
-    pricedCount: Int,
-    currency: MarketCurrency,
-    activeFilter: ActiveListFilter,
-    onSelectFilter: (ActiveListFilter) -> Unit,
-    onToggleCheck: (ShoppingItem) -> Unit,
-    onEditItem: (ShoppingItem) -> Unit,
-    onArchiveSingle: (ShoppingItem) -> Unit,
-    onDeleteItem: (ShoppingItem) -> Unit,
-    onMoveItem: (String, String) -> Unit,
-    onOpenAddSheet: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
-    val haptic = LocalHapticFeedback.current
-    val lazyListState = rememberLazyListState()
-    var draggedItemId by remember { mutableStateOf<String?>(null) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
-
-    if (items.isEmpty()) {
-        MarketEmptyState(
-            icon = R.drawable.ic_solar_bag_linear,
-            title = tr("Votre liste de marché est vide", "Your market list is empty", "Tu lista de compras está vacía"),
-            subtitle = tr(
-                "Ajoutez vos ingrédients avec leur montant ou importez-les directement depuis une fiche recette.",
-                "Add your ingredients with their price or import them directly from a recipe.",
-                "Añade tus ingredientes con su importe o impórtalos directamente desde una receta."
-            ),
-            actionLabel = tr("Ajouter un ingrédient", "Add an ingredient", "Añadir un ingrediente"),
-            onAction = onOpenAddSheet
-        )
-        return
-    }
-
-    val pendingSection = remember(filteredItems) { filteredItems.filterNot { it.isChecked } }
-    val checkedSection = remember(filteredItems) { filteredItems.filter { it.isChecked } }
-    val pendingIds = remember(pendingSection) { pendingSection.map { it.id }.toSet() }
-    val checkedIds = remember(checkedSection) { checkedSection.map { it.id }.toSet() }
-
-    val budgetCard: @Composable () -> Unit = {
-            MarketBudgetDashboardCard(
-                totalCount = items.size,
-                checkedCount = checkedCount,
-                pricedCount = pricedCount,
-                totalEstimated = totalEstimated,
-                checkedTotal = checkedTotal,
-                remainingTotal = remainingTotal,
-                currency = currency
-            )
-    }
-    val filterChips: @Composable () -> Unit = {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                flingBehavior = rememberSmoothFlingBehavior(),
-                modifier = Modifier.padding(vertical = 4.dp)
-            ) {
-                items(ActiveListFilter.entries) { filter ->
-                    val count = when (filter) {
-                        ActiveListFilter.ALL -> items.size
-                        ActiveListFilter.PENDING -> pendingCount
-                        ActiveListFilter.CHECKED -> checkedCount
-                    }
-                    val selected = filter == activeFilter
-                    Surface(
-                        shape = MarketRadius28,
-                        color = if (selected) {
-                            if (isDark) afroReadableAccent() else Color(0xFF1E1E2D)
-                        } else {
-                            if (isDark) colorScheme.surface else Color.White
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) Color.Transparent
-                            else if (isDark) colorScheme.outline else Color(0xFFE2E8F0)
-                        ),
-                        modifier = Modifier.afroSpringClickable(
-                            pressedScale = 0.94f,
-                            haptic = AfroHapticKind.SELECTION
-                        ) { onSelectFilter(filter) }
-                    ) {
-                        Text(
-                            text = "${filter.label} ($count)",
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) { if (isDark) colorScheme.surface else Color.White } else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-            }
-    }
-    val wide = rememberIsWideLayout()
-
-    Row(Modifier.fillMaxSize()) {
-    // Landscape tablet: the budget and the filters stay in sight beside the list.
-    if (wide) {
-        Column(
-            modifier = Modifier
-                .width(380.dp)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            budgetCard()
-            filterChips()
-        }
-    }
-    LazyColumn(
-        state = lazyListState,
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = 8.dp,
-            bottom = if (checkedCount > 0) 116.dp else 28.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        flingBehavior = rememberSmoothFlingBehavior(),
-        modifier = Modifier.weight(1f).fillMaxHeight()
-    ) {
-        if (!wide) {
-            item(key = "budget_dashboard") { budgetCard() }
-            item(key = "filter_chips") { filterChips() }
-        }
-
-        if (filteredItems.isEmpty()) {
-            item(key = "empty_filtered") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 42.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Aucun ingrédient dans cette vue.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
-            if (pendingSection.isNotEmpty()) {
-                if (activeFilter == ActiveListFilter.ALL && checkedSection.isNotEmpty()) {
-                    item(key = "header_pending") {
-                        MarketSectionLabel(
-                            title = "À ACHETER (${pendingSection.size})",
-                            accent = afroReadableAccent()
-                        )
-                    }
-                }
-                itemsIndexed(
-                    items = pendingSection,
-                    key = { _, item -> item.id },
-                    contentType = { _, _ -> "shopping_item" }
-                ) { index, item ->
-                    val isDragging = draggedItemId == item.id
-                    ShoppingItemCard(
-                        item = item,
-                        currency = currency,
-                        isDragging = isDragging,
-                        onToggle = { onToggleCheck(item) },
-                        onEditPrice = { onEditItem(item) },
-                        onArchiveSingle = { onArchiveSingle(item) },
-                        onDelete = { onDeleteItem(item) },
-                        modifier = Modifier
-                            .zIndex(if (isDragging) 10f else 0f)
-                            .graphicsLayer {
-                                translationY = if (isDragging) dragOffsetY else 0f
-                                val s = if (isDragging) 1.025f else 1f
-                                scaleX = s
-                                scaleY = s
-                            }
-                            .pointerInput(item.id, pendingIds) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = {
-                                        draggedItemId = item.id
-                                        dragOffsetY = 0f
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    },
-                                    onDragEnd = {
-                                        draggedItemId = null
-                                        dragOffsetY = 0f
-                                    },
-                                    onDragCancel = {
-                                        draggedItemId = null
-                                        dragOffsetY = 0f
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        dragOffsetY += dragAmount.y
-                                        val visible = lazyListState.layoutInfo.visibleItemsInfo
-                                        val currentInfo = visible.firstOrNull { it.key == item.id } ?: return@detectDragGesturesAfterLongPress
-                                        val centerY = currentInfo.offset + dragOffsetY + currentInfo.size / 2f
-                                        val targetInfo = visible.firstOrNull { info ->
-                                            val k = info.key as? String ?: return@firstOrNull false
-                                            k != item.id && k in pendingIds &&
-                                                centerY >= info.offset && centerY <= info.offset + info.size
-                                        }
-                                        if (targetInfo != null) {
-                                            val targetId = targetInfo.key as String
-                                            val delta = targetInfo.offset - currentInfo.offset
-                                            onMoveItem(item.id, targetId)
-                                            dragOffsetY -= delta
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                    }
-                                )
-                            }
-                            .then(
-                                if (isDragging) Modifier else Modifier.animateItem(
-                                    fadeInSpec = tween(220),
-                                    placementSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-                                    fadeOutSpec = tween(180)
-                                )
-                            )
-                            .afroStaggeredEntrance(index = index)
-                    )
-                }
-            }
-
-            if (checkedSection.isNotEmpty()) {
-                if (activeFilter == ActiveListFilter.ALL) {
-                    item(key = "header_checked") {
-                        MarketSectionLabel(
-                            title = "DANS LE PANIER (${checkedSection.size})",
-                            accent = afroReadableAccent(),
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                    }
-                }
-                itemsIndexed(
-                    items = checkedSection,
-                    key = { _, item -> item.id },
-                    contentType = { _, _ -> "shopping_item" }
-                ) { index, item ->
-                    val isDragging = draggedItemId == item.id
-                    ShoppingItemCard(
-                        item = item,
-                        currency = currency,
-                        isDragging = isDragging,
-                        onToggle = { onToggleCheck(item) },
-                        onEditPrice = { onEditItem(item) },
-                        onArchiveSingle = { onArchiveSingle(item) },
-                        onDelete = { onDeleteItem(item) },
-                        modifier = Modifier
-                            .zIndex(if (isDragging) 10f else 0f)
-                            .graphicsLayer {
-                                translationY = if (isDragging) dragOffsetY else 0f
-                                val s = if (isDragging) 1.025f else 1f
-                                scaleX = s
-                                scaleY = s
-                            }
-                            .pointerInput(item.id, checkedIds) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = {
-                                        draggedItemId = item.id
-                                        dragOffsetY = 0f
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    },
-                                    onDragEnd = {
-                                        draggedItemId = null
-                                        dragOffsetY = 0f
-                                    },
-                                    onDragCancel = {
-                                        draggedItemId = null
-                                        dragOffsetY = 0f
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        dragOffsetY += dragAmount.y
-                                        val visible = lazyListState.layoutInfo.visibleItemsInfo
-                                        val currentInfo = visible.firstOrNull { it.key == item.id } ?: return@detectDragGesturesAfterLongPress
-                                        val centerY = currentInfo.offset + dragOffsetY + currentInfo.size / 2f
-                                        val targetInfo = visible.firstOrNull { info ->
-                                            val k = info.key as? String ?: return@firstOrNull false
-                                            k != item.id && k in checkedIds &&
-                                                centerY >= info.offset && centerY <= info.offset + info.size
-                                        }
-                                        if (targetInfo != null) {
-                                            val targetId = targetInfo.key as String
-                                            val delta = targetInfo.offset - currentInfo.offset
-                                            onMoveItem(item.id, targetId)
-                                            dragOffsetY -= delta
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                    }
-                                )
-                            }
-                            .then(
-                                if (isDragging) Modifier else Modifier.animateItem(
-                                    fadeInSpec = tween(220),
-                                    placementSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-                                    fadeOutSpec = tween(180)
-                                )
-                            )
-                            .afroStaggeredEntrance(index = index)
-                    )
-                }
-            }
-        }
-    }
-    }
-}
-
-@Composable
-private fun ArchivedMarketContent(
-    archivedItems: List<ShoppingItem>,
-    archiveBatches: Map<String, List<ShoppingItem>>,
-    totalSpent: Double,
-    currency: MarketCurrency,
-    onRestoreItem: (ShoppingItem) -> Unit,
-    onRestoreBatch: (String) -> Unit,
-    onDeleteArchivedItem: (ShoppingItem) -> Unit,
-    onRequestClearAll: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
-
-    if (archivedItems.isEmpty()) {
-        MarketEmptyState(
-            icon = R.drawable.ic_solar_clipboard_list_linear,
-            title = tr("Aucune archive pour le moment", "No archives yet", "No hay archivos por ahora"),
-            subtitle = tr(
-                "Marquez vos produits achetés puis appuyez sur Archiver pour conserver votre historique et vos montants.",
-                "Mark your purchased items then tap Archive to keep your history and totals.",
-                "Marca tus productos comprados y pulsa Archivar para guardar tu historial."
-            ),
-            actionLabel = null,
-            onAction = {}
-        )
-        return
-    }
-
-    LazyColumn(
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        flingBehavior = rememberSmoothFlingBehavior(),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // Archive Summary Card (28.dp)
-        item(key = "archive_summary") {
-            Surface(
-                shape = MarketRadius28,
-                color = if (isDark) colorScheme.surface else Color.White,
-                border = BorderStroke(1.dp, if (isDark) colorScheme.outline else Color(0xFFE2E8F0)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(MarketRadius28)
-                                .background(AfroCrimson.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_solar_archive_linear),
-                                contentDescription = null,
-                                tint = afroReadableAccent(),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Total archivé",
-                                fontSize = 12.5.sp,
-                                color = colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = formatMarketAmount(totalSpent, currency),
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = colorScheme.onSurface
-                            )
-                            Text(
-                                text = "${archivedItems.size} produit${if (archivedItems.size > 1) "s" else ""} • ${archiveBatches.size} session${if (archiveBatches.size > 1) "s" else ""}",
-                                fontSize = 12.5.sp,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = MarketRadius28,
-                        color = if (isDark) colorScheme.surfaceVariant else Color(0xFFEF4444).copy(alpha = 0.12f),
-                        modifier = Modifier.afroSpringClickable(
-                            pressedScale = 0.92f,
-                            haptic = AfroHapticKind.DESTRUCTIVE,
-                            onClick = onRequestClearAll
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_solar_trash_linear),
-                                contentDescription = "Vider les archives",
-                                tint = if (isDark) afroReadableAccent() else Color(0xFFEF4444),
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Vider",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isDark) afroReadableAccent() else Color(0xFFEF4444)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Grouped Archive Batches
-        archiveBatches.forEach { (batchLabel, batchItems) ->
-            val batchTotal = batchItems.sumOf { it.price ?: 0.0 }
-            item(key = "batch_hdr_$batchLabel") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = batchLabel,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${batchItems.size} article${if (batchItems.size > 1) "s" else ""} • ${formatMarketAmount(batchTotal, currency)}",
-                            fontSize = 12.5.sp,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Surface(
-                        shape = MarketRadius28,
-                        color = AfroOrange.copy(alpha = 0.13f),
-                        modifier = Modifier.afroSpringClickable(
-                            pressedScale = 0.93f,
-                            haptic = AfroHapticKind.SUCCESS
-                        ) { onRestoreBatch(batchLabel) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_solar_restart_linear),
-                                contentDescription = "Tout racheter",
-                                tint = afroReadableAccent(),
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Tout racheter",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = afroReadableAccent()
-                            )
-                        }
-                    }
-                }
-            }
-
-            itemsIndexed(
-                items = batchItems,
-                key = { _, item -> item.id }
-            ) { index, item ->
-                ArchivedItemCard(
-                    item = item,
-                    currency = currency,
-                    onRestore = { onRestoreItem(item) },
-                    onDelete = { onDeleteArchivedItem(item) },
-                    modifier = Modifier
-                        .animateItem()
-                        .afroStaggeredEntrance(index = index)
                 )
             }
         }
     }
-}
 
-@Composable
-private fun MarketBudgetDashboardCard(
-    totalCount: Int,
-    checkedCount: Int,
-    pricedCount: Int,
-    totalEstimated: Double,
-    checkedTotal: Double,
-    remainingTotal: Double,
-    currency: MarketCurrency
-) {
-    val progress = if (totalCount > 0) checkedCount.toFloat() / totalCount.toFloat() else 0f
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
-        label = "marketProgress"
-    )
-
-    Surface(
-        shape = MarketRadius28,
-        color = AfroBurgundy,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
-        shadowElevation = 0.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column {
-                    Text(
-                        text = "Budget marché estimé",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.80f)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = formatMarketAmount(totalEstimated, currency),
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
+    sheet?.let { target ->
+        MarketItemSheet(
+            target = target,
+            currency = currency,
+            colors = colors,
+            onDismiss = { sheet = null },
+            onSave = { name, quantity, aisle, price ->
+                haptics.actionSuccess()
+                when (target) {
+                    is MarketSheetTarget.New -> repository.addItem(name, quantity, aisle, price = price)
+                    is MarketSheetTarget.Existing -> repository.updateLine(target.line, name, quantity, aisle, price)
                 }
-
-                Surface(
-                    shape = MarketRadius28,
-                    color = Color.White.copy(alpha = 0.18f)
-                ) {
-                    Text(
-                        text = "$checkedCount / $totalCount achetés",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                    )
+                search = ""
+                searchOpen = false
+                sheet = null
+            },
+            onDelete = { line ->
+                haptics.destructiveTick()
+                val name = shortName(line.name)
+                change(trLang(lang, "$name retiré de la liste", "$name removed", "$name eliminado")) {
+                    repository.deleteItems(line.ids)
                 }
+                sheet = null
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(MarketRadius28)
-                    .background(Color.White.copy(alpha = 0.22f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(animatedProgress.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .clip(MarketRadius28)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color.White, Color(0xFFFDE68A))
-                            )
-                        )
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(
-                        text = "Dans le panier",
-                        fontSize = 12.5.sp,
-                        color = Color.White.copy(alpha = 0.80f)
-                    )
-                    Text(
-                        text = formatMarketAmount(checkedTotal, currency),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFA7F3D0)
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "Produits chiffrés",
-                        fontSize = 12.5.sp,
-                        color = Color.White.copy(alpha = 0.80f)
-                    )
-                    Text(
-                        text = "$pricedCount / $totalCount",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Reste à payer",
-                        fontSize = 12.5.sp,
-                        color = Color.White.copy(alpha = 0.80f)
-                    )
-                    Text(
-                        text = formatMarketAmount(remainingTotal, currency),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFDE68A)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarketSectionLabel(
-    title: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(accent)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.8.sp,
-            color = accent
         )
     }
-}
 
-@Composable
-private fun ShoppingItemCard(
-    item: ShoppingItem,
-    currency: MarketCurrency,
-    isDragging: Boolean = false,
-    onToggle: () -> Unit,
-    onEditPrice: () -> Unit,
-    onArchiveSingle: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
-    val interactionSource = remember { MutableInteractionSource() }
-    val baseCardBg = if (isDark) colorScheme.surfaceContainer else Color.White
-    val checkedCardBg = if (isDark) colorScheme.surfaceContainerLow else Color(0xFFF7FCFA)
-    val borderColor = if (isDragging) AfroOrange else if (isDark) colorScheme.outline else Color(0xFFEAE6E8)
-
-    val cardBgColor by animateColorAsState(
-        targetValue = if (item.isChecked) checkedCardBg else baseCardBg,
-        label = "itemBg"
-    )
-    val checkBg by animateColorAsState(
-        targetValue = if (item.isChecked) AfroCrimson else Color.Transparent,
-        label = "checkBg"
-    )
-    val checkPopScale by animateFloatAsState(
-        targetValue = if (item.isChecked) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium),
-        label = "marketCheckPop"
-    )
-
-    Card(
-        onClick = onToggle,
-        interactionSource = interactionSource,
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize()
-            .afroCardPressMotion(interactionSource = interactionSource, pressedScale = 0.975f),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBgColor),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (item.isChecked) AfroCrimson.copy(alpha = 0.34f) else borderColor
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            // Top Row: Check + Title & Metadata + Compact Price Pill
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.Top,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .padding(top = 1.dp)
-                            .size(24.dp)
-                            .graphicsLayer {
-                                scaleX = checkPopScale
-                                scaleY = checkPopScale
-                            },
-                        shape = CircleShape,
-                        color = checkBg,
-                        border = if (item.isChecked) null else BorderStroke(
-                            1.5.dp,
-                            colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                        )
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = item.isChecked,
-                                enter = scaleIn(spring(dampingRatio = 0.45f)) + fadeIn(),
-                                exit = scaleOut() + fadeOut()
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_solar_check_linear),
-                                    contentDescription = "Acheté",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = item.name,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 19.sp,
-                            color = colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        Spacer(modifier = Modifier.height(3.dp))
-
-                        Text(
-                            text = "${item.quantity} · ${item.category}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                // Compact Interactive Price Pill
-                val hasPrice = (item.price ?: 0.0) > 0.0
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = when {
-                        hasPrice && item.isChecked -> afroReadableAccent().copy(alpha = 0.14f)
-                        hasPrice -> AfroOrange.copy(alpha = if (isDark) 0.22f else 0.10f)
-                        isDark -> colorScheme.surfaceContainerHigh
-                        else -> Color(0xFFF6F4F5)
-                    },
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = when {
-                            hasPrice && item.isChecked -> afroReadableAccent().copy(alpha = 0.28f)
-                            hasPrice -> AfroOrange.copy(alpha = 0.25f)
-                            else -> colorScheme.outline.copy(alpha = 0.55f)
-                        }
-                    ),
-                    modifier = Modifier.afroSpringClickable(
-                        pressedScale = 0.92f,
-                        haptic = AfroHapticKind.SELECTION,
-                        onClick = onEditPrice
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (hasPrice) {
-                                formatMarketAmount(item.price!!, currency)
-                            } else {
-                                "+ Prix"
-                            },
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = when {
-                                hasPrice && item.isChecked -> afroReadableAccent()
-                                hasPrice -> if (isDark) colorScheme.onPrimaryContainer else AfroOrange
-                                else -> colorScheme.onSurfaceVariant
-                            }
-                        )
-                        if (hasPrice) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_solar_pen_linear),
-                                contentDescription = "Modifier le montant",
-                                tint = when {
-                                    item.isChecked -> afroReadableAccent()
-                                    isDark -> colorScheme.onPrimaryContainer
-                                    else -> AfroOrange
-                                },
-                                modifier = Modifier.size(11.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(
-                thickness = 0.8.dp,
-                color = colorScheme.outline.copy(alpha = if (isDark) 0.45f else 0.35f)
-            )
-            Spacer(modifier = Modifier.height(9.dp))
-
-            // Unified Footer Row: Recipe Tag Left + Intuitive Actions Right
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                if (!item.recipeName.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isDark) colorScheme.primaryContainer else AfroOrange.copy(alpha = 0.09f),
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        Text(
-                            text = item.recipeName,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) colorScheme.onPrimaryContainer else afroReadableAccent(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "Ajout manuel",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    androidx.compose.animation.AnimatedVisibility(visible = item.isChecked) {
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = AfroCrimson.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, AfroCrimson.copy(alpha = 0.25f)),
-                            modifier = Modifier.afroSpringClickable(
-                                pressedScale = 0.92f,
-                                haptic = AfroHapticKind.SUCCESS,
-                                onClick = onArchiveSingle
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_solar_archive_linear),
-                                    contentDescription = "Archiver cet achat",
-                                    tint = afroReadableAccent(),
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "Archiver",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = afroReadableAccent()
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = colorScheme.error.copy(alpha = if (isDark) 0.16f else 0.08f),
-                        modifier = Modifier
-                            .size(30.dp)
-                            .afroSpringClickable(
-                                pressedScale = 0.85f,
-                                haptic = AfroHapticKind.DESTRUCTIVE,
-                                onClick = onDelete
-                            )
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_solar_trash_linear),
-                                contentDescription = "Supprimer",
-                                tint = colorScheme.error,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArchivedItemCard(
-    item: ShoppingItem,
-    currency: MarketCurrency,
-    onRestore: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MarketRadius28,
-        color = if (isDark) colorScheme.surface else Color.White,
-        border = BorderStroke(1.dp, if (isDark) colorScheme.outline else Color(0xFFE2E8F0))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(MarketRadius28)
-                        .background(AfroCrimson.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_check_linear),
-                        contentDescription = null,
-                        tint = afroReadableAccent(),
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(11.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.name,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${item.quantity} • ${item.category}",
-                        fontSize = 12.5.sp,
-                        color = colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (!item.recipeName.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = item.recipeName,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = afroReadableAccent(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Column(horizontalAlignment = Alignment.End) {
-                if ((item.price ?: 0.0) > 0.0) {
-                    Text(
-                        text = formatMarketAmount(item.price!!, currency),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Surface(
-                        shape = MarketRadius28,
-                        color = AfroOrange.copy(alpha = 0.12f),
-                        modifier = Modifier.afroSpringClickable(
-                            pressedScale = 0.90f,
-                            haptic = AfroHapticKind.SUCCESS,
-                            onClick = onRestore
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_solar_restart_linear),
-                                contentDescription = "Remettre au panier",
-                                tint = afroReadableAccent(),
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Racheter",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = afroReadableAccent()
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(MarketRadius28)
-                            .afroSpringClickable(
-                                pressedScale = 0.80f,
-                                haptic = AfroHapticKind.DESTRUCTIVE,
-                                onClick = onDelete
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_solar_trash_linear),
-                            contentDescription = "Supprimer de l'archive",
-                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarketArchiveActionDock(
-    checkedCount: Int,
-    checkedTotal: Double,
-    currency: MarketCurrency,
-    onClearChecked: () -> Unit,
-    onArchiveChecked: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
-
-    Surface(
-        shape = MarketTopSheetRadius28,
-        color = if (isDark) colorScheme.surface else Color.White,
-        border = BorderStroke(1.dp, if (isDark) colorScheme.outline else Color(0xFFE2E8F0)),
-        shadowElevation = 10.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+    if (confirmClearHistory) {
+        AlertDialog(
+            onDismissRequest = { confirmClearHistory = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = colors.card,
+            title = {
                 Text(
-                    text = "$checkedCount produit${if (checkedCount > 1) "s" else ""} marqué${if (checkedCount > 1) "s" else ""}",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface
-                )
-                Text(
-                    text = if (checkedTotal > 0.0) {
-                        "Total panier : ${formatMarketAmount(checkedTotal, currency)}"
-                    } else {
-                        "Prêts à être archivés"
-                    },
-                    fontSize = 12.5.sp,
-                    color = afroReadableAccent(),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = MarketRadius28,
-                    color = colorScheme.surfaceVariant,
-                    modifier = Modifier.afroSpringClickable(
-                        pressedScale = 0.90f,
-                        haptic = AfroHapticKind.DESTRUCTIVE,
-                        onClick = onClearChecked
-                    )
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_trash_linear),
-                        contentDescription = "Supprimer les cochés",
-                        tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                            .size(18.dp)
-                    )
-                }
-
-                Button(
-                    onClick = onArchiveChecked,
-                    shape = MarketRadius28,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AfroCrimson,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_archive_linear),
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    AutoFitButtonText(
-                        text = "Archiver ($checkedCount)",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarketEmptyState(
-    icon: Int,
-    title: String,
-    subtitle: String,
-    actionLabel: String?,
-    onAction: () -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(68.dp)
-                    .clip(MarketRadius28)
-                    .background(AfroOrange.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = icon),
-                    contentDescription = null,
-                    tint = afroReadableAccent(),
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant,
-                lineHeight = 18.sp
-            )
-            if (actionLabel != null) {
-                Spacer(modifier = Modifier.height(18.dp))
-                Button(
-                    onClick = onAction,
-                    shape = MarketRadius28,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AfroOrange,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_add_linear),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    AutoFitButtonText(actionLabel, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-private sealed interface MarketEditorTarget {
-    data class NewItem(val prefillName: String = "") : MarketEditorTarget
-    data class EditExisting(val item: ShoppingItem) : MarketEditorTarget
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun MarketItemEditorSheet(
-    target: MarketEditorTarget,
-    currency: MarketCurrency,
-    onDismiss: () -> Unit,
-    onSaveNew: (name: String, quantity: String, category: String, price: Double?) -> Unit,
-    onSaveExisting: (id: String, name: String, quantity: String, category: String, price: Double?) -> Unit
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val isDark = isAfroDarkTheme()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    val existing = (target as? MarketEditorTarget.EditExisting)?.item
-    var name by remember(target) {
-        mutableStateOf(
-            when (target) {
-                is MarketEditorTarget.NewItem -> target.prefillName
-                is MarketEditorTarget.EditExisting -> target.item.name
-            }
-        )
-    }
-    var quantity by remember(target) {
-        mutableStateOf(existing?.quantity ?: "1")
-    }
-    var category by remember(target) {
-        mutableStateOf(existing?.category ?: MARKET_CATEGORIES.first())
-    }
-    var priceText by remember(target) {
-        mutableStateOf(
-            existing?.price?.let { p ->
-                if (currency == MarketCurrency.FCFA && p % 1.0 == 0.0) {
-                    p.toInt().toString()
-                } else {
-                    p.toString()
-                }
-            } ?: ""
-        )
-    }
-
-    val quickAmounts = remember(currency) {
-        if (currency == MarketCurrency.FCFA) {
-            listOf(500.0, 1000.0, 1500.0, 2000.0, 5000.0)
-        } else {
-            listOf(2.0, 5.0, 8.0, 10.0, 15.0)
-        }
-    }
-
-    AfroSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (isDark) colorScheme.surface else Color.White,
-        shape = MarketTopSheetRadius28
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 18.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (existing == null) "Ajouter un ingrédient" else "Modifier produit & montant",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colorScheme.onSurface
-                )
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(MarketRadius28)
-                        .background(colorScheme.surfaceVariant)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_solar_close_linear),
-                        contentDescription = "Fermer",
-                        tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Nom de l'ingrédient") },
-                placeholder = { Text("Ex: Gombo frais, Poulet, Tomates...") },
-                singleLine = true,
-                shape = MarketRadius28,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = afroReadableAccent(),
-                    cursorColor = afroReadableAccent()
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = priceText,
-                    onValueChange = { raw ->
-                        priceText = raw.filter { it.isDigit() || it == '.' || it == ',' }
-                    },
-                    label = { Text("Montant (${currency.symbol})") },
-                    placeholder = { Text(if (currency == MarketCurrency.FCFA) "1500" else "4.50") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = MarketRadius28,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = afroReadableAccent(),
-                        cursorColor = afroReadableAccent()
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
-
-                OutlinedTextField(
-                    value = quantity,
-                    onValueChange = { quantity = it },
-                    label = { Text("Quantité") },
-                    placeholder = { Text("500 g") },
-                    singleLine = true,
-                    shape = MarketRadius28,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = afroReadableAccent(),
-                        cursorColor = afroReadableAccent()
-                    ),
-                    modifier = Modifier.weight(0.9f)
-                )
-            }
-
-            // Quick Amount Chips (28.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Montants rapides",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurfaceVariant
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    flingBehavior = rememberSmoothFlingBehavior()
-                ) {
-                    items(quickAmounts) { amt ->
-                        Surface(
-                            shape = MarketRadius28,
-                            color = AfroOrange.copy(alpha = 0.12f),
-                            modifier = Modifier.afroSpringClickable(
-                                pressedScale = 0.92f,
-                                haptic = AfroHapticKind.SELECTION
-                            ) {
-                                priceText = if (currency == MarketCurrency.FCFA) {
-                                    amt.toInt().toString()
-                                } else {
-                                    amt.toString()
-                                }
-                            }
-                        ) {
-                            Text(
-                                text = formatMarketAmount(amt, currency),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = afroReadableAccent(),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Quick Quantity Chips (28.dp)
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                flingBehavior = rememberSmoothFlingBehavior()
-            ) {
-                items(QUICK_QUANTITIES) { qty ->
-                    val selected = quantity.equals(qty, ignoreCase = true)
-                    Surface(
-                        shape = MarketRadius28,
-                        color = if (selected) colorScheme.onSurface else colorScheme.surfaceVariant,
-                        modifier = Modifier.afroSpringClickable(
-                            pressedScale = 0.92f,
-                            haptic = AfroHapticKind.SELECTION
-                        ) { quantity = qty }
-                    ) {
-                        Text(
-                            text = qty,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (selected) colorScheme.surface else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-
-            // Category Selection (28.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Rayon / Catégorie",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MARKET_CATEGORIES.forEach { cat ->
-                        val selected = cat == category
-                        Surface(
-                            shape = MarketRadius28,
-                            color = if (selected) AfroOrange else colorScheme.surfaceVariant,
-                            modifier = Modifier.afroSpringClickable(
-                                pressedScale = 0.94f,
-                                haptic = AfroHapticKind.SELECTION
-                            ) { category = cat }
-                        ) {
-                            Text(
-                                text = cat,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) { if (isDark) colorScheme.surface else Color.White } else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            }
-
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = colorScheme.outline.copy(alpha = 0.4f))
-            Spacer(Modifier.height(12.dp))
-
-            Button(
-                onClick = {
-                    val parsedPrice = priceText.replace(',', '.').toDoubleOrNull()
-                    if (existing == null) {
-                        onSaveNew(name, quantity, category, parsedPrice)
-                    } else {
-                        onSaveExisting(existing.id, name, quantity, category, parsedPrice)
-                    }
-                },
-                enabled = name.isNotBlank(),
-                shape = MarketRadius28,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AfroOrange,
-                    contentColor = Color.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                AutoFitButtonText(
-                    text = if (existing == null) "Ajouter au marché" else "Enregistrer les modifications",
-                    fontSize = 14.5.sp,
+                    tr("Effacer tous les achats passés ?", "Clear all past purchases?", "¿Borrar todas las compras?"),
                     fontWeight = FontWeight.Bold
                 )
+            },
+            text = {
+                Text(
+                    tr(
+                        "L'historique et ses montants seront supprimés.",
+                        "The history and its amounts will be deleted.",
+                        "Se eliminará el historial con sus importes."
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        haptics.destructiveTick()
+                        repository.clearArchives()
+                        confirmClearHistory = false
+                    }
+                ) { AutoFitButtonText(tr("Effacer", "Clear", "Borrar"), color = Color(0xFFDC2626), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearHistory = false }) {
+                    AutoFitButtonText(tr("Annuler", "Cancel", "Cancelar"), color = colors.title)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun Segments(
+    labels: List<String>,
+    selected: Int,
+    colors: PlannerColors,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(shape = CircleShape, color = colors.subtle, modifier = modifier.widthIn(max = 460.dp)) {
+        Row(Modifier.padding(4.dp)) {
+            labels.forEachIndexed { index, label ->
+                val active = index == selected
+                val background by animateColorAsState(
+                    if (active) AfroBurgundy else Color.Transparent,
+                    tween(200),
+                    label = "marketSegment"
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = background,
+                    modifier = Modifier
+                        .weight(1f)
+                        .afroSpringClickable(pressedScale = 0.97f, haptic = AfroHapticKind.SELECTION) { onSelect(index) }
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (active) Color.White else colors.muted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        modifier = Modifier.padding(vertical = 9.dp)
+                    )
+                }
             }
         }
     }
 }
 
-private fun formatMarketAmount(amount: Double, currency: MarketCurrency): String {
-    return when (currency) {
-        MarketCurrency.FCFA -> {
-            val nf = NumberFormat.getIntegerInstance(Locale.FRANCE)
-            "${nf.format(amount.toLong())} FCFA"
+@Composable
+internal fun MarketEmpty(
+    title: String,
+    text: String,
+    colors: PlannerColors,
+    action: String? = null,
+    onAction: () -> Unit = {}
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 36.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.widthIn(max = 380.dp)
+        ) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = colors.title, textAlign = TextAlign.Center)
+            Text(text, fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted, textAlign = TextAlign.Center)
+            if (action != null) {
+                Spacer(Modifier.height(8.dp))
+                MarketButton(action, onAction)
+            }
         }
-        MarketCurrency.EUR -> {
-            String.format(Locale.FRANCE, "%.2f €", amount)
-        }
+    }
+}
+
+@Composable
+internal fun MarketButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = AfroBurgundy, contentColor = Color.White),
+        modifier = modifier.height(50.dp)
+    ) {
+        AutoFitButtonText(text = text, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
     }
 }

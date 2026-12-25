@@ -38,7 +38,15 @@ data class Recipe(
     val origineHumaine: String? = null,
     val videoUrl: String? = null,
     val rating: Double = 4.8,
-    val isKids: Boolean = false
+    /** Shown on the children's page and nowhere else. */
+    val isKids: Boolean = false,
+    /** On the children's page as well. Null while the server does not know this column. */
+    val showInKids: Boolean? = null,
+    /** "meal", "snack" or "drink". Null: worked out from the category. */
+    val kidsMoment: String? = null,
+    /** In years. */
+    val kidsMinAge: Int? = null,
+    val kidsNote: String? = null
 )
 
 fun Recipe.compactPrepTime(fallback: String = "15 min"): String =

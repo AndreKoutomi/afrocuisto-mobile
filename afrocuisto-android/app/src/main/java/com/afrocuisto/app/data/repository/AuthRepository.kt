@@ -84,6 +84,8 @@ sealed interface AuthResult {
     data class Error(val message: String) : AuthResult
 }
 
+enum class AccountDeletion { DONE, OFFLINE, SIGN_IN_AGAIN, ADMIN_ACCOUNT, UNAVAILABLE }
+
 sealed interface OtpVerifyResult {
     data class Verified(val accessToken: String) : OtpVerifyResult
     data class Error(val message: String) : OtpVerifyResult
@@ -1378,7 +1380,7 @@ class AuthRepository(
                         val archived = parsed.filter { it.archivedAt != null }
                         val currencyStr = shoppingArr.firstOrNull()?.jsonObject
                             ?.get("currency")?.jsonPrimitive?.contentOrNull
-                        val currency = if (currencyStr == "EUR") MarketCurrency.EUR else MarketCurrency.FCFA
+                        val currency = MarketCurrency.fromCode(currencyStr) ?: MarketCurrency.FCFA
                         shoppingRepository.replaceAllFromRemote(active, archived, currency)
                     }
         return true
@@ -1501,7 +1503,7 @@ class AuthRepository(
                 httpClient.newCall(delReq).execute().close()
 
                 if (allItems.isNotEmpty()) {
-                    val arrPayload = buildJsonArray {
+                    fun payload(currencyCode: String) = buildJsonArray {
                         allItems.forEach { item ->
                             add(
                                 buildJsonObject {
@@ -1512,7 +1514,7 @@ class AuthRepository(
                                     item.recipeName?.let { put("recipe_name", it.take(120)) }
                                     put("is_checked", item.isChecked)
                                     item.price?.let { put("price", it) }
-                                    put("currency", currency.name)
+                                    put("currency", currencyCode)
                                     item.archivedAt?.let {
                                         put("archived_at", Instant.ofEpochMilli(it).toString())
                                     }
@@ -1522,15 +1524,19 @@ class AuthRepository(
                         }
                     }.toString()
 
-                    val insReq = Request.Builder()
-                        .url("$baseUrl/rest/v1/user_shopping_items")
-                        .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
-                        .addHeader("Authorization", "Bearer ${session.accessToken}")
-                        .addHeader("Content-Type", "application/json")
-                        .addHeader("Prefer", "return=minimal")
-                        .post(arrPayload.toRequestBody(jsonMediaType))
-                        .build()
-                    httpClient.newCall(insReq).execute().close()
+                    fun insert(currencyCode: String): Int {
+                        val insReq = Request.Builder()
+                            .url("$baseUrl/rest/v1/user_shopping_items")
+                            .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                            .addHeader("Authorization", "Bearer ${session.accessToken}")
+                            .addHeader("Content-Type", "application/json")
+                            .addHeader("Prefer", "return=minimal")
+                            .post(payload(currencyCode).toRequestBody(jsonMediaType))
+                            .build()
+                        return httpClient.newCall(insReq).execute().use { it.code }
+                    }
+                    // Before migration 18 the server refuses other currencies, and the list was just emptied.
+                    if (insert(currency.code) == 400 && currency != MarketCurrency.FCFA) insert(MarketCurrency.FCFA.code)
                 }
             }
         }
@@ -1549,6 +1555,60 @@ class AuthRepository(
             runCatching { httpClient.newCall(request).execute().close() }
         }
         wipeLocalSession()
+    }
+
+    /**
+     * Deletes the signed-in account on the server. The address can sign up again right after.
+     * The files on the phone are left to [LocalAccountData].
+     */
+    suspend fun deleteAccount(): AccountDeletion = withContext(Dispatchers.IO) {
+        val baseUrl = secureBaseUrl() ?: return@withContext AccountDeletion.UNAVAILABLE
+        val session = getValidSessionOrRefresh() ?: return@withContext AccountDeletion.SIGN_IN_AGAIN
+
+        fun call(url: String, token: String, method: String, body: String): Pair<Int, String> {
+            val request = Request.Builder()
+                .url(url)
+                .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .addHeader("Authorization", "Bearer $token")
+                .method(method, body.toRequestBody(jsonMediaType))
+                .build()
+            return httpClient.newCall(request).execute().use { it.code to it.body?.string().orEmpty() }
+        }
+
+        val rpc = "$baseUrl/rest/v1/rpc/delete_my_account"
+        var token = session.accessToken
+        val (code, body) = try {
+            val first = call(rpc, token, "POST", "{}")
+            if (first.first == 401) {
+                token = getValidSessionOrRefresh(forceRefresh = true)?.accessToken ?: token
+                call(rpc, token, "POST", "{}")
+            } else {
+                first
+            }
+        } catch (_: IOException) {
+            return@withContext AccountDeletion.OFFLINE
+        }
+        when {
+            code == 401 || code == 403 -> return@withContext AccountDeletion.SIGN_IN_AGAIN
+            "ADMIN_ACCOUNT" in body -> return@withContext AccountDeletion.ADMIN_ACCOUNT
+            code !in 200..299 -> return@withContext AccountDeletion.UNAVAILABLE
+        }
+
+        // The photos are public files: the token still opens their folder until it expires.
+        runCatching {
+            val folder = "$baseUrl/storage/v1/object"
+            val listed = call(
+                "$folder/list/profile-avatars", token, "POST",
+                buildJsonObject { put("prefix", session.userId); put("limit", 1000) }.toString()
+            )
+            val names = Json.parseToJsonElement(listed.second).jsonArray
+                .mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
+            if (names.isNotEmpty()) {
+                val paths = names.joinToString(",", "{\"prefixes\":[", "]}") { "\"${session.userId}/$it\"" }
+                call("$folder/profile-avatars", token, "DELETE", paths)
+            }
+        }
+        AccountDeletion.DONE
     }
 
     private suspend fun wipeLocalSession() {

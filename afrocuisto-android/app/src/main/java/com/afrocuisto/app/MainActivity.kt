@@ -1,5 +1,7 @@
 package com.afrocuisto.app
 
+import com.afrocuisto.app.ui.tips.LocalAppTips
+import com.afrocuisto.app.ui.tips.rememberAppTipsState
 import com.afrocuisto.app.ui.components.AfroLargeScreenScale
 import android.Manifest
 import android.content.Context
@@ -36,6 +38,9 @@ import com.afrocuisto.app.data.repository.UserPreferencesRepository
 import com.afrocuisto.app.data.repository.UserPreferencesState
 import com.afrocuisto.app.service.AppUpdateNotificationManager
 import com.afrocuisto.app.service.CookingTimerService
+import com.afrocuisto.app.data.repository.LocalAccountData
+import android.widget.Toast
+import java.util.Locale
 import androidx.lifecycle.lifecycleScope
 import com.afrocuisto.app.ui.i18n.LocalAppLanguage
 import com.afrocuisto.app.ui.navigation.NavGraph
@@ -84,7 +89,18 @@ class MainActivity : ComponentActivity() {
         if (AuthRepository.isOAuthCallbackUri(intent?.data)) {
             oauthCallbackUri = intent?.data
         }
-        OtaUpdateManager.getInstance(applicationContext).checkForUpdates(lifecycleScope)
+        if (savedInstanceState == null && intent?.getBooleanExtra(LocalAccountData.EXTRA_ACCOUNT_DELETED, false) == true) {
+            Toast.makeText(
+                this,
+                when (Locale.getDefault().language) {
+                    "en" -> "Your account has been deleted"
+                    "es" -> "Tu cuenta se ha eliminado"
+                    else -> "Votre compte est supprimé"
+                },
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        OtaUpdateManager.getInstance(applicationContext).checkForUpdates()
 
         requestPeakRefreshRate()
         enableEdgeToEdge(
@@ -121,7 +137,11 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            CompositionLocalProvider(LocalAppLanguage provides userPrefs.language) {
+            val appTips = rememberAppTipsState(userPreferencesRepository)
+            CompositionLocalProvider(
+                LocalAppLanguage provides userPrefs.language,
+                LocalAppTips provides appTips
+            ) {
                 AfrocuistoTheme(
                     darkTheme = useDarkTheme,
                     forceDarkSystemBars = forceDarkSystemBars

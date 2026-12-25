@@ -4,6 +4,7 @@ import coil.Coil
 import coil.request.ImageRequest
 import com.afrocuisto.app.BuildConfig
 import com.afrocuisto.app.data.model.Ingredient
+import com.afrocuisto.app.data.kids.kidsDishes
 import com.afrocuisto.app.data.model.Recipe
 import com.afrocuisto.app.data.network.NetworkMonitor
 import kotlinx.coroutines.CoroutineScope
@@ -69,7 +70,7 @@ class RecipeRepository {
 
     private val _recipes = sharedRecipes
     val recipes: Flow<List<Recipe>> = sharedRecipes.map { list -> list.filterNot { it.isKids } }
-    val kidsRecipes: Flow<List<Recipe>> = sharedRecipes.map { list -> list.filter { it.isKids } }
+    val kidsRecipes: Flow<List<Recipe>> = sharedRecipes.map { list -> kidsDishes(list) }
 
     private val _homeSections = sharedHomeSections
     val homeSections: Flow<List<HomeSection>> = sharedHomeSections.asStateFlow()
@@ -225,7 +226,11 @@ class RecipeRepository {
             origineHumaine = obj["origine_humaine"]?.jsonPrimitive?.contentOrNull,
             videoUrl = obj["video_url"]?.jsonPrimitive?.contentOrNull,
             rating = obj["rating"]?.jsonPrimitive?.doubleOrNull ?: 4.8,
-            isKids = obj["is_kids"]?.jsonPrimitive?.booleanOrNull ?: false
+            isKids = obj["is_kids"]?.jsonPrimitive?.booleanOrNull ?: false,
+            showInKids = obj["show_in_kids"]?.jsonPrimitive?.booleanOrNull,
+            kidsMoment = obj["kids_moment"]?.jsonPrimitive?.contentOrNull,
+            kidsMinAge = obj["kids_min_age"]?.jsonPrimitive?.intOrNull,
+            kidsNote = obj["kids_note"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
         )
     }
 

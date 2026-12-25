@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.tips.AppTip
+import com.afrocuisto.app.ui.tips.tipAnchor
 import com.afrocuisto.app.ui.components.EditorialSearchButton
 import com.afrocuisto.app.ui.components.EditorialSearchReveal
 import com.afrocuisto.app.ui.theme.LikeRed
@@ -141,7 +143,7 @@ fun RecipeListScreen(
                     shape = CircleShape,
                     color = AfroBurgundy,
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                    modifier = Modifier.size(42.dp)
+                    modifier = Modifier.size(42.dp).tipAnchor(AppTip.RECIPES_PLANNER)
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                         Icon(

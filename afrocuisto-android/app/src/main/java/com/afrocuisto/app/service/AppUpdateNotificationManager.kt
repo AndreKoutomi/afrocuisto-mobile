@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.afrocuisto.app.MainActivity
 import com.afrocuisto.app.R
 import com.afrocuisto.app.data.ota.OtaReleaseInfo
+import com.afrocuisto.app.data.ota.ReleaseNews
 
 object AppUpdateNotificationManager {
 
@@ -93,11 +94,11 @@ object AppUpdateNotificationManager {
             "Mise à jour disponible • v${release.versionName}"
         }
         val baseBody = if (isReadyToInstall) {
-            "La version ${release.versionName} (#${release.versionCode}) est téléchargée et prête à être installée."
+            "La version ${release.versionName} est téléchargée, touchez pour l'installer."
         } else {
-            "La version ${release.versionName} (#${release.versionCode}) de Kokot est disponible."
+            "Touchez pour voir les nouveautés de la version ${release.versionName}."
         }
-        val notes = release.releaseNotes.trim()
+        val notes = ReleaseNews.of(release).joinToString("\n") { "• ${it.title.fr}" }
         val bigText = if (notes.isNotBlank()) "$baseBody\n$notes" else baseBody
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

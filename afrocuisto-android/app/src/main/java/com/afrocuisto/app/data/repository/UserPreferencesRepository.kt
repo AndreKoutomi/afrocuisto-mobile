@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import com.afrocuisto.app.data.shopping.AvoidedList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -75,11 +77,22 @@ enum class MeasurementMode(val id: String, val label: String) {
     }
 }
 
+/** How fast the voice reads the steps of a recipe. */
+enum class GuideSpeed(val id: String, val rate: Float) {
+    SLOW("slow", 0.8f),
+    NORMAL("normal", 0.96f),
+    FAST("fast", 1.15f);
+
+    companion object {
+        fun fromId(id: String?): GuideSpeed = entries.firstOrNull { it.id == id } ?: NORMAL
+    }
+}
+
 data class UserPreferencesState(
     val displayName: String = "Gourmet Afro",
     val roleTitle: String = "Gourmet Passionné",
-    val bio: String = "Passionné de gastronomie africaine traditionnelle et créative.",
-    val avatarUrl: String = UserPreferencesRepository.AVATAR_PRESETS.first(),
+    val bio: String = "",
+    val avatarUrl: String = "",
     val favoriteTerroir: String = "Bénin",
     val culinaryLevel: CulinaryLevel = CulinaryLevel.INTERMEDIATE,
     val defaultServings: Int = 4,
@@ -87,13 +100,25 @@ data class UserPreferencesState(
     val measurementMode: MeasurementMode = MeasurementMode.METRIC,
     val diasporaSubstitutesFirst: Boolean = false,
     val keepScreenOnInRecipe: Boolean = true,
-    val dietaryTags: Set<String> = emptySet(),
+    val avoided: AvoidedList = AvoidedList(),
     val cookedRecipeIds: Set<String> = emptySet(),
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.FR,
     val carouselAutoScroll: Boolean = true,
-    val timerVibrationEnabled: Boolean = true
+    val timerVibrationEnabled: Boolean = true,
+    val guideSpeed: GuideSpeed = GuideSpeed.NORMAL
 )
+
+/** First-run tips. Kept on the device: they are about this installation, not about the account. */
+data class TipsPreferences(
+    val enabled: Boolean,
+    val seenIds: Set<String>,
+    /** Tips of features that came with a later version than this one are offered. */
+    val knownVersion: Int
+)
+
+/** Last version published without tips: whoever comes from it already knows its features. */
+private const val LAST_VERSION_WITHOUT_TIPS = 112
 
 class UserPreferencesRepository(private val context: Context) {
 
@@ -147,15 +172,18 @@ class UserPreferencesRepository(private val context: Context) {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val CAROUSEL_AUTO_SCROLL = booleanPreferencesKey("carousel_auto_scroll")
         val TIMER_VIBRATION = booleanPreferencesKey("timer_vibration_enabled")
+        val GUIDE_SPEED = stringPreferencesKey("guide_speed")
+        val TIPS_ENABLED = booleanPreferencesKey("tips_enabled")
+        val TIPS_SEEN = stringSetPreferencesKey("tips_seen")
+        val TIPS_KNOWN_VERSION = intPreferencesKey("tips_known_version")
     }
 
     val preferencesFlow: Flow<UserPreferencesState> = context.afroUserPrefsDataStore.data.map { prefs ->
         UserPreferencesState(
             displayName = prefs[Keys.DISPLAY_NAME]?.takeIf { it.isNotBlank() } ?: "Gourmet Afro",
             roleTitle = prefs[Keys.ROLE_TITLE]?.takeIf { it.isNotBlank() } ?: "Gourmet Passionné",
-            bio = prefs[Keys.BIO]?.takeIf { it.isNotBlank() }
-                ?: "Passionné de gastronomie africaine traditionnelle et créative.",
-            avatarUrl = prefs[Keys.AVATAR_URL] ?: AVATAR_PRESETS.first(),
+            bio = prefs[Keys.BIO].orEmpty(),
+            avatarUrl = prefs[Keys.AVATAR_URL].orEmpty(),
             favoriteTerroir = prefs[Keys.FAVORITE_TERROIR]?.takeIf { it.isNotBlank() } ?: "Bénin",
             culinaryLevel = CulinaryLevel.fromId(prefs[Keys.CULINARY_LEVEL]),
             defaultServings = (prefs[Keys.DEFAULT_SERVINGS] ?: 4).coerceIn(1, 20),
@@ -163,14 +191,15 @@ class UserPreferencesRepository(private val context: Context) {
             measurementMode = MeasurementMode.fromId(prefs[Keys.MEASUREMENT_MODE]),
             diasporaSubstitutesFirst = prefs[Keys.DIASPORA_FIRST] ?: false,
             keepScreenOnInRecipe = prefs[Keys.KEEP_SCREEN_ON] ?: true,
-            dietaryTags = prefs[Keys.DIETARY_TAGS] ?: emptySet(),
+            avoided = AvoidedList.fromIds(prefs[Keys.DIETARY_TAGS] ?: emptySet()),
             cookedRecipeIds = prefs[Keys.COOKED_RECIPE_IDS] ?: emptySet(),
             themeMode = AppThemeMode.fromId(prefs[Keys.THEME_MODE]),
             language = AppLanguage.fromId(prefs[Keys.APP_LANGUAGE]),
             carouselAutoScroll = prefs[Keys.CAROUSEL_AUTO_SCROLL] ?: true,
-            timerVibrationEnabled = prefs[Keys.TIMER_VIBRATION] ?: true
+            timerVibrationEnabled = prefs[Keys.TIMER_VIBRATION] ?: true,
+            guideSpeed = GuideSpeed.fromId(prefs[Keys.GUIDE_SPEED])
         )
-    }
+    }.onEach { AvoidedList.current = it.avoided }
 
     suspend fun updateIdentity(
         displayName: String,
@@ -218,11 +247,16 @@ class UserPreferencesRepository(private val context: Context) {
         context.afroUserPrefsDataStore.edit { it[Keys.KEEP_SCREEN_ON] = enabled }
     }
 
-    suspend fun toggleDietaryTag(tag: String) {
-        context.afroUserPrefsDataStore.edit { prefs ->
-            val current = prefs[Keys.DIETARY_TAGS] ?: emptySet()
-            prefs[Keys.DIETARY_TAGS] = if (tag in current) current - tag else current + tag
-        }
+    suspend fun setAvoided(avoided: AvoidedList) {
+        context.afroUserPrefsDataStore.edit { prefs -> prefs[Keys.DIETARY_TAGS] = avoided.ids }
+    }
+
+    suspend fun setGuideSpeed(speed: GuideSpeed) {
+        context.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(SYNC_KEY_GUIDE_SPEED, speed.id)
+            .apply()
+        context.afroUserPrefsDataStore.edit { it[Keys.GUIDE_SPEED] = speed.id }
     }
 
     suspend fun markRecipeCooked(recipeId: String) {
@@ -252,6 +286,42 @@ class UserPreferencesRepository(private val context: Context) {
             .putBoolean(SYNC_KEY_TIMER_VIBRATION, enabled)
             .apply()
         context.afroUserPrefsDataStore.edit { it[Keys.TIMER_VIBRATION] = enabled }
+    }
+
+    /**
+     * The first call decides which tips this installation gets: all of them when it is new, only those of
+     * the features it has not known yet when it comes from an update.
+     */
+    suspend fun loadTips(isFreshInstall: Boolean): TipsPreferences {
+        val prefs = context.afroUserPrefsDataStore.edit { prefs ->
+            if (prefs[Keys.TIPS_KNOWN_VERSION] == null) {
+                val getsAll = isFreshInstall || prefs[Keys.TIPS_ENABLED] == true
+                // Until then, "off" was written for every update, without anybody asking for it.
+                if (prefs[Keys.TIPS_ENABLED] == false) prefs.remove(Keys.TIPS_ENABLED)
+                prefs[Keys.TIPS_KNOWN_VERSION] = if (getsAll) 0 else LAST_VERSION_WITHOUT_TIPS
+            }
+        }
+        return TipsPreferences(
+            enabled = prefs[Keys.TIPS_ENABLED] ?: true,
+            seenIds = prefs[Keys.TIPS_SEEN] ?: emptySet(),
+            knownVersion = prefs[Keys.TIPS_KNOWN_VERSION] ?: 0
+        )
+    }
+
+    suspend fun markTipSeen(id: String) {
+        context.afroUserPrefsDataStore.edit { it[Keys.TIPS_SEEN] = (it[Keys.TIPS_SEEN] ?: emptySet()) + id }
+    }
+
+    suspend fun turnTipsOff() {
+        context.afroUserPrefsDataStore.edit { it[Keys.TIPS_ENABLED] = false }
+    }
+
+    suspend fun replayTips() {
+        context.afroUserPrefsDataStore.edit {
+            it[Keys.TIPS_ENABLED] = true
+            it[Keys.TIPS_KNOWN_VERSION] = 0
+            it.remove(Keys.TIPS_SEEN)
+        }
     }
 
     suspend fun applyRemoteBundle(
@@ -298,24 +368,6 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun resetCulinaryPreferences() {
-        context.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(SYNC_KEY_TIMER_VIBRATION, true)
-            .apply()
-        context.afroUserPrefsDataStore.edit { prefs ->
-            prefs.remove(Keys.DEFAULT_SERVINGS)
-            prefs.remove(Keys.SPICE_TOLERANCE)
-            prefs.remove(Keys.MEASUREMENT_MODE)
-            prefs.remove(Keys.DIASPORA_FIRST)
-            prefs.remove(Keys.KEEP_SCREEN_ON)
-            prefs.remove(Keys.DIETARY_TAGS)
-            prefs.remove(Keys.CAROUSEL_AUTO_SCROLL)
-            prefs.remove(Keys.TIMER_VIBRATION)
-            prefs.remove(Keys.THEME_MODE)
-        }
-    }
-
     suspend fun resetIdentityOnSignOut() {
         context.afroUserPrefsDataStore.edit { prefs ->
             prefs.remove(Keys.DISPLAY_NAME)
@@ -324,12 +376,18 @@ class UserPreferencesRepository(private val context: Context) {
             prefs.remove(Keys.AVATAR_URL)
             prefs.remove(Keys.FAVORITE_TERROIR)
             prefs.remove(Keys.COOKED_RECIPE_IDS)
+            prefs.remove(Keys.DIETARY_TAGS)
         }
     }
 
     companion object {
         private const val SYNC_PREFS_NAME = "afrocuisto_sync_flags"
         private const val SYNC_KEY_TIMER_VIBRATION = "timer_vibration_enabled"
+        private const val SYNC_KEY_GUIDE_SPEED = "guide_speed"
+
+        fun guideSpeed(context: Context): GuideSpeed = GuideSpeed.fromId(
+            context.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE).getString(SYNC_KEY_GUIDE_SPEED, null)
+        )
 
         fun isTimerVibrationEnabled(context: Context): Boolean =
             context.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
@@ -353,22 +411,6 @@ class UserPreferencesRepository(private val context: Context) {
             "Ambassadeur Diaspora",
             "Maître des Sauces",
             "Chef Créatif"
-        )
-
-        val DIETARY_OPTIONS = listOf(
-            "Halal",
-            "Sans porc",
-            "Pescétarien",
-            "Végétal",
-            "Sans arachide",
-            "Peu salé"
-        )
-
-        val AVATAR_PRESETS = listOf(
-            "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&q=80",
-            "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80",
-            "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=400&q=80",
-            "https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=400&q=80"
         )
     }
 }

@@ -79,11 +79,11 @@ class CookingTimerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        ensureChannels()
+        ensureChannels(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ensureChannels()
+        ensureChannels(this)
 
         if (intent == null) {
             // Process restarted by START_STICKY while app was closed: restore persisted timer
@@ -604,37 +604,6 @@ class CookingTimerService : Service() {
         return builder.build()
     }
 
-    private fun ensureChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getNotificationManager()
-
-            val liveChannel = NotificationChannel(
-                CHANNEL_LIVE_ID,
-                "Minuteur en direct (Barre de statut)",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Affiche le compte à rebours en direct dans la barre de statut et le panneau de notifications"
-                setSound(null, null)
-                enableVibration(false)
-                setShowBadge(false)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            }
-
-            val alarmChannel = NotificationChannel(
-                CHANNEL_ALARM_ID,
-                "Alerte de fin de cuisson",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Alerte sonore et vibration lorsque le minuteur de cuisine atteint zéro"
-                enableVibration(true)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            }
-
-            manager.createNotificationChannel(liveChannel)
-            manager.createNotificationChannel(alarmChannel)
-        }
-    }
-
     private fun scheduleCompletionAlarm(targetEndElapsedMillis: Long) {
         runCatching {
             val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -765,6 +734,40 @@ class CookingTimerService : Service() {
     }
 
     companion object {
+        /** Also called by the settings, which open the sound of the alarm. */
+        fun ensureChannels(context: Context) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+                val liveChannel = NotificationChannel(
+                    CHANNEL_LIVE_ID,
+                    "Minuteur en direct (Barre de statut)",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Affiche le compte à rebours en direct dans la barre de statut et le panneau de notifications"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+
+                val alarmChannel = NotificationChannel(
+                    CHANNEL_ALARM_ID,
+                    "Alerte de fin de cuisson",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Alerte sonore lorsque le minuteur de cuisine atteint zéro"
+                    // The app vibrates by itself, so that the setting of the profile is obeyed.
+                    enableVibration(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+
+                manager.deleteNotificationChannel("afrocuisto_timer_alarm_v2")
+                manager.createNotificationChannel(liveChannel)
+                manager.createNotificationChannel(alarmChannel)
+            }
+        }
+
         private const val TAG = "CookingTimerService"
         private const val GAUGE_STEPS = 900
         private const val GAUGE_MIN_INTERVAL_MS = 500L // Android drops updates sent much faster than this
@@ -773,7 +776,7 @@ class CookingTimerService : Service() {
         private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
 
         const val CHANNEL_LIVE_ID = "afrocuisto_live_timer_v2"
-        const val CHANNEL_ALARM_ID = "afrocuisto_timer_alarm_v2"
+        const val CHANNEL_ALARM_ID = "afrocuisto_timer_alarm_v3"
         const val LIVE_NOTIFICATION_ID = 1001
         const val COMPLETED_NOTIFICATION_ID = 1002
 

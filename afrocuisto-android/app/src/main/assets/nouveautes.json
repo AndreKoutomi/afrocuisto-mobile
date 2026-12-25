@@ -1,0 +1,50 @@
+[
+  {
+    "title": { "fr": "Un coin pour les enfants", "en": "A corner for children", "es": "Un rincón para los niños" },
+    "text": {
+      "fr": "Des plats, des goûters et des boissons à leur préparer, dans un décor rien que pour eux.",
+      "en": "Meals, snacks and drinks to make for them, in a setting of their own.",
+      "es": "Comidas, meriendas y bebidas para prepararles, en un decorado solo para ellos."
+    }
+  },
+  {
+    "title": { "fr": "Une liste de courses plus claire", "en": "A clearer shopping list", "es": "Una lista de la compra más clara" },
+    "text": {
+      "fr": "Les produits sont réunis par rayon ou par recette, vos achats terminés sont rangés à part, et l'eau n'y apparaît plus.",
+      "en": "Products are grouped by aisle or by recipe, finished shopping is kept apart, and water no longer appears.",
+      "es": "Los productos se agrupan por sección o por receta, las compras terminadas se guardan aparte y el agua ya no aparece."
+    }
+  },
+  {
+    "title": { "fr": "Un planning de repas plus souple", "en": "A more flexible meal plan", "es": "Un plan de comidas más flexible" },
+    "text": {
+      "fr": "Déplacez un plat, copiez-le à un autre jour ou changez le nombre de personnes en quelques gestes.",
+      "en": "Move a dish, copy it to another day or change the number of people in a few taps.",
+      "es": "Mueve un plato, cópialo a otro día o cambia el número de personas en pocos toques."
+    }
+  },
+  {
+    "title": { "fr": "Des quantités faciles à mesurer", "en": "Quantities that are easy to measure", "es": "Cantidades fáciles de medir" },
+    "text": {
+      "fr": "Une pincée, une demi-cuillère ou trois quarts d'oignon : les recettes parlent comme en cuisine.",
+      "en": "A pinch, half a spoon or three quarters of an onion: recipes speak the way cooks do.",
+      "es": "Una pizca, media cucharada o tres cuartos de cebolla: las recetas hablan como en la cocina."
+    }
+  },
+  {
+    "title": { "fr": "Les ingrédients que vous évitez", "en": "The ingredients you avoid", "es": "Los ingredientes que evitas" },
+    "text": {
+      "fr": "Choisissez-les dans votre profil : les recettes qui en contiennent vous le signalent.",
+      "en": "Choose them in your profile: recipes that contain them tell you so.",
+      "es": "Elígelos en tu perfil: las recetas que los contienen te avisan."
+    }
+  },
+  {
+    "title": { "fr": "Un profil repensé", "en": "A redesigned profile", "es": "Un perfil renovado" },
+    "text": {
+      "fr": "Tous les réglages sur une page, un choix de devises pour vos prix, et la suppression du compte depuis l'app.",
+      "en": "All settings on one page, a choice of currencies for your prices, and account deletion from the app.",
+      "es": "Todos los ajustes en una página, varias monedas para tus precios y eliminación de la cuenta desde la app."
+    }
+  }
+]

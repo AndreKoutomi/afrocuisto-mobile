@@ -153,7 +153,7 @@ jobs:
           file: build-output/${{ env.APK_BASENAME }}.apk
           releaseNotes: |
             Kokot [${{ env.TARGET_ENV }}] — v${{ env.APP_VERSION }} (Build #${{ env.BUILD_NUMBER }})
-            Nouvelle interface tablette, guide vocal des recettes avec commandes à la voix, nouveau minuteur et Chef IA plus sûr.
+            Page Enfants, liste de courses et planning repensés, quantités faciles à mesurer et profil redessiné.
             Branche: ${{ github.ref_name }} (${{ github.sha }})
 
       - name: Publish OTA APK to GitHub Release
@@ -194,6 +194,13 @@ jobs:
             "releaseNotes": "Kokot (${{ env.TARGET_ENV }}) v${{ env.APP_VERSION }} — Build #${{ env.BUILD_NUMBER }}"
           }
           EOF
+
+          # Nouveautés affichées par l'app avant l'installation : à réécrire avant chaque publication.
+          # Les versions installées avant cette page ne lisent que releaseNotes.
+          MANIFEST="firebase-hosting/ota/${{ env.TARGET_ENV }}/version.json"
+          jq --slurpfile news afrocuisto-android/app/src/main/assets/nouveautes.json \
+            '.whatsNew = $news[0] | .releaseNotes = ($news[0] | map("• " + .title.fr) | join("\n"))' \
+            "$MANIFEST" > "$MANIFEST.tmp" && mv "$MANIFEST.tmp" "$MANIFEST"
 
       - name: Deploy OTA Manifest to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0

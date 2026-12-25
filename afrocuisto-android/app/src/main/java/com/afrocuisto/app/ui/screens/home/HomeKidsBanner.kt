@@ -35,7 +35,9 @@ import com.afrocuisto.app.R
 import com.afrocuisto.app.data.repository.HomeSection
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.afroSpringClickable
+import com.afrocuisto.app.ui.i18n.tr
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -43,6 +45,8 @@ import kotlinx.serialization.json.jsonPrimitive
 private const val KIDS_BANNER_PREFIX = "__kids_banner__:"
 
 data class KidsBannerConfig(
+    /** Set in the admin. Closed, the banner says "Soon" and does not open. */
+    val isOpen: Boolean = true,
     val subtitle: String = "Des recettes faciles et amusantes pour les petits chefs",
     val buttonLabel: String = "Ouvrir",
     val imageUrl: String = "",
@@ -64,6 +68,7 @@ fun parseKidsBannerConfig(section: HomeSection): KidsBannerConfig {
             Color(0xFFF5A800)
         }
         KidsBannerConfig(
+            isOpen = obj["isOpen"]?.jsonPrimitive?.booleanOrNull ?: true,
             subtitle = obj["subtitle"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                 ?: "Des recettes faciles et amusantes pour les petits chefs",
             buttonLabel = obj["buttonLabel"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -92,6 +97,10 @@ fun HomeKidsBanner(
             .padding(horizontal = 20.dp)
             .heightIn(min = 176.dp)
             .clip(RoundedCornerShape(30.dp))
+            .then(
+                if (config.isOpen) Modifier.afroSpringClickable(pressedScale = 0.97f, haptic = AfroHapticKind.CARD_PRESS) { onOpen() }
+                else Modifier
+            )
             .background(bg)
     ) {
         if (effectiveImage.isNotBlank()) {
@@ -164,11 +173,11 @@ fun HomeKidsBanner(
 
             Surface(
                 shape = CircleShape,
-                color = Color.White,
-                shadowElevation = 2.dp
+                color = Color.White.copy(alpha = if (config.isOpen) 1f else 0.72f),
+                shadowElevation = if (config.isOpen) 2.dp else 0.dp
             ) {
                 Text(
-                    text = "Bientôt",
+                    text = if (config.isOpen) config.buttonLabel else tr("Bientôt", "Coming soon", "Próximamente"),
                     color = Color(0xFF1E1E2D),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,

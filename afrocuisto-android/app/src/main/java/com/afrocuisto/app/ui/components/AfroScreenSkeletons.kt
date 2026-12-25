@@ -1,6 +1,9 @@
 package com.afrocuisto.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -240,40 +243,43 @@ fun FavoritesSkeleton() {
 fun MarketSkeleton() {
     AfroSkeletonPage {
         SkeletonTopBar(back = false, titleWidth = 120.dp) {
-            Bone(width = 80.dp, height = 26.dp, shape = Pill)
-            Spacer(Modifier.width(10.dp))
             BoneCircle(42.dp)
             Spacer(Modifier.width(8.dp))
             BoneCircle(42.dp)
         }
-        SkeletonChips(listOf(104.dp, 86.dp), height = 32.dp)
         Bone(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = PageH, vertical = 8.dp),
-            height = 168.dp,
+                .padding(horizontal = PageH),
+            height = 44.dp,
+            shape = Pill
+        )
+        Bone(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PageH, vertical = 14.dp),
+            height = 76.dp,
             shape = RoundedCornerShape(24.dp)
         )
-        SkeletonChips(listOf(78.dp, 80.dp, 104.dp), height = 32.dp)
-        Column(
-            modifier = Modifier.padding(horizontal = PageH, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            repeat(3) {
-                SkeletonCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+        listOf(3, 2).forEach { rows ->
+            Bone(modifier = Modifier.padding(start = PageH + 4.dp, top = 8.dp, bottom = 10.dp), width = 130.dp, height = 13.dp)
+            SkeletonCard(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PageH),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column {
+                    repeat(rows) {
+                        Row(
+                            Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             BoneCircle(24.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Bone(modifier = Modifier.weight(1f), height = 15.dp)
-                            Spacer(Modifier.width(40.dp))
-                            Bone(width = 50.dp, height = 26.dp, shape = Pill)
-                        }
-                        Bone(modifier = Modifier.padding(start = 36.dp, top = 10.dp), width = 190.dp, height = 10.dp)
-                        Row(Modifier.padding(start = 36.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Bone(width = 90.dp, height = 26.dp, shape = Pill)
-                            Spacer(Modifier.weight(1f))
-                            BoneCircle(22.dp)
+                            Spacer(Modifier.width(14.dp))
+                            Bone(modifier = Modifier.weight(1f), height = 14.dp)
+                            Spacer(Modifier.width(60.dp))
+                            Bone(width = 56.dp, height = 26.dp, shape = Pill)
                         }
                     }
                 }
@@ -359,18 +365,29 @@ fun CommunitySkeleton() {
 @Composable
 fun ProfileSkeleton() {
     AfroSkeletonPage {
-        SkeletonTopBar(back = true, titleWidth = 140.dp)
+        SkeletonTopBar(back = true, titleWidth = 80.dp)
         Bone(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = PageH, vertical = 6.dp),
-            height = 150.dp,
-            shape = RoundedCornerShape(24.dp)
+                .padding(horizontal = PageH, vertical = 4.dp),
+            height = 170.dp,
+            shape = RoundedCornerShape(28.dp)
         )
-        SkeletonSectionLabel(width = 110.dp, top = 22.dp)
-        SkeletonGroupedCard(rows = 4) { SkeletonListRow(trailing = 10.dp) }
-        SkeletonSectionLabel(width = 170.dp, top = 22.dp)
-        SkeletonGroupedCard(rows = 2) { SkeletonListRow(trailing = 10.dp) }
+        listOf(110.dp to 5, 140.dp to 4).forEach { (width, rows) ->
+            SkeletonSectionLabel(width = width, top = 22.dp)
+            SkeletonGroupedCard(rows = rows) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 21.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Bone(width = 170.dp, height = 14.dp)
+                    Spacer(Modifier.weight(1f))
+                    Bone(width = 56.dp, height = 14.dp)
+                }
+            }
+        }
     }
 }
 
@@ -428,65 +445,55 @@ fun AccountProfileSkeleton() {
 @Composable
 fun MealPlannerSkeleton() {
     AfroSkeletonPage {
-        SkeletonTopBar(back = true, titleWidth = 190.dp) { BoneCircle(40.dp) }
-        SkeletonCard(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PageH, vertical = 6.dp),
-            shape = RoundedCornerShape(26.dp)
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BoneCircle(30.dp)
-                    Spacer(Modifier.weight(1f))
-                    Bone(width = 130.dp, height = 18.dp)
-                    Spacer(Modifier.weight(1f))
-                    BoneCircle(30.dp)
-                }
-                Spacer(Modifier.height(18.dp))
-                repeat(6) { row ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = if (row == 0) 4.dp else 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        repeat(7) {
-                            Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) {
-                                if (row == 0) Bone(width = 24.dp, height = 10.dp)
-                                else BoneCircle(24.dp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Bone(modifier = Modifier.padding(start = PageH + 4.dp, top = 20.dp), width = 200.dp, height = 18.dp)
-        Bone(modifier = Modifier.padding(start = PageH + 4.dp, top = 8.dp), width = 140.dp, height = 10.dp)
-        Bone(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PageH, vertical = 16.dp),
-            height = 44.dp,
-            shape = Pill
-        )
+        SkeletonTopBar(back = true, titleWidth = 190.dp)
         SkeletonCard(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = PageH),
-            shape = RoundedCornerShape(24.dp)
+            shape = RoundedCornerShape(26.dp)
         ) {
-            Column(
-                modifier = Modifier
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Bone(width = 130.dp, height = 18.dp)
+                    Spacer(Modifier.weight(1f))
+                    BoneCircle(36.dp)
+                    Spacer(Modifier.width(8.dp))
+                    BoneCircle(36.dp)
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    repeat(7) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Bone(width = 24.dp, height = 10.dp)
+                            Spacer(Modifier.height(14.dp))
+                            BoneCircle(24.dp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+        }
+        Bone(modifier = Modifier.padding(start = PageH, top = 24.dp), width = 210.dp, height = 20.dp)
+        Bone(modifier = Modifier.padding(start = PageH, top = 8.dp, bottom = 6.dp), width = 130.dp, height = 11.dp)
+        repeat(4) {
+            SkeletonCard(
+                Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 26.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(start = PageH, end = PageH, top = 10.dp),
+                shape = RoundedCornerShape(20.dp)
             ) {
-                BoneCircle(48.dp)
-                Spacer(Modifier.height(16.dp))
-                Bone(width = 170.dp, height = 15.dp)
-                Spacer(Modifier.height(12.dp))
-                Bone(width = 240.dp, height = 10.dp)
+                Row(
+                    modifier = Modifier
+                        .height(58.dp)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BoneCircle(20.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Bone(width = 110.dp, height = 14.dp)
+                    Spacer(Modifier.weight(1f))
+                    Bone(width = 52.dp, height = 12.dp)
+                }
             }
         }
     }
@@ -513,19 +520,11 @@ fun CategoryRecipesSkeleton() {
     }
 }
 
+/** The sky of the page: there is nothing to outline before Kokot lands. */
 @Composable
 fun KidsSkeleton() {
-    AfroSkeletonPage {
-        SkeletonTopBar(back = true, titleWidth = 160.dp)
-        Bone(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PageH, vertical = 8.dp),
-            height = 140.dp,
-            shape = RoundedCornerShape(26.dp)
-        )
-        SkeletonRecipeGrid(rows = 2)
-    }
+    val colors = if (isAfroDarkTheme()) listOf(Color(0xFF342E33), Color(0xFF57536A)) else listOf(Color(0xFFFFD25E), Color(0xFFFFF1C4))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colors)))
 }
 
 // ----------------------------------------------------------------------------- full-bleed pages

@@ -8,6 +8,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
+import com.afrocuisto.app.data.repository.UserPreferencesRepository
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -110,7 +111,6 @@ class GuideVoice(context: Context, private val scope: CoroutineScope) {
                 runCatching { speech.shutdown() }
                 return null
             }
-            speech.setSpeechRate(0.96f)
             speech.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
                 override fun onDone(utteranceId: String?) = finish(utteranceId, true)
@@ -138,6 +138,7 @@ class GuideVoice(context: Context, private val scope: CoroutineScope) {
 
         private suspend fun toClip(speech: TextToSpeech, voice: Voice?, text: String, timeoutMs: Long): SpeechClip? {
             if (voice != null) speech.voice = voice
+            speech.setSpeechRate(UserPreferencesRepository.guideSpeed(appContext).rate)
             val file = File.createTempFile("voice", ".wav", appContext.cacheDir)
             val id = file.name
             val done = CompletableDeferred<Boolean>().also { waiting[id] = it }

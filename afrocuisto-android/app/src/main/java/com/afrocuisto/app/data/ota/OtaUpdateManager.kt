@@ -54,7 +54,8 @@ data class OtaReleaseInfo(
     val releaseNotes: String,
     val sizeBytes: Long = 0L,
     val channel: String = "",
-    val applicationId: String = ""
+    val applicationId: String = "",
+    val whatsNew: List<NewsItem> = emptyList()
 )
 
 enum class OtaStatus {
@@ -77,7 +78,8 @@ data class OtaUiState(
     val speedBytesPerSec: Long = 0L,
     val parallelStreamsActive: Int = 1,
     val downloadedApkPath: String? = null,
-    val message: String = "Appuyez pour vérifier si une nouveauté est disponible."
+    /** When the server last answered, 0 before the first answer. */
+    val lastCheckedAt: Long = 0L
 ) {
     val progress: Float
         get() = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
@@ -162,8 +164,7 @@ class OtaUpdateManager(private val context: Context) {
                 downloadedApkPath = apkFile.absolutePath,
                 downloadedBytes = fileSize,
                 totalBytes = fileSize,
-                speedBytesPerSec = 0L,
-                message = "Mise à jour ${release.versionName} prête à être installée (${formatBytes(fileSize)})"
+                speedBytesPerSec = 0L
             )
         }
     }
@@ -218,16 +219,19 @@ class OtaUpdateManager(private val context: Context) {
         return null
     }
 
-    fun checkForUpdates(@Suppress("UNUSED_PARAMETER") scope: CoroutineScope) {
-        if (!NetworkMonitor.isOnline.value) return
-        if (_state.value.status == OtaStatus.DOWNLOADING) return
+    fun checkForUpdates() {
+        val before = _state.value
+        if (before.status == OtaStatus.DOWNLOADING || before.status == OtaStatus.CHECKING) return
+        if (!NetworkMonitor.isOnline.value) {
+            if (before.availableRelease == null) _state.update { it.copy(status = OtaStatus.ERROR) }
+            return
+        }
         activeJob?.cancel()
         activeJob = managerScope.launch {
             val firebaseEndpoint = BuildConfig.FIREBASE_OTA_URL.trim()
             _state.update {
                 it.copy(
-                    status = OtaStatus.CHECKING,
-                    message = "Recherche des nouveautés en cours..."
+                    status = OtaStatus.CHECKING
                 )
             }
 
@@ -237,13 +241,14 @@ class OtaUpdateManager(private val context: Context) {
                     _state.update {
                         it.copy(
                             status = OtaStatus.UP_TO_DATE,
-                            availableRelease = null,
-                            message = "Vous profitez déjà de la dernière version de Kokot."
+                            lastCheckedAt = System.currentTimeMillis(),
+                            availableRelease = null
                         )
                     }
                     return@launch
                 }
 
+                _state.update { it.copy(lastCheckedAt = System.currentTimeMillis()) }
                 val isNewer = isReleaseStillNewer(release)
                 val isMatchingChannel = isCompatibleRelease(release)
 
@@ -259,8 +264,7 @@ class OtaUpdateManager(private val context: Context) {
                                 downloadedApkPath = existingApk.absolutePath,
                                 downloadedBytes = fileSize,
                                 totalBytes = fileSize,
-                                speedBytesPerSec = 0L,
-                                message = "Mise à jour ${release.versionName} prête à être installée (${formatBytes(fileSize)})"
+                                speedBytesPerSec = 0L
                             )
                         }
                         AppUpdateNotificationManager.showUpdateAvailable(
@@ -275,8 +279,7 @@ class OtaUpdateManager(private val context: Context) {
                                 availableRelease = release,
                                 downloadedApkPath = null,
                                 totalBytes = release.sizeBytes,
-                                downloadedBytes = 0L,
-                                message = "La version ${release.versionName} est prête à être téléchargée."
+                                downloadedBytes = 0L
                             )
                         }
                         AppUpdateNotificationManager.showUpdateAvailable(
@@ -292,8 +295,7 @@ class OtaUpdateManager(private val context: Context) {
                         it.copy(
                             status = OtaStatus.UP_TO_DATE,
                             availableRelease = null,
-                            downloadedApkPath = null,
-                            message = "Vous profitez déjà de la dernière version de Kokot."
+                            downloadedApkPath = null
                         )
                     }
                 }
@@ -303,22 +305,25 @@ class OtaUpdateManager(private val context: Context) {
                 _state.update {
                     it.copy(
                         status = OtaStatus.UP_TO_DATE,
-                        availableRelease = null,
-                        message = "Vous profitez déjà de la dernière version de Kokot (${BuildConfig.VERSION_NAME})."
+                        availableRelease = null
                     )
                 }
             } catch (_: Throwable) {
+                // An update already known stays on offer: only the search for a newer one failed.
                 _state.update {
                     it.copy(
-                        status = OtaStatus.ERROR,
-                        message = "Impossible de vérifier pour le moment. Vérifiez votre connexion Internet et réessayez."
+                        status = when {
+                            it.availableRelease == null -> OtaStatus.ERROR
+                            it.downloadedApkPath != null -> OtaStatus.READY_TO_INSTALL
+                            else -> OtaStatus.UPDATE_AVAILABLE
+                        }
                     )
                 }
             }
         }
     }
 
-    fun startHighSpeedDownload(@Suppress("UNUSED_PARAMETER") scope: CoroutineScope) {
+    fun startHighSpeedDownload() {
         val release = _state.value.availableRelease ?: return
         if (_state.value.status == OtaStatus.DOWNLOADING) return
         activeJob?.cancel()
@@ -333,8 +338,7 @@ class OtaUpdateManager(private val context: Context) {
                         downloadedApkPath = existingApk.absolutePath,
                         downloadedBytes = fileSize,
                         totalBytes = fileSize,
-                        speedBytesPerSec = 0L,
-                        message = "Mise à jour ${release.versionName} prête à être installée (${formatBytes(fileSize)})"
+                        speedBytesPerSec = 0L
                     )
                 }
                 return@launch
@@ -346,8 +350,7 @@ class OtaUpdateManager(private val context: Context) {
                     status = OtaStatus.DOWNLOADING,
                     downloadedBytes = 0L,
                     totalBytes = release.sizeBytes,
-                    speedBytesPerSec = 0L,
-                    message = "Téléchargement rapide en cours..."
+                    speedBytesPerSec = 0L
                 )
             }
 
@@ -368,8 +371,7 @@ class OtaUpdateManager(private val context: Context) {
                     it.copy(
                         status = OtaStatus.READY_TO_INSTALL,
                         downloadedApkPath = targetFile.absolutePath,
-                        speedBytesPerSec = 0L,
-                        message = "Mise à jour prête à être installée (${formatBytes(targetFile.length())})"
+                        speedBytesPerSec = 0L
                     )
                 }
             } catch (ce: CancellationException) {
@@ -384,8 +386,7 @@ class OtaUpdateManager(private val context: Context) {
                 _state.update {
                     it.copy(
                         status = OtaStatus.ERROR,
-                        speedBytesPerSec = 0L,
-                        message = "Le téléchargement a été interrompu. Vérifiez votre connexion Internet et réessayez."
+                        speedBytesPerSec = 0L
                     )
                 }
             }
@@ -410,8 +411,7 @@ class OtaUpdateManager(private val context: Context) {
                 downloadedBytes = 0L,
                 speedBytesPerSec = 0L,
                 parallelStreamsActive = 0,
-                downloadedApkPath = null,
-                message = "Téléchargement annulé."
+                downloadedApkPath = null
             )
         }
         val partial = activeDownloadFile ?: return
@@ -455,8 +455,7 @@ class OtaUpdateManager(private val context: Context) {
             _state.update {
                 it.copy(
                     status = OtaStatus.ERROR,
-                    downloadedApkPath = null,
-                    message = "Mise à jour ignorée : le paquet ne correspond pas à cette version de l'application."
+                    downloadedApkPath = null
                 )
             }
             return false
@@ -535,7 +534,8 @@ class OtaUpdateManager(private val context: Context) {
                     ?: 0L,
                 channel = root["channel"]?.jsonPrimitive?.contentOrNull.orEmpty().trim().lowercase(),
                 applicationId = root["applicationId"]?.jsonPrimitive?.contentOrNull
-                    ?: root["application_id"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+                    ?: root["application_id"]?.jsonPrimitive?.contentOrNull.orEmpty().trim(),
+                whatsNew = ReleaseNews.parse(root["whatsNew"])
             )
         }
     }
@@ -644,8 +644,7 @@ class OtaUpdateManager(private val context: Context) {
                     it.copy(
                         downloadedBytes = done,
                         totalBytes = total.coerceAtLeast(done),
-                        speedBytesPerSec = speed,
-                        message = "Téléchargement haut débit ($streamCount flux)..."
+                        speedBytesPerSec = speed
                     )
                 }
             }

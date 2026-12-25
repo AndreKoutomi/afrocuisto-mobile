@@ -162,16 +162,6 @@ fun PrivacyAndAboutSubPage(
                             }
                         }
 
-                        Text(
-                            text = tr(
-                                "Compagnon culinaire dédié aux cuisines d'Afrique de l'Ouest et du monde.",
-                                "Culinary companion dedicated to West African and world cuisines.",
-                                "Compañero culinario dedicado a las cocinas de África Occidental y del mundo."
-                            ),
-                            fontSize = 12.5.sp,
-                            lineHeight = 18.sp,
-                            color = bodyColor
-                        )
                     }
                 }
 
@@ -180,13 +170,13 @@ fun PrivacyAndAboutSubPage(
                 // Developer / Editor Metadata
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AboutMetaRow(
-                        label = tr("Développeur & Éditeur", "Developer & Publisher", "Desarrollador y Editor"),
+                        label = tr("Éditeur", "Publisher", "Editor"),
                         value = "André Koutomi",
                         titleColor = titleColor,
                         mutedColor = mutedColor
                     )
                     AboutMetaRow(
-                        label = tr("Contact & Support", "Contact & Support", "Contacto y Soporte"),
+                        label = tr("Contact", "Contact", "Contacto"),
                         value = "kokotcuisine@gmail.com",
                         titleColor = afroReadableAccent(),
                         mutedColor = mutedColor,
@@ -198,18 +188,6 @@ fun PrivacyAndAboutSubPage(
                             }
                             runCatching { context.startActivity(mailIntent) }
                         }
-                    )
-                    AboutMetaRow(
-                        label = tr("Identifiant package", "Package ID", "ID del paquete"),
-                        value = BuildConfig.APPLICATION_ID,
-                        titleColor = titleColor,
-                        mutedColor = mutedColor
-                    )
-                    AboutMetaRow(
-                        label = tr("Canal de diffusion", "Release channel", "Canal de distribución"),
-                        value = BuildConfig.APP_CHANNEL.replaceFirstChar { it.uppercase() },
-                        titleColor = titleColor,
-                        mutedColor = mutedColor
                     )
                 }
             }
@@ -408,16 +386,6 @@ fun PrivacyAndAboutSubPage(
             }
         }
 
-        // 4. COPYRIGHT FOOTER
-        Text(
-            text = "© 2026 Kokot • ${tr("Développé avec passion par André Koutomi", "Developed with passion by André Koutomi", "Desarrollado con pasión por André Koutomi")}",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Medium,
-            color = mutedColor,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp)
-        )
     }
 
     val selectedDoc = activeLegalDoc
@@ -740,9 +708,9 @@ private fun LegalDocumentBottomSheet(
                 LegalArticle(
                     heading = tr("4. Vos droits", "4. Your rights", "4. Tus derechos"),
                     body = tr(
-                        "Vous disposez d'un droit d'accès, de rectification et de suppression de vos données. Vous pouvez modifier votre profil directement dans l'application (« Mon profil ») ou demander la suppression complète de votre compte en écrivant à kokotcuisine@gmail.com.",
-                        "You have the right to access, rectify, and delete your data. You can edit your profile directly in the app ('My Profile') or request full account deletion by writing to kokotcuisine@gmail.com.",
-                        "Tienes derecho de acceso, rectificación y eliminación escribiendo a kokotcuisine@gmail.com."
+                        "Vous disposez d'un droit d'accès, de rectification et de suppression de vos données. Vous pouvez modifier votre profil directement dans l'application (« Mon profil ») et supprimer votre compte depuis « Profil et compte ». Après la suppression, Kokot conserve une trace du compte (nom, adresse e-mail, dates, activité) et vos publications restent sans votre nom. Pour faire effacer aussi cette trace, écrivez à kokotcuisine@gmail.com.",
+                        "You have the right to access, rectify, and delete your data. You can edit your profile directly in the app ('My Profile') and delete your account from 'Profile and account'. After deletion, Kokot keeps a record of the account (name, email address, dates, activity) and your posts stay without your name. To have this record erased too, write to kokotcuisine@gmail.com.",
+                        "Tienes derecho de acceso, rectificación y eliminación. Puedes eliminar tu cuenta desde tu perfil. Kokot conserva después un registro de la cuenta (nombre, correo, fechas, actividad) y tus publicaciones siguen sin tu nombre. Para borrar también ese registro, escribe a kokotcuisine@gmail.com."
                     )
                 )
             )

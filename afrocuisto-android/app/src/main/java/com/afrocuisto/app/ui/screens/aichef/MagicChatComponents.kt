@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import com.afrocuisto.app.ui.tips.AppTip
+import com.afrocuisto.app.ui.tips.tipAnchor
 import com.afrocuisto.app.ui.components.AfroSheet
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
@@ -944,6 +946,7 @@ internal fun MagicComposer(
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .then(if (action == ComposerAction.LIVE) Modifier.tipAnchor(AppTip.CHEF_LIVE) else Modifier)
                     .afroSpringClickable(pressedScale = 0.88f, haptic = AfroHapticKind.NONE) {
                         when (action) {
                             ComposerAction.STOP -> onStop()

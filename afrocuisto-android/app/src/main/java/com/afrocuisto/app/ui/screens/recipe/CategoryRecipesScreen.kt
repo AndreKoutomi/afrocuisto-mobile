@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.afrocuisto.app.R
 import com.afrocuisto.app.data.repository.RecipeRepository
+import com.afrocuisto.app.ui.components.edgeToEdge
 import com.afrocuisto.app.ui.components.AfroHapticKind
 import com.afrocuisto.app.ui.components.AfroPullToRefreshBox
 import com.afrocuisto.app.ui.components.EditorialSearchButton
@@ -272,7 +273,10 @@ fun CategoryRecipesScreen(
                 if (filters.isNotEmpty()) {
                     item(key = "filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") {
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier
+                                .edgeToEdge(HomeGutter)
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = HomeGutter),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             HomeChoiceChip(tr("Tout", "All", "Todo"), filterId == null, { filterId = null })

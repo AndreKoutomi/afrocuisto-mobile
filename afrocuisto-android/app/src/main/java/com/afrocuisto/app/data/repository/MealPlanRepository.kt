@@ -15,7 +15,9 @@ data class PlannedMealEntry(
     val id: String = UUID.randomUUID().toString(),
     val recipeId: String,
     val mealSlot: String = "Déjeuner",
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    /** Null for meals planned without a choice: the user's usual number of people applies. */
+    val servings: Int? = null
 )
 
 object MealPlanRepository {
@@ -42,44 +44,50 @@ object MealPlanRepository {
         }
     }
 
-    fun addMeal(dateKey: String, recipeId: String, mealSlot: String): Boolean {
-        if (dateKey.isBlank() || recipeId.isBlank()) return false
-        val current = _mealsByDate.value[dateKey].orEmpty()
-        if (current.any { it.recipeId == recipeId }) return false
-        val entry = PlannedMealEntry(
-            recipeId = recipeId,
-            mealSlot = mealSlot.ifBlank { "Déjeuner" }
-        )
-        _mealsByDate.value = _mealsByDate.value + (dateKey to (current + entry))
+    fun addMeal(dateKey: String, recipeId: String, mealSlot: String, servings: Int? = null): Boolean =
+        update {
+            it.adding(dateKey, PlannedMealEntry(recipeId = recipeId, mealSlot = mealSlot, servings = servings))
+        }
+
+    fun updateMealSlot(dateKey: String, entryId: String, newMealSlot: String): Boolean =
+        update { it.changing(dateKey, entryId, slot = newMealSlot) }
+
+    fun updateServings(dateKey: String, entryId: String, servings: Int): Boolean =
+        update { it.changing(dateKey, entryId, servings = servings) }
+
+    fun removeMeal(dateKey: String, entryId: String): Boolean = update { it.removing(dateKey, entryId) }
+
+    fun moveMeal(fromKey: String, entryId: String, toKey: String): Boolean =
+        update { it.moving(fromKey, entryId, toKey) }
+
+    fun copyMeals(meals: List<PlannedMealEntry>, toKey: String): Boolean = update { it.copying(meals, toKey) }
+
+    fun clearDay(dateKey: String): Boolean = update { it - dateKey }
+
+    /** Puts back a plan taken from [mealsByDate] before a change ("Undo"). */
+    fun restore(plan: MealPlan): Boolean = update { plan }
+
+    // Number of people of the meal being opened, so that the recipe page shows the planned quantities.
+    private var openedMeal: Pair<String, Int>? = null
+
+    fun rememberOpenedMeal(recipeId: String, servings: Int) {
+        openedMeal = recipeId to servings
+    }
+
+    fun takeOpenedServings(recipeId: String): Int? {
+        val servings = openedMeal?.takeIf { it.first == recipeId }?.second
+        openedMeal = null
+        return servings
+    }
+
+    /** False when the change had no effect. */
+    private fun update(change: (MealPlan) -> MealPlan): Boolean {
+        val before = _mealsByDate.value
+        val after = change(before)
+        if (after == before) return false
+        _mealsByDate.value = after
         persist()
         return true
-    }
-
-    fun updateMealSlot(dateKey: String, entryId: String, newMealSlot: String) {
-        val current = _mealsByDate.value[dateKey].orEmpty()
-        if (current.isEmpty()) return
-        val updated = current.map { entry ->
-            if (entry.id == entryId) entry.copy(mealSlot = newMealSlot) else entry
-        }
-        _mealsByDate.value = _mealsByDate.value + (dateKey to updated)
-        persist()
-    }
-
-    fun removeMeal(dateKey: String, entryId: String) {
-        val current = _mealsByDate.value[dateKey].orEmpty()
-        val updated = current.filterNot { it.id == entryId }
-        _mealsByDate.value = if (updated.isEmpty()) {
-            _mealsByDate.value - dateKey
-        } else {
-            _mealsByDate.value + (dateKey to updated)
-        }
-        persist()
-    }
-
-    fun clearDay(dateKey: String) {
-        if (!_mealsByDate.value.containsKey(dateKey)) return
-        _mealsByDate.value = _mealsByDate.value - dateKey
-        persist()
     }
 
     private fun persist() {

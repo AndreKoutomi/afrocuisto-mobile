@@ -1,5 +1,10 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.data.shopping.avoidedIn
+import com.afrocuisto.app.ui.tips.AppTip
+import com.afrocuisto.app.ui.tips.tipAnchor
+import com.afrocuisto.app.ui.tips.TipSurface
+import com.afrocuisto.app.ui.tips.TipSurfaceCover
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.afrocuisto.app.ui.components.rememberIsWideLayout
@@ -182,11 +187,23 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
+import com.afrocuisto.app.data.kids.KidsMoment
+import com.afrocuisto.app.data.kids.kidsMomentOf
+import com.afrocuisto.app.ui.screens.kids.CloudTopShape
+import com.afrocuisto.app.ui.screens.kids.KidsAdviceCard
+import com.afrocuisto.app.ui.screens.kids.KokotPeeking
+import com.afrocuisto.app.ui.screens.kids.kidsTones
 import com.afrocuisto.app.data.model.Ingredient
+import com.afrocuisto.app.data.shopping.Need
+import com.afrocuisto.app.data.shopping.ingredientExactQuantity
+import com.afrocuisto.app.data.shopping.ingredientLabel
+import com.afrocuisto.app.data.shopping.linesToBuy
+import com.afrocuisto.app.data.shopping.needOf
 import com.afrocuisto.app.data.repository.RECIPE_PHASE_COOKING
 import com.afrocuisto.app.data.repository.RECIPE_PHASE_PREPARATION
 import com.afrocuisto.app.data.repository.RecipePreparationProgress
 import com.afrocuisto.app.data.repository.RecipeProgressRepository
+import com.afrocuisto.app.data.repository.MealPlanRepository
 import com.afrocuisto.app.data.repository.RecipeRepository
 import com.afrocuisto.app.data.repository.ShoppingRepository
 import com.afrocuisto.app.data.repository.UserPreferencesRepository
@@ -240,9 +257,16 @@ private data class RecipeDetailPalette(
 )
 
 @Composable
-private fun rememberRecipePalette(isDark: Boolean): RecipeDetailPalette {
-    return remember(isDark) {
-        if (isDark) {
+private fun rememberRecipePalette(isDark: Boolean, kidsMoment: KidsMoment?): RecipeDetailPalette {
+    return remember(isDark, kidsMoment) {
+        if (kidsMoment != null) {
+            val tones = kidsTones(kidsMoment, isDark)
+            RecipeDetailPalette(
+                sheet = tones.page, elevatedCard = tones.card, warmSurface = tones.card, warmBorder = tones.line,
+                border = tones.line, ink = tones.ink, secondary = tones.text, muted = tones.quiet,
+                emeraldSoft = tones.card, emeraldBorder = tones.line
+            )
+        } else if (isDark) {
             RecipeDetailPalette(
                 sheet = md_theme_dark_background,
                 elevatedCard = md_theme_dark_surface,
@@ -270,22 +294,6 @@ private fun rememberRecipePalette(isDark: Boolean): RecipeDetailPalette {
             )
         }
     }
-}
-
-private fun scaleIngredientAmount(amount: String, servings: Int): String {
-    if (servings == 4 || amount.isBlank()) return amount
-    val match = Regex("^\\s*(\\d+(?:[.,]\\d+)?(?:/\\d+)?)\\s*(.*)$").matchEntire(amount) ?: return amount
-    val rawNumber = match.groupValues[1]
-    val value = if ('/' in rawNumber) {
-        val (numerator, denominator) = rawNumber.split('/')
-        numerator.replace(',', '.').toFloatOrNull()?.div(denominator.toFloatOrNull() ?: 0f)
-    } else {
-        rawNumber.replace(',', '.').toFloatOrNull()
-    }
-    if (value == null || !value.isFinite()) return amount
-    val scaled = value * servings / 4f
-    val formatted = String.format(Locale.US, "%.2f", scaled).trimEnd('0').trimEnd('.')
-    return formatted + match.groupValues[2].let { if (it.isEmpty()) "" else " $it" }
 }
 
 private data class ParsedDuration(
@@ -325,14 +333,15 @@ fun RecipeDetailScreen(
     repository: RecipeRepository = remember { RecipeRepository() },
     shoppingRepository: ShoppingRepository = remember { ShoppingRepository() },
     userPreferencesRepository: UserPreferencesRepository? = null,
-    initialUserPrefs: UserPreferencesState = UserPreferencesState()
+    initialUserPrefs: UserPreferencesState = UserPreferencesState(),
+    /** Opened from the children's page: the same recipe, in its colours. */
+    isForKids: Boolean = false
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val isDark = isAfroDarkTheme()
     val currentLang = LocalAppLanguage.current
-    val palette = rememberRecipePalette(isDark)
     val prefsRepo = userPreferencesRepository ?: remember { UserPreferencesRepository(context.applicationContext) }
     val userPrefs by prefsRepo.preferencesFlow.collectAsState(initial = initialUserPrefs)
 
@@ -340,6 +349,8 @@ fun RecipeDetailScreen(
     val recipe = remember(recipeId, allRecipes) {
         allRecipes.find { it.id == recipeId } ?: repository.getRecipeById(recipeId)
     }
+    val kidsMoment = if (isForKids) recipe?.let(::kidsMomentOf) else null
+    val palette = rememberRecipePalette(isDark, kidsMoment)
     val favoriteIds by repository.favoriteIds.collectAsState(initial = emptySet())
     val homeSections by repository.homeSections.collectAsState(initial = emptyList())
     val pageSettings = remember(homeSections) {
@@ -367,8 +378,10 @@ fun RecipeDetailScreen(
     val savedProgressMap by RecipeProgressRepository.progressMap.collectAsState()
     val savedProgress = savedProgressMap[recipe.id]
 
-    var servings by remember(recipe.id) { mutableIntStateOf(savedProgress?.servings ?: userPrefs.defaultServings) }
-    var hasAppliedInitialPrefServings by remember(recipe.id) { mutableStateOf(savedProgress != null) }
+    // Opened from the meal planner: the quantities follow the planned number of people.
+    val plannedServings = remember(recipe.id) { MealPlanRepository.takeOpenedServings(recipe.id) }
+    var servings by remember(recipe.id) { mutableIntStateOf(savedProgress?.servings ?: plannedServings ?: userPrefs.defaultServings) }
+    var hasAppliedInitialPrefServings by remember(recipe.id) { mutableStateOf(savedProgress != null || plannedServings != null) }
     LaunchedEffect(userPrefs.defaultServings) {
         if (!hasAppliedInitialPrefServings && userPrefs.defaultServings != 4) {
             servings = userPrefs.defaultServings
@@ -545,7 +558,7 @@ fun RecipeDetailScreen(
                     recipeImage = recipe.image,
                     servings = servings,
                     checkedIngredientIndices = checkedIngredients,
-                    totalIngredients = recipe.ingredients.size,
+                    totalIngredients = recipe.ingredients.count { needOf(it.name) != Need.ALWAYS_THERE },
                     activeStep = activeStep,
                     completedStepIndices = completedSteps,
                     totalSteps = recipe.steps.size,
@@ -584,13 +597,17 @@ fun RecipeDetailScreen(
         }
     }
 
-    val checkedCount = checkedIngredients.size
-    val allIngredientsChecked = recipe.ingredients.isNotEmpty() && checkedCount == recipe.ingredients.size
-    val pendingCartCount = remember(shoppingItems) { shoppingItems.count { !it.isChecked } }
+    // Water is never a purchase; salt and pepper are only added when ticked one by one.
+    val needs = remember(recipe.ingredients) { recipe.ingredients.map { needOf(it.name) } }
+    val listableIndices = remember(needs) { needs.indices.filter { needs[it] != Need.ALWAYS_THERE }.toSet() }
+    val toBuyIndices = remember(needs) { needs.indices.filter { needs[it] == Need.TO_BUY }.toSet() }
+    val checkedCount = checkedIngredients.count { it in listableIndices }
+    val allIngredientsChecked = toBuyIndices.isNotEmpty() && checkedIngredients.containsAll(toBuyIndices)
+    val pendingCartCount = remember(shoppingItems) { linesToBuy(shoppingItems) }
 
     val inCartIngredientNames = remember(shoppingItems, recipe.name, recentlyAddedNames) {
         val fromRepo = shoppingItems
-            .filter { !it.isChecked && (it.recipeName == null || it.recipeName.equals(recipe.name, ignoreCase = true) || recipe.name.contains(it.recipeName, ignoreCase = true)) }
+            .filter { it.recipeName == null || it.recipeName.equals(recipe.name, ignoreCase = true) }
             .map { it.name.lowercase() }
             .toSet()
         fromRepo + recentlyAddedNames.map { it.lowercase() }
@@ -719,8 +736,8 @@ fun RecipeDetailScreen(
 
     val isTimerActive = timerState.isActive
 
-    val missingIngredientIndices = remember(recipe.ingredients, inCartIngredientNames) {
-        recipe.ingredients.indices.filter { idx ->
+    val missingIngredientIndices = remember(recipe.ingredients, toBuyIndices, inCartIngredientNames) {
+        toBuyIndices.filter { idx ->
             recipe.ingredients[idx].name.lowercase() !in inCartIngredientNames
         }.toSet()
     }
@@ -752,17 +769,15 @@ fun RecipeDetailScreen(
 
     fun addSelectedIngredientsToCart(indicesToAdd: Set<Int>) {
         if (indicesToAdd.isEmpty()) return
-        val entries: List<Pair<Ingredient, String>> = indicesToAdd.sorted().mapNotNull { idx ->
-            val ing = recipe.ingredients.getOrNull(idx) ?: return@mapNotNull null
-            val scaledQty = "${scaleIngredientAmount(ing.amount, servings)} ${ing.unit}".trim()
-            ing to scaledQty
+        val entries: List<Pair<Ingredient, String>> = indicesToAdd.filter { it in listableIndices }.sorted().map { idx ->
+            val ing = recipe.ingredients[idx]
+            ing to ingredientExactQuantity(ing, servings)
         }
         if (entries.isEmpty()) return
 
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         val count = shoppingRepository.addRecipeIngredients(
             recipeName = recipe.name,
-            recipeCategory = recipe.category,
             entries = entries
         )
         recentlyAddedNames = recentlyAddedNames + entries.map { it.first.name }
@@ -1049,8 +1064,8 @@ fun RecipeDetailScreen(
                         }
                     }
 
-                    // Slide Indicator Dots (Image <-> Video)
-                    Surface(
+                    // Slide Indicator Dots (Image <-> Video). Kokot sits there on the children's recipes.
+                    if (!isForKids || hasVideoUrl) Surface(
                         shape = CircleShape,
                         color = Color.Black.copy(alpha = 0.45f)
                     ) {
@@ -1183,6 +1198,7 @@ fun RecipeDetailScreen(
                         // Interactive Animated Portions Stepper
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(
+                                modifier = Modifier.tipAnchor(AppTip.RECIPE_SERVINGS),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -1285,6 +1301,7 @@ fun RecipeDetailScreen(
                     }
                 }
         }
+        if (isForKids) KidsAdviceCard(recipe, Modifier.padding(top = 12.dp))
 }
 
     val ingredientsSection: @Composable () -> Unit = {
@@ -1308,7 +1325,7 @@ fun RecipeDetailScreen(
                                 color = if (checkedCount > 0) AfroOrange.copy(alpha = 0.14f) else palette.elevatedCard
                             ) {
                                 Text(
-                                    text = if (checkedCount > 0) "$checkedCount/${recipe.ingredients.size} ${tr("cochés", "checked", "marcados")}" else "${recipe.ingredients.size}",
+                                    text = if (checkedCount > 0) "$checkedCount/${listableIndices.size} ${tr("cochés", "checked", "marcados")}" else "${recipe.ingredients.size}",
                                     color = if (checkedCount > 0) afroReadableAccent() else palette.muted,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
@@ -1318,7 +1335,7 @@ fun RecipeDetailScreen(
                         }
                     }
 
-                    if (recipe.ingredients.isNotEmpty()) {
+                    if (toBuyIndices.isNotEmpty()) {
                         Surface(
                             shape = ExpressivePillShape,
                             color = if (allIngredientsChecked) AfroOrange else palette.warmSurface,
@@ -1330,7 +1347,7 @@ fun RecipeDetailScreen(
                                     checkedIngredients = if (allIngredientsChecked) {
                                         emptySet()
                                     } else {
-                                        recipe.ingredients.indices.toSet()
+                                        checkedIngredients + toBuyIndices
                                     }
                                 }
                         ) {
@@ -1359,7 +1376,7 @@ fun RecipeDetailScreen(
                 // Selection progress bar
                 if (recipe.ingredients.isNotEmpty()) {
                     val ingredientProgress by animateFloatAsState(
-                        targetValue = checkedCount.toFloat() / recipe.ingredients.size.coerceAtLeast(1),
+                        targetValue = checkedCount.toFloat() / listableIndices.size.coerceAtLeast(1),
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = Spring.StiffnessMediumLow
@@ -1392,7 +1409,38 @@ fun RecipeDetailScreen(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Mode Diaspora priority callout when enabled in Profile preferences
+                val avoided = remember(recipe.ingredients, userPrefs.avoided) {
+                    avoidedIn(recipe.ingredients.map { it.name }, userPrefs.avoided)
+                }
+                if (avoided.isNotEmpty()) {
+                    val language = LocalAppLanguage.current
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .padding(bottom = 12.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(AfroOrange)
+                            .padding(horizontal = 16.dp, vertical = 13.dp)
+                    ) {
+                        Text(
+                            text = tr("Contient ce que vous évitez", "Contains what you avoid", "Contiene lo que evitas"),
+                            color = Color.White,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        avoided.forEach { hit ->
+                            Text(
+                                text = "${hit.food?.let { trLang(language, it.fr, it.en, it.es) } ?: hit.ingredient} : ${hit.found.joinToString(", ")}",
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
+                }
+
+                // Substitutes, when asked for in the profile
                 if (userPrefs.diasporaSubstitutesFirst && !recipe.diasporaSubstitutes.isNullOrBlank()) {
                     Surface(
                         modifier = Modifier
@@ -1417,7 +1465,7 @@ fun RecipeDetailScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Mode Diaspora · Alternative d'ingrédients",
+                                    text = tr("Si vous ne trouvez pas tout", "If you cannot find everything", "Si no lo encuentras todo"),
                                     color = afroReadableAccent(),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -1454,16 +1502,18 @@ fun RecipeDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     visibleIngredients.forEachIndexed { index, ingredient ->
-                        val isChecked = index in checkedIngredients
-                        val isInCart = ingredient.name.lowercase() in inCartIngredientNames
-                        val scaledAmountText = "${scaleIngredientAmount(ingredient.amount, servings)} ${ingredient.unit}".trim()
+                        val isChecked = index in checkedIngredients && index in listableIndices
+                        val isInCart = index in listableIndices && ingredient.name.lowercase() in inCartIngredientNames
+                        val scaledAmountText = remember(ingredient, servings) { ingredientLabel(ingredient, servings) }
 
                         IngredientSelectableRow(
                             ingredient = ingredient,
                             scaledQuantity = scaledAmountText,
                             isChecked = isChecked,
                             isInCart = isInCart,
+                            need = needs[index],
                             palette = palette,
+                            modifier = if (index == toBuyIndices.firstOrNull()) Modifier.tipAnchor(AppTip.RECIPE_INGREDIENTS) else Modifier,
                             onToggle = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 checkedIngredients = if (isChecked) {
@@ -1596,13 +1646,13 @@ fun RecipeDetailScreen(
                 }
 
                 // Inline Dynamic Add-to-Cart Button under Ingredients
-                if (pageSettings.showAddToCart && recipe.ingredients.isNotEmpty()) {
+                if (pageSettings.showAddToCart && toBuyIndices.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     val inlineCartState = when {
                         checkedCount > 0 -> "checked:$checkedCount"
                         missingIngredientIndices.isEmpty() -> "all_in_cart"
-                        missingIngredientIndices.size < recipe.ingredients.size -> "missing:${missingIngredientIndices.size}"
-                        else -> "all:${recipe.ingredients.size}"
+                        missingIngredientIndices.size < toBuyIndices.size -> "missing:${missingIngredientIndices.size}"
+                        else -> "all:${toBuyIndices.size}"
                     }
                     AnimatedContent(
                         targetState = inlineCartState,
@@ -1718,7 +1768,7 @@ fun RecipeDetailScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(28.dp))
                                         .clickable {
-                                            addSelectedIngredientsToCart(recipe.ingredients.indices.toSet())
+                                            addSelectedIngredientsToCart(toBuyIndices)
                                         }
                                 ) {
                                     Row(
@@ -1736,7 +1786,7 @@ fun RecipeDetailScreen(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                         Text(
-                                            text = "Ajouter tous les ingrédients (${recipe.ingredients.size}) au panier",
+                                            text = "Ajouter les ${toBuyIndices.size} ingrédients à acheter au panier",
                                             color = afroReadableAccent(),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.5.sp
@@ -1767,38 +1817,42 @@ fun RecipeDetailScreen(
                     Spacer(Modifier.height(14.dp))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().tipAnchor(AppTip.RECIPE_STEPS),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        RecipePhaseLauncherButton(
-                            title = tr("Préparation", "Preparation", "Preparación"),
-                            duration = recipe.prepTime,
-                            isStarted = RecipeStepsPhase.PREPARATION in startedPhases,
-                            completedCount = prepCompletedCount,
-                            totalCount = prepSteps.size,
-                            iconRes = R.drawable.ic_solar_cat_fork_knife_outline,
-                            palette = palette,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                openStepsPhase(RecipeStepsPhase.PREPARATION)
-                            }
-                        )
+                        if (prepSteps.isNotEmpty()) {
+                            RecipePhaseLauncherButton(
+                                title = tr("Préparation", "Preparation", "Preparación"),
+                                duration = recipe.prepTime,
+                                isStarted = RecipeStepsPhase.PREPARATION in startedPhases,
+                                completedCount = prepCompletedCount,
+                                totalCount = prepSteps.size,
+                                iconRes = R.drawable.ic_solar_cat_fork_knife_outline,
+                                palette = palette,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    openStepsPhase(RecipeStepsPhase.PREPARATION)
+                                }
+                            )
+                        }
 
-                        RecipePhaseLauncherButton(
-                            title = tr("Cuisson", "Cooking", "Cocción"),
-                            duration = recipe.cookTime,
-                            isStarted = RecipeStepsPhase.COOKING in startedPhases,
-                            completedCount = cookCompletedCount,
-                            totalCount = cookSteps.size,
-                            iconRes = R.drawable.ic_solar_cat_flame_outline,
-                            palette = palette,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                openStepsPhase(RecipeStepsPhase.COOKING)
-                            }
-                        )
+                        if (cookSteps.isNotEmpty()) {
+                            RecipePhaseLauncherButton(
+                                title = tr("Cuisson", "Cooking", "Cocción"),
+                                duration = recipe.cookTime,
+                                isStarted = RecipeStepsPhase.COOKING in startedPhases,
+                                completedCount = cookCompletedCount,
+                                totalCount = cookSteps.size,
+                                iconRes = R.drawable.ic_solar_cat_flame_outline,
+                                palette = palette,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    openStepsPhase(RecipeStepsPhase.COOKING)
+                                }
+                            )
+                        }
                     }
                 }
     }
@@ -2032,15 +2086,16 @@ fun RecipeDetailScreen(
                     true
                 )
 
+                if (isForKids && recipe.videoUrl.isNullOrBlank()) KokotPeeking()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset(y = (-28).dp)
-                        .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                        .clip(if (isForKids) CloudTopShape else RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
                         .background(palette.sheet)
                         .padding(horizontal = 22.dp)
                 ) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (isForKids) 24.dp else 12.dp))
                     Box(
                         Modifier
                             .align(Alignment.CenterHorizontally)
@@ -2360,6 +2415,12 @@ fun RecipeDetailScreen(
             }
         }
 
+        TipSurfaceCover(
+            base = TipSurface.RECIPE,
+            surface = if (showSuccessCelebration) null else TipSurface.STEPS,
+            active = activeStepsPhase != null || showSuccessCelebration
+        )
+
         BackHandler(enabled = activeStepsPhase != null) {
             activeStepsPhase = null
         }
@@ -2502,10 +2563,14 @@ private fun IngredientSelectableRow(
     scaledQuantity: String,
     isChecked: Boolean,
     isInCart: Boolean,
+    need: Need,
     palette: RecipeDetailPalette,
+    modifier: Modifier = Modifier,
     onToggle: () -> Unit
 ) {
+    val selectable = need != Need.ALWAYS_THERE
     val bgColor = when {
+        !selectable -> Color.Transparent
         isChecked -> AfroOrange.copy(alpha = 0.10f)
         isInCart -> palette.emeraldSoft.copy(alpha = 0.55f)
         else -> palette.elevatedCard
@@ -2518,10 +2583,10 @@ private fun IngredientSelectableRow(
     val checkCircleBg = if (isChecked) AfroOrange else palette.sheet
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onToggle),
+            .clickable(enabled = selectable, onClick = onToggle),
         shape = RoundedCornerShape(28.dp),
         color = bgColor,
         border = BorderStroke(1.dp, borderColor)
@@ -2532,7 +2597,7 @@ private fun IngredientSelectableRow(
                 .padding(horizontal = 13.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
+            if (selectable) Box(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
@@ -2552,7 +2617,8 @@ private fun IngredientSelectableRow(
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            // Without a circle, the name stays aligned with the others.
+            Spacer(Modifier.width(if (selectable) 12.dp else 36.dp))
 
             // Ingredient Name & Optional Substitute
             Column(modifier = Modifier.weight(1f)) {
@@ -2572,6 +2638,18 @@ private fun IngredientSelectableRow(
                                 if (isNotEmpty()) append(" · ")
                                 append("Alt : ${ingredient.substitute}")
                             }
+                        },
+                        color = palette.muted,
+                        fontSize = 12.5.sp
+                    )
+                }
+                if (need != Need.TO_BUY && !isInCart) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (selectable) {
+                            tr("Souvent déjà en cuisine", "Often already at home", "A menudo ya en casa")
+                        } else {
+                            tr("Rien à acheter", "Nothing to buy", "Nada que comprar")
                         },
                         color = palette.muted,
                         fontSize = 12.5.sp
@@ -3040,47 +3118,6 @@ private enum class RecipeStepsPhase {
     COOKING
 }
 
-private data class IndexedRecipeStep(
-    val originalIndex: Int,
-    val text: String
-)
-
-private data class SplitRecipeSteps(
-    val prepSteps: List<IndexedRecipeStep>,
-    val cookSteps: List<IndexedRecipeStep>
-)
-
-private val COOKING_STEP_KEYWORDS = listOf(
-    "cuisson", "cuire", "ébullition", "bouillir", "friture", "frire",
-    "mijot", "brais", "grill", "rôt", "vapeur", "étouffée",
-    "chauff", "four", "dorer", "poêle"
-)
-
-private fun splitRecipeSteps(steps: List<String>): SplitRecipeSteps {
-    val prep = mutableListOf<IndexedRecipeStep>()
-    val cook = mutableListOf<IndexedRecipeStep>()
-    steps.forEachIndexed { index, raw ->
-        val trimmed = raw.trim()
-        val cookPrefix = Regex("^\\[Cuisson]\\s*", RegexOption.IGNORE_CASE)
-        val prepPrefix = Regex("^\\[Préparation]\\s*", RegexOption.IGNORE_CASE)
-        when {
-            cookPrefix.containsMatchIn(trimmed) -> {
-                cook.add(IndexedRecipeStep(index, trimmed.replaceFirst(cookPrefix, "").trim()))
-            }
-            prepPrefix.containsMatchIn(trimmed) -> {
-                prep.add(IndexedRecipeStep(index, trimmed.replaceFirst(prepPrefix, "").trim()))
-            }
-            else -> {
-                val titleOrSentence = trimmed.substringBefore(":", trimmed).lowercase()
-                val isCooking = COOKING_STEP_KEYWORDS.any { kw -> titleOrSentence.contains(kw) }
-                val item = IndexedRecipeStep(originalIndex = index, text = trimmed)
-                if (isCooking) cook.add(item) else prep.add(item)
-            }
-        }
-    }
-    return SplitRecipeSteps(prepSteps = prep, cookSteps = cook)
-}
-
 @Composable
 private fun RecipePhaseLauncherButton(
     title: String,
@@ -3415,7 +3452,8 @@ private fun RecipeStepsPhasePage(
                             muted = palette.muted,
                             surface = palette.elevatedCard,
                             border = palette.border,
-                            onClick = startVoiceGuide
+                            onClick = startVoiceGuide,
+                            modifier = Modifier.tipAnchor(AppTip.STEPS_VOICE)
                         )
                     }
                 }
@@ -3439,6 +3477,7 @@ private fun RecipeStepsPhasePage(
                     )
                 } else {
                     PhaseTimerSetupCard(
+                        modifier = Modifier.tipAnchor(AppTip.STEPS_TIMER),
                         label = phaseTimerLabel,
                         minutes = timerMinutes,
                         palette = palette,
@@ -3860,11 +3899,12 @@ private fun PhaseTimerSetupCard(
     palette: RecipeDetailPalette,
     isDark: Boolean,
     onAdjust: () -> Unit,
-    onStart: () -> Unit
+    onStart: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     // Same height and shape as the running timer, so starting it does not move anything.
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = if (isDark) palette.elevatedCard else palette.sheet,
         border = BorderStroke(1.dp, palette.border),

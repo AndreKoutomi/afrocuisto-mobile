@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.home
 
+import com.afrocuisto.app.ui.tips.AppTip
+import com.afrocuisto.app.ui.tips.tipAnchor
 import com.afrocuisto.app.ui.theme.afroReadableAccent
 
 import androidx.annotation.DrawableRes
@@ -333,6 +335,7 @@ fun HomeScreen(
                         .width(animatedSearchWidth)
                         .height(46.dp)
                         .align(Alignment.Center)
+                        .tipAnchor(AppTip.HOME_SEARCH)
                         .clip(RoundedCornerShape(23.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -848,7 +851,9 @@ fun HomeScreen(
                                 onNavigateToAiChef()
                             }
                         },
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier
+                            .padding(horizontal = 20.dp)
+                            .tipAnchor(AppTip.HOME_MAGIC_FRIDGE)
                     )
                 }
             }

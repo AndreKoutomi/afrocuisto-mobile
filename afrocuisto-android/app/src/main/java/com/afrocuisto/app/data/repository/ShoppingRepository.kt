@@ -5,6 +5,11 @@ import android.content.SharedPreferences
 import com.afrocuisto.app.data.model.Ingredient
 import com.afrocuisto.app.data.model.MarketCurrency
 import com.afrocuisto.app.data.model.ShoppingItem
+import com.afrocuisto.app.data.shopping.Need
+import com.afrocuisto.app.data.shopping.ShoppingLine
+import com.afrocuisto.app.data.shopping.aisleOf
+import com.afrocuisto.app.data.shopping.ingredientKey
+import com.afrocuisto.app.data.shopping.needOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,57 +24,57 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** The two lists at one moment, to undo a change. */
+class ShoppingSnapshot internal constructor(
+    internal val items: List<ShoppingItem>,
+    internal val archived: List<ShoppingItem>
+)
+
 class ShoppingRepository {
 
     val items: StateFlow<List<ShoppingItem>> = sharedItems.asStateFlow()
     val archivedItems: StateFlow<List<ShoppingItem>> = sharedArchivedItems.asStateFlow()
     val currency: StateFlow<MarketCurrency> = sharedCurrency.asStateFlow()
 
-    fun toggleCurrency() {
-        sharedCurrency.value = if (sharedCurrency.value == MarketCurrency.FCFA) {
-            MarketCurrency.EUR
-        } else {
-            MarketCurrency.FCFA
-        }
+    fun setCurrency(currency: MarketCurrency) {
+        sharedCurrency.value = currency
     }
 
-    fun toggleCheck(id: String) {
-        sharedItems.value = sharedItems.value.map {
-            if (it.id == id) it.copy(isChecked = !it.isChecked) else it
-        }
+    fun snapshot() = ShoppingSnapshot(sharedItems.value, sharedArchivedItems.value)
+
+    fun restore(snapshot: ShoppingSnapshot) {
+        sharedItems.value = snapshot.items
+        sharedArchivedItems.value = snapshot.archived
     }
 
-    fun setAllChecked(checked: Boolean) {
-        sharedItems.value = sharedItems.value.map { it.copy(isChecked = checked) }
+    fun setChecked(ids: Set<String>, checked: Boolean) {
+        val (changed, others) = sharedItems.value.partition { it.id in ids }
+        // First in the list: the last product picked up is the first one shown in the basket.
+        sharedItems.value = changed.map { it.copy(isChecked = checked) } + others
     }
 
-    fun updateItemPrice(id: String, price: Double?) {
+    /**
+     * Changes a line of the list. As long as the quantity is not touched, the share of each recipe is kept;
+     * a quantity typed by hand replaces them all.
+     */
+    fun updateLine(line: ShoppingLine, name: String, quantity: String, aisle: String, price: Double?) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return
         val cleanPrice = price?.takeIf { it > 0.0 }
-        sharedItems.value = sharedItems.value.map {
-            if (it.id == id) it.copy(price = cleanPrice) else it
-        }
-    }
-
-    fun updateItemDetails(
-        id: String,
-        name: String,
-        quantity: String,
-        category: String,
-        price: Double?
-    ) {
-        val trimmedName = name.trim()
-        if (trimmedName.isBlank()) return
-        val cleanPrice = price?.takeIf { it > 0.0 }
-        sharedItems.value = sharedItems.value.map {
-            if (it.id == id) {
-                it.copy(
-                    name = trimmedName,
-                    quantity = quantity.trim().ifBlank { "1" },
-                    category = category.ifBlank { "Épices & Terroir" },
-                    price = cleanPrice
+        val newName = cleanName.takeIf { it != line.name }
+        val newQuantity = quantity.trim().takeIf { it != line.quantity }?.ifBlank { "1" }
+        val first = line.items.first().id
+        sharedItems.value = sharedItems.value.mapNotNull { item ->
+            when {
+                item.id !in line.ids -> item
+                newQuantity != null && item.id != first -> null
+                else -> item.copy(
+                    name = newName ?: item.name,
+                    quantity = newQuantity ?: item.quantity,
+                    recipeName = if (newQuantity != null) null else item.recipeName,
+                    category = aisle,
+                    price = cleanPrice.takeIf { item.id == first }
                 )
-            } else {
-                it
             }
         }
     }
@@ -87,7 +92,7 @@ class ShoppingRepository {
             id = "item_${System.nanoTime()}",
             name = trimmedName,
             quantity = quantity.trim().ifBlank { "1" },
-            category = category.ifBlank { "Épices & Terroir" },
+            category = category.ifBlank { aisleOf(trimmedName) },
             recipeName = recipeName,
             isChecked = false,
             price = price?.takeIf { it > 0.0 }
@@ -96,74 +101,38 @@ class ShoppingRepository {
     }
 
     /**
-     * Adds or updates a batch of checked recipe ingredients in the shared market cart.
-     * Returns the number of ingredients added/updated.
+     * Adds ingredients of a recipe, or replaces its own share if they are already listed.
+     * Water is left out. Returns the number of ingredients added or updated.
      */
     fun addRecipeIngredients(
         recipeName: String,
-        recipeCategory: String,
         entries: List<Pair<Ingredient, String>>
     ): Int {
-        if (entries.isEmpty()) return 0
-
         val current = sharedItems.value.toMutableList()
-        val updatedOrNew = mutableListOf<ShoppingItem>()
-
-        entries.forEach { (ingredient, scaledQuantity) ->
-            val cleanName = ingredient.name.trim()
-            if (cleanName.isBlank()) return@forEach
-
-            val cleanQty = scaledQuantity.trim().ifBlank { "1" }
-            val inferredCategory = inferIngredientCategory(cleanName, recipeCategory)
-
-            val existingIndex = current.indexOfFirst { existing ->
-                existing.name.equals(cleanName, ignoreCase = true) &&
-                    (existing.recipeName == null ||
-                        existing.recipeName.equals(recipeName, ignoreCase = true) ||
-                        recipeName.contains(existing.recipeName, ignoreCase = true))
-            }
-
-            if (existingIndex >= 0) {
-                val existing = current.removeAt(existingIndex)
-                updatedOrNew.add(
-                    existing.copy(
-                        quantity = cleanQty,
-                        category = inferredCategory,
-                        recipeName = recipeName,
-                        isChecked = false
-                    )
-                )
-            } else {
-                updatedOrNew.add(
-                    ShoppingItem(
-                        id = "recipe_${System.nanoTime()}_${cleanName.hashCode()}",
-                        name = cleanName,
-                        quantity = cleanQty,
-                        category = inferredCategory,
-                        recipeName = recipeName,
-                        isChecked = false
-                    )
+        val stamp = System.nanoTime()
+        val added = entries
+            .filter { (ingredient, _) -> ingredient.name.isNotBlank() && needOf(ingredient.name) != Need.ALWAYS_THERE }
+            .mapIndexed { position, (ingredient, quantity) ->
+                val name = ingredient.name.trim()
+                val existing = current.indexOfFirst {
+                    it.name.equals(name, ignoreCase = true) && it.recipeName.equals(recipeName, ignoreCase = true)
+                }.takeIf { it >= 0 }?.let(current::removeAt)
+                val cleanQuantity = quantity.trim().ifBlank { "1" }
+                existing?.copy(quantity = cleanQuantity, isChecked = false) ?: ShoppingItem(
+                    id = "recipe_${stamp}_$position",
+                    name = name,
+                    quantity = cleanQuantity,
+                    category = aisleOf(name),
+                    recipeName = recipeName,
+                    isChecked = false
                 )
             }
-        }
-
-        sharedItems.value = updatedOrNew + current
-        return updatedOrNew.size
+        if (added.isNotEmpty()) sharedItems.value = added + current
+        return added.size
     }
 
-    fun deleteItem(id: String) {
-        sharedItems.value = sharedItems.value.filter { it.id != id }
-    }
-
-    fun moveItem(fromId: String, toId: String) {
-        if (fromId == toId) return
-        val current = sharedItems.value.toMutableList()
-        val fromIdx = current.indexOfFirst { it.id == fromId }
-        val toIdx = current.indexOfFirst { it.id == toId }
-        if (fromIdx < 0 || toIdx < 0 || fromIdx == toIdx) return
-        val moved = current.removeAt(fromIdx)
-        current.add(toIdx, moved)
-        sharedItems.value = current
+    fun deleteItems(ids: Set<String>) {
+        sharedItems.value = sharedItems.value.filterNot { it.id in ids }
     }
 
     fun clearCheckedItems() {
@@ -194,56 +163,25 @@ class ShoppingRepository {
     }
 
     /**
-     * Archives a single item immediately (marks it purchased and moves it to archives).
+     * Puts past purchases back on the list. The history keeps them; what is already waiting to be bought is skipped.
+     * Returns the number of products added.
      */
-    fun archiveSingleItem(id: String) {
-        val target = sharedItems.value.firstOrNull { it.id == id } ?: return
-        val now = System.currentTimeMillis()
-        val stamped = target.copy(
-            isChecked = true,
-            archivedAt = now,
-            archiveBatchLabel = formatArchiveBatchLabel(now)
-        )
-        sharedArchivedItems.value = listOf(stamped) + sharedArchivedItems.value
-        sharedItems.value = sharedItems.value.filterNot { it.id == id }
+    fun buyAgain(ids: Set<String>): Int {
+        val waiting = sharedItems.value.filterNot { it.isChecked }
+            .map { ingredientKey(it.name) to it.recipeName }
+            .toSet()
+        val stamp = System.nanoTime()
+        val again = sharedArchivedItems.value
+            .filter { it.id in ids && (ingredientKey(it.name) to it.recipeName) !in waiting }
+            .mapIndexed { position, item ->
+                item.copy(id = "again_${stamp}_$position", isChecked = false, archivedAt = null, archiveBatchLabel = null)
+            }
+        if (again.isNotEmpty()) sharedItems.value = again + sharedItems.value
+        return again.distinctBy { ingredientKey(it.name) }.size
     }
 
-    /**
-     * Restores an archived item back into the active market list as un-checked (to buy again).
-     */
-    fun restoreArchivedItem(id: String) {
-        val target = sharedArchivedItems.value.firstOrNull { it.id == id } ?: return
-        val restored = target.copy(
-            id = "restored_${System.nanoTime()}",
-            isChecked = false,
-            archivedAt = null,
-            archiveBatchLabel = null
-        )
-        sharedItems.value = listOf(restored) + sharedItems.value
-        sharedArchivedItems.value = sharedArchivedItems.value.filterNot { it.id == id }
-    }
-
-    /**
-     * Restores an entire archive batch back to the active market list.
-     */
-    fun restoreArchiveBatch(batchLabel: String): Int {
-        val matching = sharedArchivedItems.value.filter { it.archiveBatchLabel == batchLabel }
-        if (matching.isEmpty()) return 0
-        val restored = matching.map {
-            it.copy(
-                id = "restored_${System.nanoTime()}_${it.name.hashCode()}",
-                isChecked = false,
-                archivedAt = null,
-                archiveBatchLabel = null
-            )
-        }
-        sharedItems.value = restored + sharedItems.value
-        sharedArchivedItems.value = sharedArchivedItems.value.filterNot { it.archiveBatchLabel == batchLabel }
-        return restored.size
-    }
-
-    fun deleteArchivedItem(id: String) {
-        sharedArchivedItems.value = sharedArchivedItems.value.filterNot { it.id == id }
+    fun deleteArchived(ids: Set<String>) {
+        sharedArchivedItems.value = sharedArchivedItems.value.filterNot { it.id in ids }
     }
 
     fun clearArchives() {
@@ -257,7 +195,9 @@ class ShoppingRepository {
     ) {
         sharedItems.value = active
         sharedArchivedItems.value = archived
-        sharedCurrency.value = currency
+        // The server may only know FCFA and EUR: it must not undo another choice made on this phone.
+        val own = sharedCurrency.value
+        if (currency != MarketCurrency.FCFA || own == MarketCurrency.EUR) sharedCurrency.value = currency
     }
 
     companion object {
@@ -291,7 +231,7 @@ class ShoppingRepository {
                     ?.let { if (sharedArchivedItems.value.isEmpty()) sharedArchivedItems.value = it }
             }
             sp.getString(KEY_CURRENCY, null)?.let { code ->
-                runCatching { MarketCurrency.valueOf(code) }.getOrNull()?.let { sharedCurrency.value = it }
+                MarketCurrency.fromCode(code)?.let { sharedCurrency.value = it }
             }
 
             persistScope.launch {
@@ -310,7 +250,7 @@ class ShoppingRepository {
             }
             persistScope.launch {
                 sharedCurrency.drop(1).collect { curr ->
-                    sp.edit().putString(KEY_CURRENCY, curr.name).apply()
+                    sp.edit().putString(KEY_CURRENCY, curr.code).apply()
                 }
             }
         }
@@ -318,21 +258,6 @@ class ShoppingRepository {
         private fun formatArchiveBatchLabel(timestampMs: Long): String {
             val fmt = SimpleDateFormat("dd MMM • HH:mm", Locale.FRENCH)
             return "Achat du ${fmt.format(Date(timestampMs))}"
-        }
-
-        private fun inferIngredientCategory(name: String, fallbackCategory: String): String {
-            val n = name.lowercase()
-            return when {
-                listOf("poulet", "viande", "bœuf", "boeuf", "poisson", "crabe", "crevette", "mouton", "agneau", "oeuf", "œuf").any { it in n } ->
-                    "Viandes & Poissons"
-                listOf("oignon", "tomate", "gombo", "piment", "ail", "gingembre", "plantain", "igname", "manioc", "feuille", "légume", "citron").any { it in n } ->
-                    "Légumes & Frais"
-                listOf("huile", "palme", "concentré", "purée", "sauce", "bouillon").any { it in n } ->
-                    "Huiles & Conserves"
-                listOf("farine", "riz", "haricot", "semoule", "maïs", "mil", "sorgho", "couscous", "attiéké", "gari").any { it in n } ->
-                    "Céréales & Féculents"
-                else -> fallbackCategory.ifBlank { "Épices & Terroir" }
-            }
         }
     }
 }

@@ -1,5 +1,14 @@
 package com.afrocuisto.app.ui.screens.profile
 
+import com.afrocuisto.app.data.repository.LocalAccountData
+import com.afrocuisto.app.data.repository.AccountDeletion
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.toggleable
+import android.content.ContextWrapper
+import android.content.Context
+import android.app.Activity
 import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.theme.afroScrim
 import com.afrocuisto.app.ui.components.EditorialSearchButton
@@ -208,6 +217,7 @@ private fun normalizeCountrySearch(value: String): String =
         .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
         .lowercase()
 
+
 private enum class ProfileFieldEditTarget {
     NAME,
     ROLE,
@@ -220,8 +230,6 @@ private enum class ProfileFieldEditTarget {
 fun UserProfileDetailScreen(
     onBack: () -> Unit,
     onNavigateToLogin: () -> Unit = {},
-    recipeRepository: RecipeRepository = remember { RecipeRepository() },
-    shoppingRepository: ShoppingRepository = remember { ShoppingRepository() },
     userPreferencesRepository: UserPreferencesRepository? = null,
     authRepository: AuthRepository? = null
 ) {
@@ -237,22 +245,12 @@ fun UserProfileDetailScreen(
     val initialAuthSession = remember(authRepo) { authRepo.getInitialSessionState() }
     val authSession by authRepo.sessionFlow.collectAsState(initial = initialAuthSession)
 
-    val favoriteIds by recipeRepository.favoriteIds.collectAsState(initial = emptySet())
-    val shoppingItems by shoppingRepository.items.collectAsState()
-
-    val masteryPoints = favoriteIds.size * 25 + userPrefs.cookedRecipeIds.size * 60 + shoppingItems.size * 10
-    val masteryTitle = when {
-        masteryPoints < 120 -> tr("Initié des Épices", "Spice Initiate", "Iniciado de Especias")
-        masteryPoints < 260 -> tr("Cuisinier du Terroir", "Terroir Cook", "Cocinero del Terroir")
-        masteryPoints < 450 -> tr("Maître Marmite", "Pot Master", "Maestro de la Olla")
-        else -> tr("Grand Chef Kokot", "Grand Chef Kokot", "Gran Chef Kokot")
-    }
-
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
     var activeFieldEdit by remember { mutableStateOf<ProfileFieldEditTarget?>(null) }
     var showChangePasswordSheet by remember { mutableStateOf(false) }
     var showRemoveAvatarDialog by remember { mutableStateOf(false) }
-    var showSignOutDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var isDeletingAccount by remember { mutableStateOf(false) }
 
     LaunchedEffect(feedbackMessage) {
         if (feedbackMessage != null) {
@@ -330,7 +328,7 @@ fun UserProfileDetailScreen(
                         )
                     }
                     Text(
-                        text = tr("Mon profil", "My Profile", "Mi perfil"),
+                        text = tr("Profil et compte", "Profile and account", "Perfil y cuenta"),
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = palette.title,
@@ -338,26 +336,6 @@ fun UserProfileDetailScreen(
                     )
                 }
 
-                Surface(
-                    shape = ExpressivePillShape,
-                    color = if (authSession.isAuthenticated) {
-                        AfroCrimson.copy(alpha = 0.14f)
-                    } else {
-                        AfroOrange.copy(alpha = 0.14f)
-                    }
-                ) {
-                    Text(
-                        text = when {
-                            !authSession.isAuthenticated -> tr("Mode local", "Local mode", "Modo local")
-                            authSession.isEmailVerified -> tr("Vérifié", "Verified", "Verificado")
-                            else -> tr("Connecté", "Signed in", "Conectado")
-                        },
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = afroReadableAccent(),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
             }
             if (scrollState.value > 8) {
                 HorizontalDivider(thickness = 1.dp, color = palette.border)
@@ -515,7 +493,7 @@ fun UserProfileDetailScreen(
                             text = if (authSession.isAuthenticated && authSession.email.isNotBlank()) {
                                 authSession.email
                             } else {
-                                "${userPrefs.roleTitle} · ${userPrefs.favoriteTerroir}"
+                                userPrefs.favoriteTerroir
                             },
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
@@ -523,19 +501,6 @@ fun UserProfileDetailScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Surface(
-                            shape = ExpressivePillShape,
-                            color = AfroOrange.copy(alpha = 0.12f),
-                            modifier = Modifier.padding(top = 4.dp)
-                        ) {
-                            Text(
-                                text = "$masteryTitle · $masteryPoints pts",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = afroReadableAccent(),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
                     }
 
                     Row(
@@ -600,12 +565,12 @@ fun UserProfileDetailScreen(
 
             // 2. Personal Information Section (each field has an explicit Edit button)
             UserDetailCategory(
-                label = tr("Informations personnelles", "Personal information", "Información personal"),
+                label = tr("Votre profil", "Your profile", "Tu perfil"),
                 palette = palette
             ) {
                 EditableProfileRow(
                     iconRes = R.drawable.ic_solar_user_circle_linear,
-                    label = tr("Nom / Pseudo", "Name / Handle", "Nombre / Alias"),
+                    label = tr("Nom affiché", "Display name", "Nombre visible"),
                     value = userPrefs.displayName,
                     palette = palette,
                     onEdit = {
@@ -616,7 +581,7 @@ fun UserProfileDetailScreen(
                 HorizontalDivider(color = palette.border)
                 EditableProfileRow(
                     iconRes = R.drawable.ic_solar_star_linear,
-                    label = tr("Signature culinaire", "Culinary signature", "Firma culinaria"),
+                    label = tr("Titre dans la communauté", "Community title", "Título en la comunidad"),
                     value = userPrefs.roleTitle,
                     palette = palette,
                     onEdit = {
@@ -627,7 +592,7 @@ fun UserProfileDetailScreen(
                 HorizontalDivider(color = palette.border)
                 EditableProfileRow(
                     iconRes = R.drawable.ic_solar_globe_linear,
-                    label = tr("Terroir favori", "Favorite terroir", "Terroir favorito"),
+                    label = tr("Pays de cuisine préféré", "Favourite cuisine", "Cocina preferida"),
                     value = userPrefs.favoriteTerroir,
                     palette = palette,
                     onEdit = {
@@ -638,8 +603,8 @@ fun UserProfileDetailScreen(
                 HorizontalDivider(color = palette.border)
                 EditableProfileRow(
                     iconRes = R.drawable.ic_solar_pen_linear,
-                    label = tr("Présentation / Bio", "Bio", "Presentación"),
-                    value = userPrefs.bio.ifBlank { tr("Aucune bio renseignée", "No bio yet", "Sin bio") },
+                    label = tr("Présentation", "About you", "Presentación"),
+                    value = userPrefs.bio.ifBlank { tr("Rien pour le moment", "Nothing yet", "Nada por ahora") },
                     palette = palette,
                     maxLines = 2,
                     onEdit = {
@@ -651,7 +616,7 @@ fun UserProfileDetailScreen(
 
             // 3. Account & Security Section (Email, Password, Account ID)
             UserDetailCategory(
-                label = tr("Compte & Sécurité", "Account & Security", "Cuenta y Seguridad"),
+                label = tr("Connexion", "Sign-in", "Inicio de sesión"),
                 palette = palette
             ) {
                 ReadOnlyProfileRow(
@@ -727,35 +692,21 @@ fun UserProfileDetailScreen(
                 }
             }
 
-            // 4. Session Actions
             if (authSession.isAuthenticated) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = palette.card,
-                    border = BorderStroke(1.dp, AfroCrimson.copy(alpha = 0.35f)),
+                Text(
+                    text = tr("Supprimer mon compte", "Delete my account", "Eliminar mi cuenta"),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = afroReadableAccent(),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
+                        .align(Alignment.CenterHorizontally)
+                        .clip(ExpressivePillShape)
                         .clickable {
                             afroHaptics.navigationTap()
-                            showSignOutDialog = true
+                            showDeleteDialog = true
                         }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = tr("Se déconnecter", "Sign out", "Cerrar sesión"),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = LikeRed
-                        )
-                    }
-                }
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                )
             }
 
             Spacer(modifier = Modifier.height(36.dp))
@@ -881,55 +832,127 @@ fun UserProfileDetailScreen(
         )
     }
 
-    // Sign Out Confirmation Dialog
-    if (showSignOutDialog) {
-        AlertDialog(
-            onDismissRequest = { showSignOutDialog = false },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = palette.card,
-            title = {
-                Text(
-                    text = tr("Se déconnecter ?", "Sign out?", "¿Cerrar sesión?"),
-                    fontWeight = FontWeight.ExtraBold,
-                    color = palette.title
-                )
-            },
-            text = {
-                Text(
-                    text = tr(
-                        "Vous pourrez vous reconnecter à tout moment avec votre adresse e-mail ou Google.",
-                        "You can sign back in anytime with your email or Google account.",
-                        "Puedes volver a iniciar sesión cuando quieras."
-                    ),
-                    color = palette.body,
-                    fontSize = 13.5.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showSignOutDialog = false
-                        coroutineScope.launch {
-                            authRepo.signOut()
-                            onNavigateToLogin()
-                        }
-                    },
-                    shape = ExpressivePillShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AfroCrimson,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text(tr("Déconnexion", "Sign out", "Salir"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSignOutDialog = false }) {
-                    Text(tr("Annuler", "Cancel", "Cancelar"), color = palette.muted, fontWeight = FontWeight.Bold)
+    if (showDeleteDialog) {
+        val offline = tr("Hors ligne. Votre compte n'a pas été supprimé.", "Offline. Your account was not deleted.", "Sin conexión. Tu cuenta no se ha eliminado.")
+        val signInAgain = tr("Session expirée. Reconnectez-vous pour supprimer votre compte.", "Session expired. Sign in again to delete your account.", "Sesión caducada. Vuelve a entrar para eliminar tu cuenta.")
+        val adminAccount = tr("Ce compte gère l'administration de Kokot. Il ne peut pas être supprimé ici.", "This account manages Kokot. It cannot be deleted here.", "Esta cuenta administra Kokot. No se puede eliminar aquí.")
+        val unavailable = tr("Suppression impossible pour le moment. Votre compte est intact.", "Deletion is not possible right now. Your account is intact.", "No se puede eliminar por ahora. Tu cuenta sigue intacta.")
+        DeleteAccountDialog(
+            email = authSession.email,
+            deleting = isDeletingAccount,
+            palette = rememberProfilePalette(isDark),
+            onDismiss = { showDeleteDialog = false },
+            onConfirm = {
+                isDeletingAccount = true
+                coroutineScope.launch {
+                    val result = authRepo.deleteAccount()
+                    if (result == AccountDeletion.DONE) {
+                        context.findActivity()?.let(LocalAccountData::eraseAndRestart)
+                        return@launch
+                    }
+                    isDeletingAccount = false
+                    showDeleteDialog = false
+                    feedbackMessage = when (result) {
+                        AccountDeletion.OFFLINE -> offline
+                        AccountDeletion.SIGN_IN_AGAIN -> signInAgain
+                        AccountDeletion.ADMIN_ACCOUNT -> adminAccount
+                        else -> unavailable
+                    }
                 }
             }
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Nothing can be undone here, so the button only opens once the box is ticked. */
+@Composable
+private fun DeleteAccountDialog(
+    email: String,
+    deleting: Boolean,
+    palette: ProfilePalette,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    var understood by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!deleting) onDismiss() },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = palette.card,
+        title = {
+            Text(
+                text = tr("Supprimer votre compte ?", "Delete your account?", "¿Eliminar tu cuenta?"),
+                fontSize = 18.sp,
+                lineHeight = 23.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = palette.title
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                listOf(
+                    tr(
+                        "Le compte $email, vos favoris, vos listes, votre planning et vos conversations avec le Chef IA seront supprimés.",
+                        "The account $email, your favourites, lists, meal plan and AI Chef chats will be deleted.",
+                        "Se eliminarán la cuenta $email, tus favoritos, listas, plan de comidas y conversaciones con el Chef IA."
+                    ),
+                    tr(
+                        "Vos publications restent dans la communauté, sans votre nom ni votre photo.",
+                        "Your posts stay in the community, without your name or photo.",
+                        "Tus publicaciones siguen en la comunidad, sin tu nombre ni tu foto."
+                    ),
+                    tr(
+                        "Kokot garde une trace de ce compte (nom, adresse e-mail, dates et activité). Vous pourrez vous réinscrire avec la même adresse, en repartant de zéro.",
+                        "Kokot keeps a record of this account (name, email address, dates and activity). You can sign up again with the same address, starting from scratch.",
+                        "Kokot conserva un registro de esta cuenta (nombre, correo, fechas y actividad). Podrás registrarte de nuevo con el mismo correo, empezando de cero."
+                    )
+                ).forEach { Text(it, fontSize = 14.sp, lineHeight = 20.sp, color = palette.muted) }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .toggleable(value = understood, enabled = !deleting, role = Role.Checkbox) { understood = it }
+                        .padding(vertical = 6.dp)
+                ) {
+                    Checkbox(
+                        checked = understood,
+                        onCheckedChange = null,
+                        colors = CheckboxDefaults.colors(checkedColor = AfroOrange, checkmarkColor = Color.White)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = tr("Je comprends que c'est définitif", "I understand this is permanent", "Entiendo que es definitivo"),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.title
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !deleting) {
+                Text(tr("Annuler", "Cancel", "Cancelar"), color = palette.muted, fontWeight = FontWeight.Bold)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = understood && !deleting) {
+                Text(
+                    text = if (deleting) tr("Suppression…", "Deleting…", "Eliminando…") else tr("Supprimer", "Delete", "Eliminar"),
+                    color = afroReadableAccent().copy(alpha = if (understood && !deleting) 1f else 0.4f),
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+    )
 }
 
 @Composable
@@ -943,12 +966,11 @@ private fun UserDetailCategory(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = label.uppercase(),
-            fontSize = 11.5.sp,
+            text = label,
+            fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.7.sp,
-            color = palette.muted,
-            modifier = Modifier.padding(start = 12.dp)
+            color = palette.title,
+            modifier = Modifier.padding(start = 4.dp)
         )
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -1089,33 +1111,6 @@ private fun ReadOnlyProfileRow(
     }
 }
 
-@Composable
-private fun ProfileMiniStat(
-    value: String,
-    label: String,
-    palette: UserDetailPalette,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(
-            text = value,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = afroReadableAccent()
-        )
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.muted
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SingleFieldEditBottomSheet(
@@ -1141,7 +1136,7 @@ private fun SingleFieldEditBottomSheet(
     val sheetTitle = when (target) {
         ProfileFieldEditTarget.NAME -> tr("Modifier le nom", "Edit name", "Editar nombre")
         ProfileFieldEditTarget.ROLE -> tr("Modifier la signature", "Edit signature", "Editar firma")
-        ProfileFieldEditTarget.TERROIR -> tr("Choisir un pays africain", "Choose an African country", "Elegir un país africano")
+        ProfileFieldEditTarget.TERROIR -> tr("Choisir un pays", "Choose a country", "Elegir un país")
         ProfileFieldEditTarget.BIO -> tr("Modifier la présentation", "Edit bio", "Editar presentación")
     }
 
@@ -1229,7 +1224,7 @@ private fun SingleFieldEditBottomSheet(
                         topSpacing = 0.dp,
                         value = countrySearch,
                         onValueChange = { countrySearch = it },
-                        placeholder = tr("Rechercher un pays africain...", "Search an African country...", "Buscar un país africano...")
+                        placeholder = tr("Rechercher un pays...", "Search for a country...", "Buscar un país...")
                     )
                     LazyColumn(
                         modifier = Modifier

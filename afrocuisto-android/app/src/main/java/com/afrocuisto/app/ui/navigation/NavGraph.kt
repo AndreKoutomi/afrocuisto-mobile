@@ -1,5 +1,8 @@
 package com.afrocuisto.app.ui.navigation
 
+import com.afrocuisto.app.ui.tips.AppTipsHost
+import com.afrocuisto.app.ui.tips.LocalAppTips
+import com.afrocuisto.app.ui.tips.TipSurface
 import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceContainerHighest
 import com.afrocuisto.app.ui.components.AccountProfileSkeleton
 import com.afrocuisto.app.ui.components.AfroDeferredScreen
@@ -94,6 +97,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
+import com.afrocuisto.app.data.shopping.linesToBuy
 import com.afrocuisto.app.data.network.NetworkMonitor
 import com.afrocuisto.app.data.repository.AiChefRepository
 import com.afrocuisto.app.data.repository.AuthRepository
@@ -126,6 +130,7 @@ import com.afrocuisto.app.ui.screens.auth.RegisterScreen
 import com.afrocuisto.app.ui.screens.community.CommunityScreen
 import com.afrocuisto.app.ui.screens.favorites.FavoritesScreen
 import com.afrocuisto.app.ui.screens.home.HomeScreen
+import com.afrocuisto.app.ui.screens.home.parseKidsBannerConfig
 import com.afrocuisto.app.ui.screens.kids.KidsRecipesScreen
 import com.afrocuisto.app.ui.screens.market.MarketScreen
 import com.afrocuisto.app.ui.screens.profile.ProfileScreen
@@ -182,7 +187,7 @@ fun NavGraph(
     val archivedShoppingItems by shoppingRepository.archivedItems.collectAsState()
     val marketCurrency by shoppingRepository.currency.collectAsState()
     val timerState by CookingTimerService.timerState.collectAsState()
-    val pendingMarketCount = remember(shoppingItems) { shoppingItems.count { !it.isChecked } }
+    val pendingMarketCount = remember(shoppingItems) { linesToBuy(shoppingItems) }
     val isOnline by NetworkMonitor.isOnline.collectAsState()
     var wasOfflineForSync by remember { mutableStateOf(!isOnline) }
 
@@ -424,8 +429,10 @@ fun NavGraph(
         }
     }
 
+    var opensUpdatePage by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(externalOpenUpdates, mountMainScaffold) {
         if (externalOpenUpdates && mountMainScaffold) {
+            opensUpdatePage = true
             navController.navigate(Screen.Profile.route) {
                 launchSingleTop = true
             }
@@ -793,6 +800,8 @@ fun NavGraph(
                                     onNavigateToRecipeDetail = { recipeId ->
                                         openRecipeDetail(recipeId)
                                     },
+                                    onNavigateToMarket = ::navigateToMarketTab,
+                                    defaultServings = userPrefs.defaultServings,
                                     repository = recipeRepository
                                 )
                             }
@@ -800,13 +809,18 @@ fun NavGraph(
                     }
 
                     composable(Screen.Kids.route) {
-                        Box(standardPushModifier) {
+                        // Closed from the admin while it was open here, or restored at launch.
+                        val homeSections by recipeRepository.homeSections.collectAsState(initial = emptyList())
+                        val isClosed = homeSections.any { it.sectionType == "kids_banner" && !parseKidsBannerConfig(it).isOpen }
+                        LaunchedEffect(isClosed) {
+                            if (isClosed && navController.currentDestination?.route == Screen.Kids.route) navController.popBackStack()
+                        }
+                        // Full screen: its sky runs under the status bar.
+                        Box(Modifier.fillMaxSize()) {
                             AfroDeferredScreen(skeleton = { KidsSkeleton() }) {
                                 KidsRecipesScreen(
                                     onBack = ::popWithHaptic,
-                                    onNavigateToRecipeDetail = { recipeId ->
-                                        openRecipeDetail(recipeId)
-                                    },
+                                    onNavigateToRecipeDetail = { recipeId -> openRecipeDetail(recipeId) },
                                     repository = recipeRepository
                                 )
                             }
@@ -881,11 +895,9 @@ fun NavGraph(
                                         haptics.navigationTap()
                                         switchBottomTab(Screen.Favorites.route)
                                     },
-                                    onNavigateToMarket = {
-                                        navigateToMarketTab()
-                                    },
-                                    onNavigateToAiChef = {
-                                        openAiChef(null)
+                                    onNavigateToPlanner = {
+                                        haptics.navigationTap()
+                                        navController.navigate(Screen.MealPlanner.route) { launchSingleTop = true }
                                     },
                                     onNavigateToLogin = {
                                         haptics.navigationTap()
@@ -894,12 +906,8 @@ fun NavGraph(
                                             launchSingleTop = true
                                         }
                                     },
-                                    onNavigateToRegister = {
-                                        haptics.navigationTap()
-                                        navController.navigate(Screen.Register.route) {
-                                            launchSingleTop = true
-                                        }
-                                    },
+                                    openUpdates = opensUpdatePage,
+                                    onUpdatesOpened = { opensUpdatePage = false },
                                     recipeRepository = recipeRepository,
                                     shoppingRepository = shoppingRepository,
                                     userPreferencesRepository = prefsRepo,
@@ -921,8 +929,6 @@ fun NavGraph(
                                             launchSingleTop = true
                                         }
                                     },
-                                    recipeRepository = recipeRepository,
-                                    shoppingRepository = shoppingRepository,
                                     userPreferencesRepository = prefsRepo,
                                     authRepository = authRepository
                                 )
@@ -1048,7 +1054,8 @@ fun NavGraph(
                             repository = recipeRepository,
                             shoppingRepository = shoppingRepository,
                             userPreferencesRepository = prefsRepo,
-                            initialUserPrefs = userPrefs
+                            initialUserPrefs = userPrefs,
+                            isForKids = currentRoute == Screen.Kids.route
                         )
                     }
                 }
@@ -1099,6 +1106,19 @@ fun NavGraph(
                     )
                 }
             }
+        }
+
+        LocalAppTips.current?.let { tips ->
+            AppTipsHost(
+                state = tips,
+                surface = when {
+                    isRecipeDetailOpen -> TipSurface.RECIPE
+                    isAiChefOpen -> TipSurface.CHEF
+                    else -> Screen.tipsOf(currentRoute)
+                },
+                // The favorite toast uses the same corner of the screen.
+                paused = showSplash || !mountMainScaffold || favoriteAddedEvent != null
+            )
         }
 
         AnimatedVisibility(

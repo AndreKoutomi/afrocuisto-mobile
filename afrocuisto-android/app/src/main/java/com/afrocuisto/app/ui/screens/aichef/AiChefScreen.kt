@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.aichef
 
+import com.afrocuisto.app.ui.tips.TipSurface
+import com.afrocuisto.app.ui.tips.TipSurfaceCover
 import androidx.compose.foundation.layout.widthIn
 import android.Manifest
 import android.app.Activity
@@ -235,6 +237,8 @@ fun AiChefScreen(
     LaunchedEffect(messages.getOrNull(lastUserIndex)?.id) {
         if (lastUserIndex >= 0) listState.animateScrollToItem(lastUserIndex)
     }
+
+    TipSurfaceCover(base = TipSurface.CHEF, surface = null, active = isLiveMode || drawerState.isOpen)
 
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
 
