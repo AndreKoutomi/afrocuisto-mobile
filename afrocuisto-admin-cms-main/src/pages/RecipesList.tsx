@@ -12,8 +12,8 @@
  */
 
 import { useEffect, useState, useMemo } from 'react'; // Hooks React pour le cycle de vie et le calcul optimisé
-import { supabase, supabaseAdmin } from '../lib/supabase'; // Client pour communiquer avec la base de données
-import { Plus, Edit2, Trash2, Search, RefreshCw, ChefHat, Clock, MapPin, Filter, X, Sparkles, Database } from '../components/SolarIcons'; // Collection d'icônes
+import { supabaseAdmin } from '../lib/supabase'; // Client pour communiquer avec la base de données
+import { Plus, Edit2, Trash2, Search, RefreshCw, ChefHat, Clock, MapPin, Filter, X, Sparkles, Database, Eye, EyeOff } from '../components/SolarIcons'; // Collection d'icônes
 import { Link, useSearchParams } from 'react-router-dom'; // Outils de navigation
 import { RecipeAIWizard } from '../components/RecipeAIWizard';
 import { confirmAction, notify } from '../lib/dialogs';
@@ -21,6 +21,7 @@ import { AdminSelect } from '../components/AdminSelect';
 import { seedDemoRecipesAndSections } from '../lib/seedRecipes';
 import { isKidsColumnMissing, kidsPlaceOf, kidsPlacePatch, kidsWarnings } from '../lib/kidsRecipe';
 import '../components/kids-recipe.css';
+import '../components/recipe-visibility.css';
 
 // Définition des catégories avec leurs couleurs pour l'affichage
 const CATEGORIES = [
@@ -45,6 +46,11 @@ function getCategoryMeta(cat: string) {
     return CATEGORIES.find(c => c.value === cat) || { label: cat, color: 'var(--text-muted)', bg: 'var(--fill)' };
 }
 
+const GRID_COLUMNS = '20px 56px minmax(140px, 1.15fr) minmax(110px, 1fr) 160px 84px 96px 96px 84px';
+
+// Sans la migration 20, la colonne n’existe pas : la recette est visible.
+const isVisible = (recipe: { is_visible?: boolean | null }) => recipe.is_visible !== false;
+
 // Composant principal de la page
 export function RecipesList() {
     // Gestion de l'URL pour la recherche (mémoriser ce qu'on cherche)
@@ -58,6 +64,9 @@ export function RecipesList() {
     const [filterCategory, setFilterCategory] = useState(''); // Filtre par catégorie
     const [filterDifficulty, setFilterDifficulty] = useState(''); // Filtre par difficulté
     const [filterKids, setFilterKids] = useState(''); // Filtre par présence dans la page Enfants
+    const [filterVisibility, setFilterVisibility] = useState(''); // Filtre par visibilité dans l’app
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set()); // Recettes cochées
+    const [savingVisibility, setSavingVisibility] = useState<Set<string>>(new Set());
     const [savingKidsId, setSavingKidsId] = useState<string | null>(null);
     const [showAIWizard, setShowAIWizard] = useState(false); // Est-ce qu'on montre l'assistant IA ?
     const [seeding, setSeeding] = useState(false);
@@ -80,7 +89,7 @@ export function RecipesList() {
     async function fetchRecipes() {
         try {
             setLoading(true);
-            const { data, error } = await supabase.from('recipes').select('*').order('name');
+            const { data, error } = await supabaseAdmin.from('recipes').select('*').order('name');
             if (error) throw error;
             if (data) setRecipes(data);
         } catch (err) {
@@ -112,9 +121,14 @@ export function RecipesList() {
             const matchCat = !filterCategory || r.category === filterCategory;
             const matchDiff = !filterDifficulty || r.difficulty === filterDifficulty;
             const matchKids = !filterKids || (filterKids === 'in' ? kidsPlaceOf(r) !== 'none' : kidsPlaceOf(r) === filterKids);
-            return matchSearch && matchCat && matchDiff && matchKids;
+            const matchVisibility = !filterVisibility || isVisible(r) === (filterVisibility === 'visible');
+            return matchSearch && matchCat && matchDiff && matchKids && matchVisibility;
         });
-    }, [recipes, searchTerm, filterCategory, filterDifficulty, filterKids]);
+    }, [recipes, searchTerm, filterCategory, filterDifficulty, filterKids, filterVisibility]);
+
+    // Une recette cochée puis écartée par un filtre n’est pas modifiée : on n’agit que sur ce qui est à l’écran.
+    const selected = filteredRecipes.filter(r => selectedIds.has(r.id));
+    const allSelected = filteredRecipes.length > 0 && selected.length === filteredRecipes.length;
 
     // Fonction de suppression d'une recette
     async function handleDelete(id: string) {
@@ -155,7 +169,50 @@ export function RecipesList() {
         notify(adding ? `« ${recipe.name} » est dans la page Enfants.` : `« ${recipe.name} » n’est plus dans la page Enfants.`);
     }
 
-    const hasActiveFilters = searchTerm || filterCategory || filterDifficulty || filterKids;
+    function toggleSelected(id: string) {
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+            if (!next.delete(id)) next.add(id);
+            return next;
+        });
+    }
+
+    // Affiche ou masque une ou plusieurs recettes dans l’app
+    async function setVisibility(targets: { id: string; name: string; is_visible?: boolean }[], visible: boolean) {
+        const changed = targets.filter(r => isVisible(r) !== visible);
+        if (changed.length === 0) {
+            setSelectedIds(new Set());
+            notify(visible ? 'Ces recettes sont déjà affichées.' : 'Ces recettes sont déjà masquées.');
+            return;
+        }
+        if (!visible && changed.length > 1 && !await confirmAction({
+            title: `Masquer ${changed.length} recettes ?`,
+            message: 'Elles disparaîtront de l’app, y compris des favoris et des sections. Vous pourrez les réafficher à tout moment.',
+            confirmLabel: 'Masquer',
+        })) return;
+
+        const ids = changed.map(r => r.id);
+        setSavingVisibility(new Set(ids));
+        const { data, error } = await supabaseAdmin.from('recipes').update({ is_visible: visible }).in('id', ids).select('id');
+        setSavingVisibility(new Set());
+        if (error) {
+            console.error('Visibility update failed:', error);
+            notify(error.message?.includes('is_visible') ? 'Appliquez d’abord la migration 20 dans Supabase.' : 'La visibilité n’a pas pu être modifiée.', 'error');
+            return;
+        }
+        const done = new Set((data || []).map(row => row.id));
+        setRecipes(prev => prev.map(r => (done.has(r.id) ? { ...r, is_visible: visible } : r)));
+        if (done.size < ids.length) {
+            notify(`${done.size} recettes modifiées sur ${ids.length}. Actualisez la page.`, 'error');
+            return;
+        }
+        if (targets.length > 1) setSelectedIds(new Set());
+        notify(changed.length === 1
+            ? `« ${changed[0].name} » est ${visible ? 'affichée dans' : 'masquée de'} l’app.`
+            : `${changed.length} recettes ${visible ? 'affichées dans' : 'masquées de'} l’app.`);
+    }
+
+    const hasActiveFilters = searchTerm || filterCategory || filterDifficulty || filterKids || filterVisibility;
 
     // Styles CSS réutilisables dans le code
     const inputStyle: React.CSSProperties = {
@@ -275,9 +332,21 @@ export function RecipesList() {
                     style={{ flex: '1 1 auto', minWidth: '170px' }}
                 />
 
+                <AdminSelect
+                    ariaLabel="Filtrer par visibilité"
+                    value={filterVisibility}
+                    onChange={setFilterVisibility}
+                    options={[
+                        { value: '', label: 'Affichées et masquées' },
+                        { value: 'visible', label: 'Affichées dans l’app' },
+                        { value: 'hidden', label: 'Masquées de l’app' },
+                    ]}
+                    style={{ flex: '1 1 auto', minWidth: '170px' }}
+                />
+
                 {hasActiveFilters && (
                     <button
-                        onClick={() => { setSearchTerm(''); setFilterCategory(''); setFilterDifficulty(''); setFilterKids(''); }}
+                        onClick={() => { setSearchTerm(''); setFilterCategory(''); setFilterDifficulty(''); setFilterKids(''); setFilterVisibility(''); }}
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: '6px',
                             padding: '0 14px', height: '42px', borderRadius: '12px',
@@ -289,6 +358,28 @@ export function RecipesList() {
                     </button>
                 )}
             </div>
+
+            {/* Actions sur les recettes cochées */}
+            {selected.length > 0 && (
+                <div className="recipe-batch" role="region" aria-label="Actions sur la sélection">
+                    <strong aria-live="polite">{selected.length} recette{selected.length > 1 ? 's' : ''} sélectionnée{selected.length > 1 ? 's' : ''}</strong>
+                    {!allSelected && (
+                        <button type="button" className="recipe-batch-link" onClick={() => setSelectedIds(new Set(filteredRecipes.map(r => r.id)))}>
+                            Tout sélectionner ({filteredRecipes.length})
+                        </button>
+                    )}
+                    <span className="recipe-batch-space" />
+                    <button type="button" className="btn btn-secondary" disabled={savingVisibility.size > 0} onClick={() => setVisibility(selected, true)}>
+                        <Eye size={15} /> Afficher
+                    </button>
+                    <button type="button" className="btn btn-secondary" disabled={savingVisibility.size > 0} onClick={() => setVisibility(selected, false)}>
+                        <EyeOff size={15} /> Masquer
+                    </button>
+                    <button type="button" className="row-action" title="Annuler la sélection" aria-label="Annuler la sélection" onClick={() => setSelectedIds(new Set())}>
+                        <X size={16} />
+                    </button>
+                </div>
+            )}
 
             {/* Tableau des recettes */}
             <div className="table-mobile-card" style={{ ...cardStyle, width: '100%', overflowX: 'auto', boxSizing: 'border-box' }}>
@@ -317,14 +408,22 @@ export function RecipesList() {
                         {/* En-tête du tableau (noms des colonnes) */}
                         <div className="table-header-hidden" style={{
                             display: 'grid',
-                            gridTemplateColumns: '56px minmax(150px, 1.15fr) minmax(120px, 1fr) 170px 90px 104px 84px',
+                            gridTemplateColumns: GRID_COLUMNS,
                             gap: '0 12px',
                             padding: '12px 20px',
                             background: 'var(--surface-hover)',
                             borderRadius: '20px 20px 0 0',
                             borderBottom: '1px solid var(--border)',
                         }}>
-                            {['Image', 'Nom', 'Région', 'Catégorie', 'Difficulté', 'Page Enfants', 'Actions'].map(h => (
+                            <input
+                                type="checkbox"
+                                className="recipe-check"
+                                aria-label="Sélectionner toutes les recettes de la liste"
+                                checked={allSelected}
+                                ref={el => { if (el) el.indeterminate = selected.length > 0 && !allSelected; }}
+                                onChange={() => setSelectedIds(allSelected ? new Set() : new Set(filteredRecipes.map(r => r.id)))}
+                            />
+                            {['Image', 'Nom', 'Région', 'Catégorie', 'Difficulté', 'Page Enfants', 'Dans l’app', 'Actions'].map(h => (
                                 <span key={h} style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>{h}</span>
                             ))}
                         </div>
@@ -342,7 +441,7 @@ export function RecipesList() {
                                         className="recipe-mobile-row"
                                         style={{
                                             display: 'grid',
-                                            gridTemplateColumns: '56px minmax(150px, 1.15fr) minmax(120px, 1fr) 170px 90px 104px 84px',
+                                            gridTemplateColumns: GRID_COLUMNS,
                                             gap: '0 12px',
                                             alignItems: 'center',
                                             padding: '10px 20px',
@@ -353,8 +452,16 @@ export function RecipesList() {
                                         onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-hover)')}
                                         onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
                                     >
+                                        <input
+                                            type="checkbox"
+                                            className="recipe-check"
+                                            aria-label={`Sélectionner ${recipe.name}`}
+                                            checked={selectedIds.has(recipe.id)}
+                                            onChange={() => toggleSelected(recipe.id)}
+                                        />
+
                                         {/* Colonne 1 : Image du plat */}
-                                        <div style={{ width: '48px', height: '48px', borderRadius: '12px', overflow: 'hidden', background: 'var(--surface-muted)', flexShrink: 0 }}>
+                                        <div style={{ opacity: isVisible(recipe) ? 1 : 0.45, width: '48px', height: '48px', borderRadius: '12px', overflow: 'hidden', background: 'var(--surface-muted)', flexShrink: 0 }}>
                                             {recipe.image ? (
                                                 <img
                                                     src={recipe.image}
@@ -441,7 +548,23 @@ export function RecipesList() {
                                             </button>
                                         </div>
 
-                                        {/* Colonne 7 : Boutons Modifier / Supprimer */}
+                                        {/* Colonne 7 : Visibilité dans l’app */}
+                                        <div>
+                                            <button
+                                                type="button"
+                                                className={`kids-toggle recipe-visibility${isVisible(recipe) ? ' is-on' : ''}`}
+                                                aria-pressed={isVisible(recipe)}
+                                                aria-label={`Afficher dans l’app : ${recipe.name}`}
+                                                title={isVisible(recipe) ? 'Masquer de l’app' : 'Afficher dans l’app'}
+                                                disabled={savingVisibility.has(recipe.id)}
+                                                onClick={() => setVisibility([recipe], !isVisible(recipe))}
+                                            >
+                                                {isVisible(recipe) ? <Eye size={14} /> : <EyeOff size={14} />}
+                                                {isVisible(recipe) ? 'Visible' : 'Masquée'}
+                                            </button>
+                                        </div>
+
+                                        {/* Colonne 8 : Boutons Modifier / Supprimer */}
                                         <div className="row-actions">
                                             <Link to={`/recipes/edit/${recipe.id}`} className="row-action" title="Modifier" aria-label={`Modifier ${recipe.name}`}>
                                                 <Edit2 size={16} />
