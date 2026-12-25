@@ -19,6 +19,8 @@ import { RecipeAIWizard } from '../components/RecipeAIWizard';
 import { confirmAction, notify } from '../lib/dialogs';
 import { AdminSelect } from '../components/AdminSelect';
 import { seedDemoRecipesAndSections } from '../lib/seedRecipes';
+import { isKidsColumnMissing, kidsPlaceOf, kidsPlacePatch, kidsWarnings } from '../lib/kidsRecipe';
+import '../components/kids-recipe.css';
 
 // Définition des catégories avec leurs couleurs pour l'affichage
 const CATEGORIES = [
@@ -55,6 +57,8 @@ export function RecipesList() {
     const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || ''); // Texte de recherche
     const [filterCategory, setFilterCategory] = useState(''); // Filtre par catégorie
     const [filterDifficulty, setFilterDifficulty] = useState(''); // Filtre par difficulté
+    const [filterKids, setFilterKids] = useState(''); // Filtre par présence dans la page Enfants
+    const [savingKidsId, setSavingKidsId] = useState<string | null>(null);
     const [showAIWizard, setShowAIWizard] = useState(false); // Est-ce qu'on montre l'assistant IA ?
     const [seeding, setSeeding] = useState(false);
 
@@ -107,9 +111,10 @@ export function RecipesList() {
             const matchSearch = !searchTerm || r.name.toLowerCase().includes(searchTerm.toLowerCase()) || (r.region || '').toLowerCase().includes(searchTerm.toLowerCase());
             const matchCat = !filterCategory || r.category === filterCategory;
             const matchDiff = !filterDifficulty || r.difficulty === filterDifficulty;
-            return matchSearch && matchCat && matchDiff;
+            const matchKids = !filterKids || (filterKids === 'in' ? kidsPlaceOf(r) !== 'none' : kidsPlaceOf(r) === filterKids);
+            return matchSearch && matchCat && matchDiff && matchKids;
         });
-    }, [recipes, searchTerm, filterCategory, filterDifficulty]);
+    }, [recipes, searchTerm, filterCategory, filterDifficulty, filterKids]);
 
     // Fonction de suppression d'une recette
     async function handleDelete(id: string) {
@@ -128,7 +133,29 @@ export function RecipesList() {
         }
     }
 
-    const hasActiveFilters = searchTerm || filterCategory || filterDifficulty;
+    // Ajoute la recette à la page Enfants, ou l’en retire, sans ouvrir la fiche
+    async function toggleKids(recipe: any) {
+        const adding = kidsPlaceOf(recipe) === 'none';
+        const warnings = adding ? kidsWarnings(Array.isArray(recipe.ingredients) ? recipe.ingredients.map((item: any) => ({ name: String(item?.name || '') })) : []) : [];
+        if (warnings.length > 0 && !await confirmAction({
+            title: 'Ajouter à la page Enfants ?',
+            message: `« ${recipe.name} » contient ${warnings.join(' et ')}.`,
+            confirmLabel: 'Ajouter',
+        })) return;
+        setSavingKidsId(recipe.id);
+        const patch = kidsPlacePatch(adding ? 'both' : 'none');
+        const { error } = await supabaseAdmin.from('recipes').update(patch).eq('id', recipe.id);
+        setSavingKidsId(null);
+        if (error) {
+            console.error('Kids page update failed:', error);
+            notify(isKidsColumnMissing(error) ? 'Appliquez d’abord la migration 19 dans Supabase.' : 'La recette n’a pas pu être modifiée.', 'error');
+            return;
+        }
+        setRecipes(prev => prev.map(r => (r.id === recipe.id ? { ...r, ...patch } : r)));
+        notify(adding ? `« ${recipe.name} » est dans la page Enfants.` : `« ${recipe.name} » n’est plus dans la page Enfants.`);
+    }
+
+    const hasActiveFilters = searchTerm || filterCategory || filterDifficulty || filterKids;
 
     // Styles CSS réutilisables dans le code
     const inputStyle: React.CSSProperties = {
@@ -235,9 +262,22 @@ export function RecipesList() {
                     style={{ flex: '1 1 auto', minWidth: '140px' }}
                 />
 
+                <AdminSelect
+                    ariaLabel="Filtrer par page Enfants"
+                    value={filterKids}
+                    onChange={setFilterKids}
+                    options={[
+                        { value: '', label: 'Enfants et adultes' },
+                        { value: 'in', label: 'Dans la page Enfants' },
+                        { value: 'only', label: 'Seulement dans la page Enfants' },
+                        { value: 'none', label: 'Hors de la page Enfants' },
+                    ]}
+                    style={{ flex: '1 1 auto', minWidth: '170px' }}
+                />
+
                 {hasActiveFilters && (
                     <button
-                        onClick={() => { setSearchTerm(''); setFilterCategory(''); setFilterDifficulty(''); }}
+                        onClick={() => { setSearchTerm(''); setFilterCategory(''); setFilterDifficulty(''); setFilterKids(''); }}
                         style={{
                             display: 'inline-flex', alignItems: 'center', gap: '6px',
                             padding: '0 14px', height: '42px', borderRadius: '12px',
@@ -277,14 +317,14 @@ export function RecipesList() {
                         {/* En-tête du tableau (noms des colonnes) */}
                         <div className="table-header-hidden" style={{
                             display: 'grid',
-                            gridTemplateColumns: '56px minmax(170px, 1.05fr) minmax(170px, 1fr) 185px 100px 96px',
+                            gridTemplateColumns: '56px minmax(150px, 1.15fr) minmax(120px, 1fr) 170px 90px 104px 84px',
                             gap: '0 12px',
                             padding: '12px 20px',
                             background: 'var(--surface-hover)',
                             borderRadius: '20px 20px 0 0',
                             borderBottom: '1px solid var(--border)',
                         }}>
-                            {['Image', 'Nom', 'Région', 'Catégorie', 'Difficulté', 'Actions'].map(h => (
+                            {['Image', 'Nom', 'Région', 'Catégorie', 'Difficulté', 'Page Enfants', 'Actions'].map(h => (
                                 <span key={h} style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>{h}</span>
                             ))}
                         </div>
@@ -302,7 +342,7 @@ export function RecipesList() {
                                         className="recipe-mobile-row"
                                         style={{
                                             display: 'grid',
-                                            gridTemplateColumns: '56px minmax(170px, 1.05fr) minmax(170px, 1fr) 185px 100px 96px',
+                                            gridTemplateColumns: '56px minmax(150px, 1.15fr) minmax(120px, 1fr) 170px 90px 104px 84px',
                                             gap: '0 12px',
                                             alignItems: 'center',
                                             padding: '10px 20px',
@@ -364,7 +404,7 @@ export function RecipesList() {
                                                     border: '1px solid var(--border)',
                                                     borderRadius: '999px', padding: '4px 10px',
                                                     whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                                                    maxWidth: '180px',
+                                                    maxWidth: '100%', boxSizing: 'border-box',
                                                 }}
                                             >
                                                 {catMeta.label || recipe.category || '—'}
@@ -386,7 +426,22 @@ export function RecipesList() {
                                             )}
                                         </div>
 
-                                        {/* Colonne 6 : Boutons Modifier / Supprimer */}
+                                        {/* Colonne 6 : Page Enfants */}
+                                        <div>
+                                            <button
+                                                type="button"
+                                                className={`kids-toggle${kidsPlaceOf(recipe) === 'none' ? '' : ' is-on'}`}
+                                                aria-pressed={kidsPlaceOf(recipe) !== 'none'}
+                                                aria-label={`Page Enfants : ${recipe.name}`}
+                                                title={kidsPlaceOf(recipe) === 'none' ? 'Ajouter à la page Enfants' : 'Retirer de la page Enfants'}
+                                                disabled={savingKidsId === recipe.id}
+                                                onClick={() => toggleKids(recipe)}
+                                            >
+                                                {{ none: 'Ajouter', both: 'Affichée', only: 'Seulement' }[kidsPlaceOf(recipe)]}
+                                            </button>
+                                        </div>
+
+                                        {/* Colonne 7 : Boutons Modifier / Supprimer */}
                                         <div className="row-actions">
                                             <Link to={`/recipes/edit/${recipe.id}`} className="row-action" title="Modifier" aria-label={`Modifier ${recipe.name}`}>
                                                 <Edit2 size={16} />

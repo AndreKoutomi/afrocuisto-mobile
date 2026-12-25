@@ -16,9 +16,11 @@ import { notify, showInfo } from '../lib/dialogs';
 import { supabase, supabaseAdmin } from '../lib/supabase';
 import { AdminSelect } from '../components/AdminSelect';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Save, ImagePlus, X, Clock, Flame, Globe, Tag, BookOpen, Sparkles, ChefHat, Leaf, Wand2, Zap, Youtube, Crop, Plus, Trash2, ArrowUp, ArrowDown, ListOrdered, ShoppingBasket, AlertCircle } from '../components/SolarIcons';
+import { ArrowLeft, Save, ImagePlus, X, Clock, Flame, Globe, Tag, BookOpen, Sparkles, ChefHat, Leaf, Wand2, Zap, Youtube, Crop, Plus, Trash2, ArrowUp, ArrowDown, ListOrdered, ShoppingBasket, AlertCircle, Heart } from '../components/SolarIcons';
 import { aiService } from '../lib/ai';
 import { ImageCropModal } from '../components/ImageCropModal';
+import { KidsRecipePanel } from '../components/KidsRecipePanel';
+import { isKidsColumnMissing, KIDS_COLUMNS, type KidsMoment } from '../lib/kidsRecipe';
 import { mergeSteps, splitSteps, type PhaseSteps } from '../lib/recipeSteps';
 
 interface IngredientItem {
@@ -77,6 +79,10 @@ const INITIAL_STATE = {
     origine_humaine: '',
     video_url: '',
     is_kids: false,
+    show_in_kids: false,
+    kids_moment: null as KidsMoment | null,
+    kids_min_age: null as number | null,
+    kids_note: '' as string | null,
     is_featured: false,
     diaspora_substitutes: '',
     suggested_sides: [] as string[],
@@ -361,6 +367,7 @@ export function RecipeForm() {
         delete (cleanData as any).servings;
         delete (cleanData as any).prep_steps;
         delete (cleanData as any).cook_steps;
+        cleanData.kids_note = cleanData.kids_note?.trim() || null;
 
         let createdRecipeId: string | null = null;
         const trySave = async (data: Record<string, any>) => {
@@ -391,6 +398,25 @@ export function RecipeForm() {
 
         try {
             let { error } = await trySave({ ...cleanData });
+
+            // Sans la migration 19, la fiche s’enregistre quand même, sans les réglages de la page Enfants.
+            if (isKidsColumnMissing(error)) {
+                const withoutKids: Record<string, any> = { ...cleanData };
+                KIDS_COLUMNS.forEach(column => delete withoutKids[column]);
+                const retry = await trySave(withoutKids);
+                error = retry.error;
+                if (!error) {
+                    await publishNewRecipeNotification();
+                    if (cleanData.show_in_kids) {
+                        await showInfo({
+                            title: 'Recette enregistrée, sauf la page Enfants',
+                            message: 'La base ne connaît pas encore les réglages de la page Enfants. Appliquez la migration 19 (supabase/migrations/19_kids_page_options.sql), puis enregistrez de nouveau.',
+                        });
+                    }
+                    navigate('/recipes');
+                    return;
+                }
+            }
 
             // Si une colonne (video_url ou is_kids) n'existe pas encore en BDD, réessayer sans elle
             if (error && (error.message?.includes('video_url') || error.message?.includes('is_kids') || (error as any).code === '42703')) {
@@ -643,40 +669,6 @@ export function RecipeForm() {
                                 />
                             </label>
 
-                            {/* ── Recette dédiée aux enfants ── */}
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    gap: '12px',
-                                    padding: '14px 16px',
-                                    borderRadius: '14px',
-                                    background: Boolean((formData as any).is_kids) ? '#FEF9C3' : 'var(--surface-hover)',
-                                    border: Boolean((formData as any).is_kids) ? '1.5px solid #F5A800' : '1px solid var(--border)',
-                                    marginBottom: '14px',
-                                }}
-                            >
-                                <div>
-                                    <label
-                                        htmlFor="recipe_is_kids"
-                                        style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--text-main)', cursor: 'pointer' }}
-                                    >
-                                        Recette dédiée aux enfants
-                                    </label>
-                                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                                        Activée : la recette n’apparaît QUE dans la page Enfants de l’app.
-                                    </div>
-                                </div>
-                                <input
-                                    id="recipe_is_kids"
-                                    type="checkbox"
-                                    checked={Boolean((formData as any).is_kids)}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, is_kids: e.target.checked }))}
-                                    style={{ width: '20px', height: '20px', accentColor: '#F5A800', cursor: 'pointer', flexShrink: 0 }}
-                                />
-                            </div>
-
                             {/* ── Vidéo YouTube ── */}
                             <Field label="Lien Vidéo YouTube">
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -717,6 +709,17 @@ export function RecipeForm() {
                                 </div>
                             </Field>
                         </div>
+                    </div>
+
+                    {/* Panel : page Enfants */}
+                    <div style={cardStyle}>
+                        {sectionHeader(<Heart size={18} color="var(--primary)" />, "Page Enfants", "Les plats qu’un adulte peut cuisiner pour un enfant")}
+                        <KidsRecipePanel
+                            value={formData}
+                            category={formData.category || ''}
+                            ingredients={formData.ingredients}
+                            onChange={patch => setFormData(prev => ({ ...prev, ...patch } as typeof prev))}
+                        />
                     </div>
 
                     {/* Panel: Ingrédients */}

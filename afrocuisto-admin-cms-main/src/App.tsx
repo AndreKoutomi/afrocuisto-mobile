@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { DialogHost } from './components/DialogHost';
 import { Sidebar } from './components/Sidebar';
@@ -11,6 +12,8 @@ import AppPages from './pages/AppPages';
 import { Feedback } from './pages/Feedback';
 import { Contributions } from './pages/Contributions';
 import { UsersPage } from './pages/Users';
+import { AdminUsersPage } from './pages/AdminUsers';
+import { AccountPage } from './pages/Account';
 import { BetaTesters } from './pages/BetaTesters';
 import { Notifications } from './pages/Notifications';
 import { Releases } from './pages/Releases';
@@ -20,17 +23,16 @@ import { Community } from './pages/Community';
 import { Bugs } from './pages/Bugs';
 import { Login } from './pages/Login';
 import { supabase } from './lib/supabase';
-import { isSessionVerified } from './lib/mfa';
+import { AdminApiError, MeContext, canOpen, errorText, fetchMe, homePage, useMe, type Me } from './lib/adminAccounts';
 
 interface AppLayoutProps {
   children: React.ReactNode;
-  session: any;
   onLogout: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
 }
 
-function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLayoutProps) {
+function AppLayout({ children, onLogout, theme, onToggleTheme }: AppLayoutProps) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
     () => localStorage.getItem('afrocuisto_sidebar_collapsed') === 'true'
   );
@@ -39,6 +41,7 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
   const searchRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const { me } = useMe();
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
@@ -65,8 +68,8 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!isSessionVerified(session)) {
-    return <Navigate to="/login" replace />;
+  if (!canOpen(me.role, location.pathname)) {
+    return <Navigate to={homePage(me.role)} replace />;
   }
 
   const getPageTitle = () => {
@@ -79,7 +82,9 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     if (location.pathname === '/recipes') return 'Recettes';
     if (location.pathname.startsWith('/recipes/create')) return 'Nouvelle recette';
     if (location.pathname.startsWith('/recipes/edit')) return 'Modifier la recette';
-    if (location.pathname === '/users') return 'Utilisateurs';
+    if (location.pathname === '/users') return 'Utilisateurs de l’app';
+    if (location.pathname === '/admin-users') return 'Utilisateurs admin';
+    if (location.pathname === '/account') return 'Mon compte';
     if (location.pathname === '/beta-testers') return 'Liste d’attente bêta';
     if (location.pathname === '/notifications') return 'Notifications';
     if (location.pathname === '/releases') return 'Mises à jour';
@@ -102,6 +107,8 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
     if (location.pathname.startsWith('/releases')) return 'App';
     if (location.pathname.startsWith('/backups')) return 'Système';
     if (location.pathname.startsWith('/settings')) return 'Système';
+    if (location.pathname.startsWith('/admin-users')) return 'Administration';
+    if (location.pathname.startsWith('/account')) return 'Administration';
     return 'Kokot Studio';
   };
 
@@ -130,7 +137,6 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
           localStorage.setItem('afrocuisto_sidebar_collapsed', String(val));
         }}
         onLogout={onLogout}
-        userEmail={session?.user?.email}
       />
 
       <main className="main-content">
@@ -191,9 +197,17 @@ function AppLayout({ children, session, onLogout, theme, onToggleTheme }: AppLay
   );
 }
 
+/** Posé après un code reçu par e-mail : il reste à choisir un mot de passe, même si la page est rechargée. */
+const NEW_PASSWORD_KEY = 'kokot_new_password';
+
 function App() {
-  const [session, setSession] = useState<any>(null);
-  const [loadingAuth, setLoadingAuth] = useState(true);
+  /** undefined : pas encore lue ; null : déconnecté. */
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [me, setMe] = useState<Me | null>(null);
+  const [mustSetPassword, setMustSetPassword] = useState(() => sessionStorage.getItem(NEW_PASSWORD_KEY) === '1');
+  /** Pourquoi la personne a été déconnectée. */
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('afrocuisto_cms_theme');
     return saved === 'dark' ? 'dark' : 'light';
@@ -205,35 +219,67 @@ function App() {
   }, [theme]);
 
   useEffect(() => {
-    const authorizedEmails = ['andre.koutomi98@gmail.com', 'kokotcuisine@gmail.com'];
-
-    const checkSession = async (currentSession: any) => {
-      const email = currentSession?.user?.email?.trim().toLowerCase();
-      if (email && !authorizedEmails.includes(email)) {
-        await supabase.auth.signOut();
-        setSession(null);
-      } else {
-        setSession(currentSession);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, current) => {
+      setSession(current);
+      if (!current) {
+        setMe(null);
+        setLoadError(null);
+        setMustSetPassword(false);
+        sessionStorage.removeItem(NEW_PASSWORD_KEY);
       }
-      setLoadingAuth(false);
-    };
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      checkSession(session);
     });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      checkSession(session);
-    });
-
     return () => subscription.unsubscribe();
   }, []);
 
+  // Le serveur dit si ce compte a accès, avec quel rôle, et si son code est vérifié.
+  const accessToken = session?.access_token;
+  useEffect(() => {
+    if (!accessToken) return;
+    let cancelled = false;
+    fetchMe()
+      .then(account => {
+        if (cancelled) return;
+        setMe(account);
+        setRefusal(null);
+        setLoadError(null);
+      })
+      .catch(async err => {
+        if (cancelled) return;
+        if (err instanceof AdminApiError && (err.status === 401 || err.status === 403)) {
+          setRefusal(err.message);
+          await supabase.auth.signOut({ scope: 'local' });
+        } else {
+          setLoadError(errorText(err));
+        }
+      });
+    return () => { cancelled = true; };
+  }, [accessToken]);
+
+  const meValue = useMemo(
+    () => me && { me, reload: async () => setMe(await fetchMe()) },
+    [me]
+  );
+
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
   };
 
-  if (loadingAuth) {
+  if (session && !me && loadError) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '24px', background: 'var(--bg-color)' }}>
+        <div className="card dlg" role="alert">
+          <h2>Impossible d’ouvrir l’admin</h2>
+          <p>{loadError}</p>
+          <div className="dlg-actions">
+            <button type="button" className="btn btn-secondary" onClick={handleLogout}>Se déconnecter</button>
+            <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Réessayer</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (session === undefined || (session && !me)) {
     return (
       <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-color)' }}>
         <div className="loader" aria-label="Chargement" />
@@ -241,22 +287,40 @@ function App() {
     );
   }
 
+  const step = !me ? 'credentials' : !me.verified ? 'code' : mustSetPassword ? 'password' : null;
+
   return (
     <Router>
       <DialogHost />
       <Routes>
-        <Route path="/login" element={isSessionVerified(session) ? <Navigate to="/dashboard" replace /> : <Login awaitingCode={Boolean(session)} />} />
+        <Route
+          path="/login"
+          element={step ? (
+            <Login
+              step={step}
+              refusal={refusal}
+              onRecovered={() => {
+                sessionStorage.setItem(NEW_PASSWORD_KEY, '1');
+                setMustSetPassword(true);
+              }}
+              onPasswordSet={() => {
+                sessionStorage.removeItem(NEW_PASSWORD_KEY);
+                setMustSetPassword(false);
+              }}
+            />
+          ) : <Navigate to="/" replace />}
+        />
         <Route
           path="/*"
-          element={
+          element={step || !meValue ? <Navigate to="/login" replace /> : (
+            <MeContext.Provider value={meValue}>
             <AppLayout
-              session={session}
               onLogout={handleLogout}
               theme={theme}
               onToggleTheme={() => setTheme(t => (t === 'light' ? 'dark' : 'light'))}
             >
               <Routes>
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/" element={<Navigate to={homePage(meValue.me.role)} replace />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/recipes" element={<RecipesList />} />
                 <Route path="/recipes/create" element={<RecipeForm />} />
@@ -264,6 +328,8 @@ function App() {
                 <Route path="/app-pages" element={<AppPages />} />
                 <Route path="/sections/*" element={<SectionsManager />} />
                 <Route path="/users" element={<UsersPage />} />
+                <Route path="/admin-users" element={<AdminUsersPage />} />
+                <Route path="/account" element={<AccountPage />} />
                 <Route path="/beta-testers" element={<BetaTesters />} />
                 <Route path="/feedback" element={<Feedback />} />
                 <Route path="/contributions" element={<Contributions />} />
@@ -275,7 +341,8 @@ function App() {
                 <Route path="/bugs" element={<Bugs />} />
               </Routes>
             </AppLayout>
-          }
+            </MeContext.Provider>
+          )}
         />
       </Routes>
     </Router>

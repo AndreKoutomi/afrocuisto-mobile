@@ -522,6 +522,9 @@ export async function GET(request: Request): Promise<Response> {
 
   const url = new URL(request.url);
   const action = url.searchParams.get('action') || 'status';
+  if (auth.mode === 'cron' && action !== 'cron') {
+    return Response.json({ error: 'Authentification administrateur requise.' }, { status: 401 });
+  }
 
   try {
     await ensureBackupBucket(auth.supabaseUrl, auth.serviceRoleKey);
@@ -620,6 +623,9 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   const auth = await authorizeBackupRequest(request);
   if (!auth.ok) return auth.response;
+  if (auth.mode === 'cron') {
+    return Response.json({ error: 'Authentification administrateur requise.' }, { status: 401 });
+  }
 
   try {
     const body = (await request.json().catch(() => ({}))) as {

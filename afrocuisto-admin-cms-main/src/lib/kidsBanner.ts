@@ -1,4 +1,6 @@
 export interface KidsBannerConfig {
+    /** Fermée : la bannière reste sur l’accueil, affiche « Bientôt » et ne s’ouvre pas. */
+    isOpen: boolean;
     subtitle: string;
     buttonLabel: string;
     imageUrl: string;
@@ -9,6 +11,7 @@ export interface KidsBannerConfig {
 export const KIDS_BANNER_PREFIX = '__kids_banner__:';
 
 export const DEFAULT_KIDS_BANNER: KidsBannerConfig = {
+    isOpen: true,
     subtitle: 'Des recettes faciles et amusantes pour les petits chefs',
     buttonLabel: 'Ouvrir',
     imageUrl: '',

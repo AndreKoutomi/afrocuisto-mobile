@@ -1,6 +1,7 @@
 import { requireAdmin } from './_auth.js';
+import { refusalFor } from './_proxy-rules.js';
 
-const ALLOWED_PATH_PREFIXES = ['rest/v1/', 'storage/v1/', 'auth/v1/admin'];
+const ALLOWED_PATH_PREFIXES = ['rest/v1/', 'storage/v1/', 'auth/v1/admin/users'];
 
 const BLOCKED_REQUEST_HEADERS = new Set([
   'host',
@@ -8,6 +9,8 @@ const BLOCKED_REQUEST_HEADERS = new Set([
   'content-length',
   'transfer-encoding',
   'accept-encoding',
+  // Supabase refuse une clé secrète qui semble venir d’un navigateur.
+  'user-agent',
   'authorization',
   'apikey',
   'x-admin-auth',
@@ -35,7 +38,7 @@ const BLOCKED_RESPONSE_HEADERS = new Set([
 ]);
 
 async function handleProxy(request: Request): Promise<Response> {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdmin(request, { minRole: 'editor' });
   if (!auth.ok) return auth.response;
 
   const incomingUrl = new URL(request.url);
@@ -49,6 +52,8 @@ async function handleProxy(request: Request): Promise<Response> {
     targetPath.length > 0 &&
     !targetPath.includes('..') &&
     !targetPath.includes('\\') &&
+    !targetPath.includes('%') &&
+    !targetPath.includes('//') &&
     ALLOWED_PATH_PREFIXES.some((prefix) => targetPath.startsWith(prefix));
 
   if (!isSafePath) {
@@ -74,6 +79,9 @@ async function handleProxy(request: Request): Promise<Response> {
 
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   const body = hasBody ? await request.arrayBuffer() : undefined;
+
+  const refusal = await refusalFor(auth, auth.admin.role, request.method, targetPath, forwardedParams, body);
+  if (refusal) return Response.json({ error: refusal, message: refusal }, { status: 403 });
 
   try {
     const upstreamRes = await fetch(upstreamUrl, {

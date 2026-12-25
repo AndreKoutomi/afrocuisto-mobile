@@ -14,7 +14,9 @@
 import { useEffect, useState } from 'react';
 import { confirmAction, notify } from '../lib/dialogs';
 import { supabase, supabaseAdmin } from '../lib/supabase';
+import { useMe } from '../lib/adminAccounts';
 import { AdminSelect } from '../components/AdminSelect';
+import { DeletedAccounts, type DeletedAccount } from '../components/DeletedAccounts';
 import {
     Edit2, ShieldAlert, ShieldCheck, UserPlus, MoreHorizontal,
     History, CreditCard, Activity, Trash2, X, Users,
@@ -37,7 +39,11 @@ interface UserProfile {
 }
 
 export function UsersPage() {
+    const { me } = useMe();
     const [users, setUsers] = useState<UserProfile[]>([]);
+    const [deleted, setDeleted] = useState<DeletedAccount[]>([]);
+    const [deletedError, setDeletedError] = useState<string | null>(null);
+    const [view, setView] = useState<'active' | 'deleted'>('active');
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [sortBy, setSortBy] = useState<'name' | 'date' | 'favorites'>('date');
@@ -62,6 +68,13 @@ export function UsersPage() {
         setLoading(true);
         setError(null);
         try {
+            const { data: traces, error: tracesError } = await supabaseAdmin
+                .from('deleted_accounts')
+                .select('*')
+                .order('deleted_at', { ascending: false });
+            setDeleted(traces || []);
+            setDeletedError(tracesError ? 'Les comptes supprimés ne sont pas lisibles. Vérifiez que la migration 17 est appliquée.' : null);
+
             // 1. Récupérer les profils (données de l'app) via le client Admin pour bypass RLS
             const { data: profiles, error: profilesError } = await supabaseAdmin
                 .from('profiles')
@@ -113,7 +126,8 @@ export function UsersPage() {
                 }
             });
 
-            setUsers(mergedUsers);
+            // Les comptes de l’admin se gèrent dans « Utilisateurs admin ».
+            setUsers(mergedUsers.filter(user => !me.adminIds.includes(user.id)));
         } catch (err: any) {
             console.error('Erreur chargement utilisateurs:', err);
             setError(err.message || 'Erreur lors du chargement des utilisateurs.');
@@ -154,12 +168,15 @@ export function UsersPage() {
     };
 
     const deleteUser = async (id: string) => {
-        if (!await confirmAction({ title: 'Supprimer ce compte ?', message: 'L’utilisateur ne pourra plus se connecter. Cette action est définitive.', confirmLabel: 'Supprimer', danger: true })) return;
+        if (!await confirmAction({ title: 'Supprimer ce compte ?', message: 'Le compte et ses données sont effacés, c’est définitif. Une trace reste dans « Supprimés », et la personne pourra se réinscrire avec la même adresse.', confirmLabel: 'Supprimer', danger: true })) return;
         setProcessing(true);
         try {
             const { error: delError } = await supabaseAdmin.auth.admin.deleteUser(id);
             if (delError) throw delError;
-            await supabaseAdmin.from('profiles').delete().eq('id', id);
+            // Les photos de profil sont des fichiers publics : elles ne partent pas avec le compte.
+            const avatars = supabaseAdmin.storage.from('profile-avatars');
+            const { data: photos } = await avatars.list(id);
+            if (photos?.length) await avatars.remove(photos.map(photo => `${id}/${photo.name}`));
             fetchUsers();
             setSelectedUser(null);
             notify('Compte supprimé.');
@@ -293,13 +310,21 @@ export function UsersPage() {
                 ))}
             </div>
 
+            <div className="segmented" role="group" aria-label="Comptes affichés" style={{ marginBottom: '14px' }}>
+                {([['active', `Comptes (${users.length})`], ['deleted', `Supprimés (${deleted.length})`]] as const).map(([id, label]) => (
+                    <button key={id} type="button" aria-pressed={view === id} className={`segmented-item${view === id ? ' is-active' : ''}`} onClick={() => setView(id)}>
+                        {label}
+                    </button>
+                ))}
+            </div>
+
             <div className="toolbar">
                 <label className="search-field" style={{ flex: 1 }}>
                     <Search size={15} />
                     <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher par nom ou e-mail" aria-label="Rechercher un utilisateur" />
                 </label>
                 <div className="toolbar-end">
-                    <AdminSelect
+                    {view === 'active' && <AdminSelect
                         ariaLabel="Trier les utilisateurs"
                         value={sortBy}
                         onChange={value => setSortBy(value as any)}
@@ -310,7 +335,7 @@ export function UsersPage() {
                         ]}
                         style={{ flex: '0 0 auto' }}
                         triggerStyle={{ height: '36px', minWidth: '160px', borderRadius: '999px' }}
-                    />
+                    />}
                     <button onClick={fetchUsers} className="row-action" title="Actualiser" aria-label="Actualiser">
                         <RefreshCw size={16} className={loading ? 'spinning' : ''} />
                     </button>
@@ -323,6 +348,8 @@ export function UsersPage() {
                     <div style={{ width: 40, height: 40, borderRadius: '50%', border: '3px solid var(--border)', borderTopColor: 'var(--primary)', animation: 'spin 0.8s linear infinite' }} />
                     <p style={{ fontWeight: 600, margin: 0 }}>Chargement des utilisateurs...</p>
                 </div>
+            ) : view === 'deleted' ? (
+                <DeletedAccounts accounts={deleted} search={search} error={deletedError} activeEmails={new Set(users.map(user => user.email?.toLowerCase() || ''))} />
             ) : error ? (
                 <div style={{ background: 'var(--surface)', borderRadius: 'var(--radius-lg)', padding: '60px', textAlign: 'center', border: '1px dashed var(--border)' }}>
                     <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--warning-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>

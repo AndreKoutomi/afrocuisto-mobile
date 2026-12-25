@@ -1,0 +1,25 @@
+.kids-panel { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.kids-places { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kids-places legend, .kids-label { display: block; padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.kids-places label { display: flex; gap: 10px; align-items: flex-start; padding: 14px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; transition: border-color .15s, background .15s; }
+.kids-places label:hover { background: var(--surface-hover); }
+.kids-places label.is-on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.kids-places label:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.kids-places input { margin: 2px 0 0; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--primary); cursor: pointer; }
+.kids-places strong { display: block; font-size: 14px; font-weight: 600; color: var(--text-main); }
+.kids-places small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--text-muted); }
+.kids-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.kids-note { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text-main); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.6; resize: vertical; }
+.kids-note:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.kids-auto { margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.kids-auto ul { margin: 4px 0 0; padding-left: 18px; }
+.kids-warning { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-size: 13px; font-weight: 600; }
+
+.kids-toggle { min-width: 84px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.kids-toggle:hover { background: var(--fill); color: var(--text-main); }
+.kids-toggle.is-on { border-color: transparent; background: var(--primary-soft); color: var(--primary); }
+.kids-toggle:disabled { opacity: .5; cursor: wait; }
+
+@media (max-width: 760px) {
+    .kids-row { grid-template-columns: 1fr; }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabaseAdmin } from '../../lib/supabase';
+import { exceptAdmins, useMe } from '../../lib/adminAccounts';
 import { HOME_LAYOUT_MARKER } from '../../lib/smartSections';
 import { PAGE_SETTINGS_TYPES } from '../../lib/appContent';
 import { ArrowUpRight } from '../SolarIcons';
@@ -182,6 +183,7 @@ function CardHead({ label, to }: { label: string; to: string }) {
 }
 
 export function KpiBento() {
+    const { me } = useMe();
     const [data, setData] = useState<BentoData>(EMPTY);
     const [loading, setLoading] = useState(true);
 
@@ -192,7 +194,7 @@ export function KpiBento() {
             try {
                 const [recipes, profiles, reviews, bugs, suggestions, sections, posts, waitlist] = await Promise.all([
                     list(supabaseAdmin.from('recipes').select('id, category, region, image, created_at').limit(5000)),
-                    list(supabaseAdmin.from('profiles').select('*').limit(5000)),
+                    list(supabaseAdmin.from('profiles').select('*').not('id', 'in', exceptAdmins(me)).limit(5000)),
                     list(supabaseAdmin.from('reviews').select('rating, created_at').limit(5000)),
                     list(supabaseAdmin.from('bug_reports').select('status, severity, created_at').limit(5000)),
                     list(supabaseAdmin.from('dish_suggestions').select('status, created_at').limit(5000)),
@@ -208,7 +210,7 @@ export function KpiBento() {
             }
         })();
         return () => { cancelled = true; };
-    }, []);
+    }, [me]);
 
     const k = useMemo(() => {
         const { recipes, profiles, reviews, bugs, suggestions, sections, posts, waitlist } = data;

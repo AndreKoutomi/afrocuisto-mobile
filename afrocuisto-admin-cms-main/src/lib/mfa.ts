@@ -1,21 +1,9 @@
-import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
 /**
  * Double authentification (code à 6 chiffres de Google Authenticator).
  * L’accès réel est contrôlé par api/_auth.ts : ici, on choisit seulement l’écran à montrer.
  */
-
-/** Vrai si la session a été confirmée par un code, pas seulement par le mot de passe. */
-export function isSessionVerified(session: Session | null): boolean {
-    const payload = session?.access_token.split('.')[1];
-    if (!payload) return false;
-    try {
-        return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).aal === 'aal2';
-    } catch {
-        return false;
-    }
-}
 
 export interface MfaDevice { id: string; name: string; createdAt: string }
 

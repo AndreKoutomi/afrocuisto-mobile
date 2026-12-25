@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { Loader2, Eye, EyeOff } from '../components/SolarIcons';
 import { CodeForm, EnrollDevice, FormError } from '../components/TwoFactor';
+import { PasswordForm } from '../components/PasswordForm';
 import { listDevices, mfaErrorMessage } from '../lib/mfa';
 import logoMarkWhite from '../assets/logo_mark_white.svg';
 import loginBg from '../assets/login_bg.jpg';
@@ -40,40 +41,112 @@ function SecondFactor() {
     );
 }
 
-export function Login({ awaitingCode }: { awaitingCode: boolean }) {
+const MESSAGES: Record<string, string> = {
+    invalid_credentials: 'Adresse ou mot de passe incorrect.',
+    otp_expired: 'Code incorrect ou expiré.',
+    over_email_send_rate_limit: 'Un code vient d’être envoyé. Patientez une minute avant d’en demander un autre.',
+    over_request_rate_limit: 'Trop d’essais. Patientez quelques minutes.',
+};
+const authMessage = (error: { code?: string; message: string }) => MESSAGES[error.code ?? ''] ?? error.message;
+
+/** Première connexion ou mot de passe oublié : un code reçu par e-mail remplace le mot de passe. */
+function EmailCode({ onRecovered, onBack }: { onRecovered: () => void; onBack: () => void }) {
     const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
+    const [code, setCode] = useState('');
+    const [sent, setSent] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        setError(null);
+        const address = email.trim().toLowerCase();
+        const { error: failed } = sent
+            ? await supabase.auth.verifyOtp({ email: address, token: code, type: 'recovery' })
+            : await supabase.auth.resetPasswordForEmail(address);
+        setLoading(false);
+        if (failed) setError(authMessage(failed));
+        else if (sent) onRecovered();
+        else setSent(true);
+    };
+
+    return (
+        <>
+            <h1>{sent ? 'Vérifiez vos e-mails' : 'Recevoir un code'}</h1>
+            <p className="login-sub">
+                {sent
+                    ? `Si un compte existe pour ${email.trim()}, un code à 6 chiffres vient d’y être envoyé.`
+                    : 'Pour votre première connexion ou si vous avez oublié votre mot de passe.'}
+            </p>
+
+            {error && <FormError message={error} />}
+
+            <form onSubmit={submit} className="login-form">
+                {sent ? (
+                    <label className="login-field" key="code">
+                        <span className="form-label">Code reçu par e-mail</span>
+                        <input
+                            className="form-control two-factor-code"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            required
+                            autoFocus
+                            value={code}
+                            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        />
+                    </label>
+                ) : (
+                    <label className="login-field" key="email">
+                        <span className="form-label">Adresse e-mail</span>
+                        <input
+                            type="email"
+                            className="form-control"
+                            autoComplete="username"
+                            required
+                            autoFocus
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                        />
+                    </label>
+                )}
+                <button type="submit" disabled={loading || (sent && code.length !== 6)} className="btn btn-primary login-submit">
+                    {loading ? <Loader2 className="spinning" size={18} /> : sent ? 'Continuer' : 'Envoyer le code'}
+                </button>
+            </form>
+
+            <button type="button" className="two-factor-switch" onClick={onBack}>Revenir à la connexion</button>
+        </>
+    );
+}
+
+interface LoginProps {
+    step: 'credentials' | 'code' | 'password';
+    /** Raison d’un accès refusé par le serveur. */
+    refusal: string | null;
+    onRecovered: () => void;
+    onPasswordSet: () => void;
+}
+
+export function Login({ step, refusal, onRecovered, onPasswordSet }: LoginProps) {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [byEmail, setByEmail] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(refusal);
+
+    // App vérifie ensuite auprès du serveur que ce compte a accès à l’admin.
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
         setError(null);
-
-        try {
-            const { error: authError } = await supabase.auth.signInWithPassword({
-                email: email.trim().toLowerCase(),
-                password,
-            });
-
-            if (authError) throw authError;
-
-            const { data: { user } } = await supabase.auth.getUser();
-            const authorizedEmails = ['andre.koutomi98@gmail.com', 'kokotcuisine@gmail.com'];
-            const normalizedEmail = (user?.email || '').trim().toLowerCase();
-
-            if (!user || !authorizedEmails.includes(normalizedEmail)) {
-                await supabase.auth.signOut();
-                throw new Error('Accès refusé : seul l’administrateur autorisé peut se connecter.');
-            }
-        } catch (err: any) {
-            console.error('Login error:', err);
-            setError(err?.message || 'Une erreur est survenue lors de la connexion.');
-        } finally {
-            setLoading(false);
-        }
+        const { error: failed } = await supabase.auth.signInWithPassword({
+            email: email.trim().toLowerCase(),
+            password,
+        });
+        setLoading(false);
+        if (failed) setError(authMessage(failed));
     };
 
     return (
@@ -93,7 +166,15 @@ export function Login({ awaitingCode }: { awaitingCode: boolean }) {
 
             <main className="login-panel">
                 <div className="login-form-wrap">
-                    {awaitingCode ? <SecondFactor /> : (
+                    {step === 'code' ? <SecondFactor /> : step === 'password' ? (
+                        <>
+                            <h1>Choisir un mot de passe</h1>
+                            <p className="login-sub">Il servira à vos prochaines connexions, avec votre code Google Authenticator.</p>
+                            <PasswordForm submitLabel="Enregistrer et continuer" onDone={onPasswordSet} />
+                        </>
+                    ) : byEmail ? (
+                        <EmailCode onRecovered={onRecovered} onBack={() => setByEmail(false)} />
+                    ) : (
                         <>
                             <h1>Connexion</h1>
                             <p className="login-sub">Réservée aux administrateurs de Kokot.</p>
@@ -139,6 +220,10 @@ export function Login({ awaitingCode }: { awaitingCode: boolean }) {
                                     {loading ? <Loader2 className="spinning" size={18} /> : 'Se connecter'}
                                 </button>
                             </form>
+
+                            <button type="button" className="two-factor-switch" onClick={() => setByEmail(true)}>
+                                Première connexion ou mot de passe oublié
+                            </button>
                         </>
                     )}
 

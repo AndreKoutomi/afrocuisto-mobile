@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { supabaseAdmin } from '../lib/supabase';
+import { exceptAdmins, useMe } from '../lib/adminAccounts';
 import {
   ArrowUpRight,
   ChevronRight,
@@ -51,6 +52,7 @@ function getInitials(text: string): string {
 }
 
 export function Dashboard() {
+  const { me } = useMe();
   const [stats, setStats] = useState<DashboardStats>({
     recipes: 0,
     sections: 0,
@@ -80,7 +82,7 @@ export function Dashboard() {
       ] = await Promise.all([
         supabaseAdmin.from('recipes').select('*', { count: 'exact', head: true }),
         supabaseAdmin.from('home_sections').select('*', { count: 'exact', head: true }).eq('is_active', true),
-        supabaseAdmin.from('profiles').select('*', { count: 'exact', head: true }),
+        supabaseAdmin.from('profiles').select('*', { count: 'exact', head: true }).not('id', 'in', exceptAdmins(me)),
         supabaseAdmin.from('dish_suggestions').select('*', { count: 'exact', head: true }),
         supabaseAdmin
           .from('bug_reports')
@@ -212,7 +214,7 @@ export function Dashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [me]);
 
   useEffect(() => {
     fetchData(false);

@@ -4,9 +4,8 @@ import {
     KeyRound, Sparkles, CheckCircle2, AlertCircle, Eye, EyeOff,
     Save, RotateCcw, ShieldCheck, Loader2
 } from '../components/SolarIcons';
-import { AI_STORAGE_KEYS, getStoredAiModel, getStoredGeminiKey } from '../lib/ai';
+import { AI_STORAGE_KEYS, getStoredAiModel } from '../lib/ai';
 import { supabase, supabaseAdmin } from '../lib/supabase';
-import { TwoFactorSettings } from '../components/TwoFactorSettings';
 
 interface GeminiModelOption {
     value: string;
@@ -25,7 +24,7 @@ export function SettingsPage() {
 
     const [hasServerKey, setHasServerKey] = useState(false);
     const [serverDefaultModel, setServerDefaultModel] = useState(envModel);
-    const [apiKey, setApiKey] = useState(() => getStoredGeminiKey());
+    const [apiKey, setApiKey] = useState('');
     const [model, setModel] = useState(() => getStoredAiModel() || envModel);
     const [showKey, setShowKey] = useState(false);
 
@@ -54,12 +53,7 @@ export function SettingsPage() {
                 if (!cancelled && configRow) {
                     setAiConfigRowId(configRow.id);
                     const items: string[] = Array.isArray(configRow.item_ids) ? configRow.item_ids : [];
-                    const remoteKey = items.find(i => typeof i === 'string' && i.startsWith('key:'))?.slice(4).trim() || '';
                     const remoteModel = items.find(i => typeof i === 'string' && i.startsWith('model:'))?.slice(6).trim() || '';
-                    if (remoteKey) {
-                        setApiKey(remoteKey);
-                        localStorage.setItem(AI_STORAGE_KEYS.GEMINI_API_KEY, remoteKey);
-                    }
                     if (remoteModel) {
                         setModel(remoteModel);
                         localStorage.setItem(AI_STORAGE_KEYS.AI_MODEL, remoteModel);
@@ -172,12 +166,6 @@ export function SettingsPage() {
         const cleanKey = apiKey.trim();
         const cleanModel = model.trim();
 
-        if (cleanKey) {
-            localStorage.setItem(AI_STORAGE_KEYS.GEMINI_API_KEY, cleanKey);
-        } else {
-            localStorage.removeItem(AI_STORAGE_KEYS.GEMINI_API_KEY);
-        }
-
         if (cleanModel) {
             localStorage.setItem(AI_STORAGE_KEYS.AI_MODEL, cleanModel);
         } else {
@@ -187,17 +175,37 @@ export function SettingsPage() {
         setSaving(true);
         setStatus(null);
         try {
-            const payloadItems = [
-                ...(cleanKey ? [`key:${cleanKey}`] : []),
-                ...(cleanModel ? [`model:${cleanModel}`] : []),
-            ];
+            if (cleanKey) {
+                const { data: { session } } = await supabase.auth.getSession();
+                if (!session?.access_token) {
+                    throw new Error('session administrateur expirée, reconnectez-vous.');
+                }
+                const res = await fetch('/api/ai-models', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${session.access_token}`,
+                    },
+                    body: JSON.stringify({ apiKey: cleanKey }),
+                });
+                if (!res.ok) {
+                    const data = await res.json().catch(() => null);
+                    throw new Error(data?.error || `erreur HTTP ${res.status}`);
+                }
+                setApiKey('');
+                setShowKey(false);
+                setHasServerKey(true);
+            }
+
+            // Ligne inactive : l’app ne la lit pas, et la clé n’y figure jamais.
+            const payloadItems = cleanModel ? [`model:${cleanModel}`] : [];
 
             if (aiConfigRowId) {
                 const { error } = await supabaseAdmin
                     .from('home_sections')
                     .update({
                         item_ids: payloadItems,
-                        is_active: true,
+                        is_active: false,
                     })
                     .eq('id', aiConfigRowId);
                 if (error) throw error;
@@ -208,7 +216,7 @@ export function SettingsPage() {
                         title: 'Configuration IA (Gemini)',
                         section_type: 'ai_config',
                         item_ids: payloadItems,
-                        is_active: true,
+                        is_active: false,
                         order_index: 9999,
                     }])
                     .select('id')
@@ -220,13 +228,13 @@ export function SettingsPage() {
             setStatus({
                 type: 'success',
                 message: cleanKey
-                    ? `Clé API Gemini et modèle (${cleanModel}) enregistrés et activés pour tous les utilisateurs de l’app.`
+                    ? `Clé API Gemini et modèle (${cleanModel}) enregistrés.`
                     : `Configuration enregistrée (modèle actif : ${cleanModel}).`,
             });
         } catch (err: any) {
             setStatus({
                 type: 'error',
-                message: `Sauvegardé en local, mais échec de synchronisation Supabase : ${err?.message || 'Erreur inconnue'}`,
+                message: `Enregistrement impossible : ${err?.message || 'Erreur inconnue'}`,
             });
         } finally {
             setSaving(false);
@@ -234,7 +242,6 @@ export function SettingsPage() {
     };
 
     const handleReset = async () => {
-        localStorage.removeItem(AI_STORAGE_KEYS.GEMINI_API_KEY);
         localStorage.removeItem(AI_STORAGE_KEYS.AI_MODEL);
         setApiKey('');
         setModel(serverDefaultModel);
@@ -254,13 +261,12 @@ export function SettingsPage() {
 
         setStatus({
             type: 'success',
-            message: 'Paramètres réinitialisés sur la configuration sécurisée du serveur.',
+            message: 'Modèle par défaut rétabli. La clé enregistrée est conservée.',
         });
     };
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <TwoFactorSettings />
             <form onSubmit={handleSave} className="card" style={{ padding: '28px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '24px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -307,13 +313,13 @@ export function SettingsPage() {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                     <div>
-                        <label className="form-label">1. Clé API Google Gemini (optionnel)</label>
+                        <label className="form-label">1. Clé API Google Gemini</label>
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                             <div style={{ position: 'relative', flex: '1 1 280px' }}>
                                 <input
                                     type={showKey ? 'text' : 'password'}
                                     className="form-control font-mono"
-                                    placeholder={hasServerKey ? 'Clé sécurisée côté serveur (laisser vide pour l’utiliser)' : 'AIzaSy...'}
+                                    placeholder={hasServerKey ? 'Clé enregistrée. Saisissez-en une nouvelle pour la remplacer.' : 'AIzaSy...'}
                                     value={apiKey}
                                     onChange={(e) => handleKeyChange(e.target.value)}
                                     style={{ paddingRight: '44px', height: '46px' }}
@@ -339,7 +345,7 @@ export function SettingsPage() {
                             </button>
                         </div>
                         <p style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                            Cette clé est enregistrée dans Supabase et utilisée automatiquement par <strong>tous les utilisateurs de l’application mobile</strong> (Chef IA & Frigo Magique). Laissez vide pour utiliser la clé par défaut.
+                            Cette clé sert à l’admin et à tous les utilisateurs de l’app (Chef IA et Frigo Magique). Elle reste sur le serveur et n’est jamais réaffichée. Laissez vide pour garder la clé actuelle.
                         </p>
                     </div>
 

@@ -69,5 +69,12 @@ if (existing) {
 } else {
     await api('', { method: 'POST', body: JSON.stringify({ email, password, email_confirm: true }) });
 }
+const { id } = await findUser(email);
+const access = await fetch(`${url}/rest/v1/admins`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+    body: JSON.stringify({ user_id: id, email, name: email.split('@')[0], role: 'owner', is_active: true }),
+});
+if (!access.ok) stop(`Accès à l’admin refusé (${access.status}) : la migration 16_admin_accounts.sql est-elle appliquée sur cette base ?`);
 rl.close();
 console.log(`\nAccès prêt pour ${email}. Connectez-vous sur http://localhost:5174`);

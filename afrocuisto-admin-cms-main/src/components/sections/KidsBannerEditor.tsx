@@ -1,6 +1,6 @@
 import type { KidsBannerConfig } from '../../lib/kidsBanner';
 import { DEFAULT_KIDS_BANNER } from '../../lib/kidsBanner';
-import { Field, TextInput } from '../SectionContentEditor';
+import { Field, TextInput, Toggle } from '../SectionContentEditor';
 import { ImageField } from './ImageField';
 
 export function KidsBannerEditor({ title, value, onChange }: {
@@ -13,9 +13,15 @@ export function KidsBannerEditor({ title, value, onChange }: {
             <header className="sm-panel-head">
                 <div>
                     <h3>Bannière</h3>
-                    <p>Elle ouvre la page Enfants, qui montre les recettes marquées « Recette Enfants » dans leur fiche.</p>
+                    <p>Elle ouvre la page Enfants, qui montre les plats ajoutés depuis Recettes, dans la colonne « Page Enfants ».</p>
                 </div>
             </header>
+            <Toggle
+                checked={value.isOpen}
+                onChange={isOpen => set({ isOpen })}
+                label="Page Enfants ouverte"
+                hint={value.isOpen ? 'Toucher la bannière ouvre la page.' : 'La bannière affiche « Bientôt » et ne s’ouvre pas.'}
+            />
             <div
                 className="sm-kids"
                 aria-hidden="true"
@@ -29,7 +35,7 @@ export function KidsBannerEditor({ title, value, onChange }: {
                 {value.badge && <span className="sm-kids-badge">{value.badge}</span>}
                 <strong>{title || 'Coin des Petits Chefs'}</strong>
                 <span>{value.subtitle || DEFAULT_KIDS_BANNER.subtitle}</span>
-                <span className="sm-kids-cta">{value.buttonLabel || 'Ouvrir'}</span>
+                <span className="sm-kids-cta">{value.isOpen ? value.buttonLabel || 'Ouvrir' : 'Bientôt'}</span>
             </div>
             <div className="ce-grid">
                 <Field label="Sous-titre" wide><TextInput value={value.subtitle} placeholder={DEFAULT_KIDS_BANNER.subtitle} onChange={subtitle => set({ subtitle })} /></Field>

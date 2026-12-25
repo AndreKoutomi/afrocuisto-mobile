@@ -22,16 +22,14 @@ export interface AIServiceResponse {
 }
 
 export const AI_STORAGE_KEYS = {
-    GEMINI_API_KEY: 'afrocuisto_gemini_api_key',
     AI_MODEL: 'afrocuisto_ai_model',
 } as const;
 
-export function getStoredGeminiKey(): string {
-    try {
-        return localStorage.getItem(AI_STORAGE_KEYS.GEMINI_API_KEY)?.trim() || '';
-    } catch {
-        return '';
-    }
+// La clé Gemini vit côté serveur : on efface la copie laissée par les anciennes versions.
+try {
+    localStorage.removeItem('afrocuisto_gemini_api_key');
+} catch {
+    // stockage indisponible
 }
 
 export function getStoredAiModel(): string {
@@ -72,7 +70,6 @@ class AIService {
         }
 
         const model = this.getModel();
-        const customApiKey = getStoredGeminiKey() || undefined;
 
         const response = await fetch('/api/ai', {
             method: 'POST',
@@ -85,7 +82,6 @@ class AIService {
                 prompt,
                 systemPrompt,
                 model,
-                customApiKey,
                 json: options.json,
                 temperature: options.temperature,
                 url: options.url,

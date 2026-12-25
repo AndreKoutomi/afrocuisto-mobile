@@ -15,12 +15,14 @@ import {
   MessageSquare,
   Settings,
   Share2,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   UserCheck,
   Users,
 } from './SolarIcons';
 import { supabaseAdmin } from '../lib/supabase';
+import { canOpen, exceptAdmins, roleLabel, useMe } from '../lib/adminAccounts';
 import logoAdmin from '../assets/logo_mark_white.svg';
 import './sidebar.css';
 
@@ -29,7 +31,6 @@ interface SidebarProps {
   setIsCollapsed: (val: boolean) => void;
   isMobileOpen?: boolean;
   onLogout: () => void;
-  userEmail?: string;
 }
 
 interface SidebarCounts {
@@ -66,7 +67,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
   {
     label: 'Communauté et app',
     items: [
-      { to: '/users', label: 'Utilisateurs', icon: Users, badgeKey: 'users', badgeTone: 'neutral' },
+      { to: '/users', label: 'Utilisateurs de l’app', icon: Users, badgeKey: 'users', badgeTone: 'neutral' },
       { to: '/community', label: 'Communauté', icon: Share2 },
       { to: '/feedback', label: 'Avis', icon: MessageSquare },
       { to: '/bugs', label: 'Bugs', icon: Bug, badgeKey: 'bugs', badgeTone: 'red' },
@@ -78,14 +79,21 @@ const NAV_GROUPS: NavGroupConfig[] = [
   },
 ];
 
+/** Toujours visibles, sous la partie qui défile. */
+const FOOTER_LINKS: NavItemConfig[] = [
+  { to: '/admin-users', label: 'Utilisateurs admin', icon: ShieldCheck },
+  { to: '/settings', label: 'Réglages', icon: Settings },
+];
+
 export function Sidebar({
   isCollapsed,
   setIsCollapsed,
   isMobileOpen,
   onLogout,
-  userEmail,
 }: SidebarProps) {
   const location = useLocation();
+  const { me } = useMe();
+  const isEditor = me.role === 'editor';
   const [counts, setCounts] = useState<SidebarCounts>({
     recipes: 0,
     suggestions: 0,
@@ -100,11 +108,14 @@ export function Sidebar({
         const [recipesRes, suggestionsRes, bugsRes, usersRes] = await Promise.all([
           supabaseAdmin.from('recipes').select('*', { count: 'exact', head: true }),
           supabaseAdmin.from('dish_suggestions').select('*', { count: 'exact', head: true }),
-          supabaseAdmin
+          isEditor ? { count: 0 } : supabaseAdmin
             .from('bug_reports')
             .select('*', { count: 'exact', head: true })
             .in('status', ['Nouveau', 'En cours', 'open', 'in_progress']),
-          supabaseAdmin.from('profiles').select('*', { count: 'exact', head: true }),
+          isEditor ? { count: 0 } : supabaseAdmin
+            .from('profiles')
+            .select('*', { count: 'exact', head: true })
+            .not('id', 'in', exceptAdmins(me)),
         ]);
 
         if (!cancelled) {
@@ -123,10 +134,9 @@ export function Sidebar({
     return () => {
       cancelled = true;
     };
-  }, [location.pathname]);
+  }, [location.pathname, me, isEditor]);
 
-  const rawName = (userEmail || 'Admin').split('@')[0].split('.')[0];
-  const displayName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+  const displayName = me.name || me.email.split('@')[0];
   const initials = displayName.slice(0, 2).toUpperCase();
 
   const renderNavLink = (item: NavItemConfig) => {
@@ -208,7 +218,9 @@ export function Sidebar({
 
       {/* Navigation Groups */}
       <nav className="sb-nav">
-        {NAV_GROUPS.map((group) => (
+        {NAV_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => canOpen(me.role, item.to)) }))
+          .filter((group) => group.items.length > 0)
+          .map((group) => (
           <div key={group.label} className="sb-group">
             <span className="sb-group-title">{group.label}</span>
             {group.items.map(renderNavLink)}
@@ -221,10 +233,12 @@ export function Sidebar({
         <div className="sb-todo" aria-label="À traiter">
           <span className="sb-todo-title">À traiter</span>
           <div className="sb-todo-grid">
-            <Link to="/bugs" className={`sb-todo-tile ${counts.bugs > 0 ? 'is-alert' : ''}`}>
-              <strong>{counts.bugs}</strong>
-              <span>bug{counts.bugs > 1 ? 's' : ''}</span>
-            </Link>
+            {!isEditor && (
+              <Link to="/bugs" className={`sb-todo-tile ${counts.bugs > 0 ? 'is-alert' : ''}`}>
+                <strong>{counts.bugs}</strong>
+                <span>bug{counts.bugs > 1 ? 's' : ''}</span>
+              </Link>
+            )}
             <Link to="/contributions" className="sb-todo-tile">
               <strong>{counts.suggestions}</strong>
               <span>suggestion{counts.suggestions > 1 ? 's' : ''}</span>
@@ -235,20 +249,18 @@ export function Sidebar({
 
       {/* Settings + Profile Footer */}
       <div className="sb-bottom">
-        {renderNavLink({ to: '/settings', label: 'Réglages', icon: Settings })}
+        {FOOTER_LINKS.filter((item) => canOpen(me.role, item.to)).map(renderNavLink)}
 
         <div className="sb-user-card">
-          <div className="sb-avatar" title={userEmail || 'Administrateur'}>
+          <Link to="/account" className="sb-avatar" title="Mon compte" aria-label="Mon compte">
             {initials}
-          </div>
+          </Link>
           {!isCollapsed && (
             <>
-              <div className="sb-user-meta">
+              <Link to="/account" className="sb-user-meta">
                 <span className="sb-user-role">{displayName}</span>
-                <span className="sb-user-email">
-                  {userEmail || 'Administrateur'}
-                </span>
-              </div>
+                <span className="sb-user-email">{roleLabel(me.role)}</span>
+              </Link>
               <button
                 type="button"
                 onClick={onLogout}

@@ -1,0 +1,84 @@
+.deleted-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.deleted-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) 130px;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 24px;
+}
+
+.deleted-row + .deleted-row {
+  border-top: 1px solid var(--border);
+}
+
+.deleted-who,
+.deleted-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.deleted-who strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.deleted-who span {
+  overflow-wrap: anywhere;
+}
+
+.deleted-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.deleted-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.deleted-tag.is-danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.deleted-empty {
+  margin: 0;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 760px) {
+  .deleted-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .deleted-tags:empty {
+    display: none;
+  }
+}

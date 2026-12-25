@@ -1,4 +1,7 @@
 {
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+  ],
   "crons": [
     {
       "path": "/api/backup?action=cron",

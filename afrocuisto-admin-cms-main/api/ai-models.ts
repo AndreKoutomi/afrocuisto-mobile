@@ -1,3 +1,4 @@
+import { getGeminiKey, saveGeminiKey } from './_ai-key.js';
 import { requireAdmin } from './_auth.js';
 
 const DEFAULT_MODEL = 'gemini-3.8-flash';
@@ -7,9 +8,24 @@ export async function GET(request: Request): Promise<Response> {
   if (!auth.ok) return auth.response;
 
   return Response.json({
-    hasServerKey: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+    hasServerKey: Boolean(await getGeminiKey(auth)),
     defaultModel: (process.env.AI_MODEL || DEFAULT_MODEL).trim(),
   });
+}
+
+/** Enregistre la clé. Elle ne ressort jamais vers le navigateur. */
+export async function PUT(request: Request): Promise<Response> {
+  const auth = await requireAdmin(request);
+  if (!auth.ok) return auth.response;
+
+  const body = (await request.json().catch(() => null)) as { apiKey?: unknown } | null;
+  const apiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
+  if (!apiKey) return Response.json({ error: 'Clé API manquante.' }, { status: 400 });
+
+  const saved = await saveGeminiKey(auth, apiKey).catch(() => false);
+  return saved
+    ? Response.json({ ok: true })
+    : Response.json({ error: 'La clé n’a pas pu être enregistrée.' }, { status: 502 });
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -24,10 +40,10 @@ export async function POST(request: Request): Promise<Response> {
     // empty body is fine — validate server key
   }
 
-  const effectiveKey = customApiKey || (process.env.GEMINI_API_KEY || '').trim();
+  const effectiveKey = customApiKey || (await getGeminiKey(auth));
   if (!effectiveKey) {
     return Response.json(
-      { error: 'Aucune clé API Gemini configurée (ni côté serveur, ni personnalisée).' },
+      { error: 'Aucune clé API Gemini enregistrée.' },
       { status: 400 }
     );
   }

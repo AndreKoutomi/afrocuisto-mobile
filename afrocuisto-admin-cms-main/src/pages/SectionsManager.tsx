@@ -11,6 +11,8 @@ import { SectionModal } from '../components/sections/SectionModal';
 import { describeSection } from '../lib/sectionForm';
 import type { HomeSectionRow } from '../lib/sectionForm';
 import { getAppSectionTypeMeta } from '../lib/sectionTypes';
+import { decodeKidsBannerItems, encodeKidsBannerItem } from '../lib/kidsBanner';
+import '../components/kids-recipe.css';
 import { HOME_LAYOUT_MARKER, installRecommendedSections, isSmartSection } from '../lib/smartSections';
 
 const HIDDEN_TYPES = ['ai_config', HOME_LAYOUT_MARKER, ...PAGE_SETTINGS_TYPES];
@@ -89,6 +91,23 @@ export function SectionsManager() {
                 .eq('id', section.id);
             if (error) throw error;
             setSections(prev => prev.map(s => s.id === section.id ? { ...s, is_active: next } : s));
+        } catch (err) {
+            notify('Mise à jour impossible : ' + (err as Error).message, 'error');
+        } finally {
+            setTogglingId(null);
+        }
+    }
+
+    /** Ouvre la page Enfants, ou la ferme : sa bannière affiche alors « Bientôt ». */
+    async function handleToggleKids(section: HomeSectionRow) {
+        const config = decodeKidsBannerItems(section.item_ids);
+        const item_ids = encodeKidsBannerItem({ ...config, isOpen: !config.isOpen });
+        setTogglingId(section.id);
+        try {
+            const { error } = await supabaseAdmin.from('home_sections').update({ item_ids }).eq('id', section.id);
+            if (error) throw error;
+            setSections(prev => prev.map(s => s.id === section.id ? { ...s, item_ids } : s));
+            notify(config.isOpen ? 'La page Enfants est fermée : sa bannière affiche « Bientôt ».' : 'La page Enfants est ouverte.');
         } catch (err) {
             notify('Mise à jour impossible : ' + (err as Error).message, 'error');
         } finally {
@@ -185,6 +204,22 @@ export function SectionsManager() {
                                     </span>
                                 </div>
                                 <div className="row-actions">
+                                    {section.section_type === 'kids_banner' && (() => {
+                                        const isOpen = decodeKidsBannerItems(section.item_ids).isOpen;
+                                        return (
+                                            <button
+                                                type="button"
+                                                className={`kids-toggle${isOpen ? ' is-on' : ''}`}
+                                                aria-pressed={isOpen}
+                                                aria-label="Page Enfants ouverte"
+                                                title={isOpen ? 'Fermer la page Enfants' : 'Ouvrir la page Enfants'}
+                                                disabled={togglingId === section.id}
+                                                onClick={() => handleToggleKids(section)}
+                                            >
+                                                {isOpen ? 'Ouverte' : 'Bientôt'}
+                                            </button>
+                                        );
+                                    })()}
                                     <button onClick={() => handleMove(idx, 'up')} disabled={isFirst} className="row-action" title="Monter" aria-label="Monter">
                                         <ArrowUp size={16} />
                                     </button>

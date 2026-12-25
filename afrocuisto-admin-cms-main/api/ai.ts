@@ -1,4 +1,7 @@
-import { requireAdmin } from './_auth.js';
+import { getGeminiKey } from './_ai-key.js';
+import { requireAdmin, type AdminAuthResult } from './_auth.js';
+
+type AuthorizedAdmin = Extract<AdminAuthResult, { ok: true }>;
 
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 const GEMINI_FALLBACK_MODELS = [
@@ -13,7 +16,6 @@ interface GenerateBody {
   prompt?: string;
   systemPrompt?: string;
   model?: string;
-  customApiKey?: string;
   /** Réponse en JSON strict (Gemini). */
   json?: boolean;
   temperature?: number;
@@ -31,22 +33,14 @@ function resolveModel(requested?: string): string {
   return isSupported ? candidate : DEFAULT_MODEL;
 }
 
-function getProviderKey(
-  provider: 'gemini' | 'openai' | 'anthropic',
-  customApiKey?: string
-): string {
-  const override = (customApiKey || '').trim();
-  if (provider === 'gemini') {
-    return override || (process.env.GEMINI_API_KEY || '').trim();
-  }
-  if (provider === 'anthropic') {
-    return override || (process.env.ANTHROPIC_API_KEY || '').trim();
-  }
-  return override || (process.env.OPENAI_API_KEY || '').trim();
+function getProviderKey(provider: 'gemini' | 'openai' | 'anthropic', auth: AuthorizedAdmin): string | Promise<string> {
+  if (provider === 'gemini') return getGeminiKey(auth);
+  if (provider === 'anthropic') return (process.env.ANTHROPIC_API_KEY || '').trim();
+  return (process.env.OPENAI_API_KEY || '').trim();
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const auth = await requireAdmin(request);
+  const auth = await requireAdmin(request, { minRole: 'editor' });
   if (!auth.ok) return auth.response;
 
   let payload: GenerateBody;
@@ -79,12 +73,12 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const provider = isAnthropic ? 'anthropic' : isGemini ? 'gemini' : 'openai';
-  const key = getProviderKey(provider, payload.customApiKey);
+  const key = await getProviderKey(provider, auth);
 
   if (!key) {
     return Response.json(
       {
-        error: `Clé API ${provider.toUpperCase()} manquante côté serveur. Configurez GEMINI_API_KEY dans Vercel ou une clé personnalisée dans Paramètres IA.`,
+        error: `Clé API ${provider.toUpperCase()} manquante côté serveur. Ajoutez-la dans Réglages de l’IA (Gemini) ou dans Vercel.`,
       },
       { status: 500 }
     );
