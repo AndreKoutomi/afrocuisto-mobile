@@ -19,6 +19,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Save, ImagePlus, X, Clock, Flame, Globe, Tag, BookOpen, Sparkles, ChefHat, Leaf, Wand2, Zap, Youtube, Crop, Plus, Trash2, ArrowUp, ArrowDown, ListOrdered, ShoppingBasket, AlertCircle } from '../components/SolarIcons';
 import { aiService } from '../lib/ai';
 import { ImageCropModal } from '../components/ImageCropModal';
+import { mergeSteps, splitSteps, type PhaseSteps } from '../lib/recipeSteps';
 
 interface IngredientItem {
     name: string;
@@ -50,45 +51,11 @@ function normalizeSteps(raw: any): string[] {
         .filter((s: string) => s.trim().length > 0);
 }
 
-const COOKING_STEP_KEYWORDS = [
-    'cuisson', 'cuire', 'ébullition', 'bouillir', 'friture', 'frire',
-    'mijot', 'brais', 'grill', 'rôt', 'vapeur', 'étouffée',
-    'chauff', 'four', 'dorer', 'poêle'
-];
-
-function splitRecipePhaseSteps(rawData: any): { prepSteps: string[]; cookSteps: string[] } {
-    if (Array.isArray(rawData?.prep_steps) || Array.isArray(rawData?.cook_steps)) {
-        const prepSteps = normalizeSteps(rawData?.prep_steps).map(s => s.replace(/^\[Préparation\]\s*/i, '').trim()).filter(Boolean);
-        const cookSteps = normalizeSteps(rawData?.cook_steps).map(s => s.replace(/^\[Cuisson\]\s*/i, '').trim()).filter(Boolean);
-        if (prepSteps.length > 0 || cookSteps.length > 0) {
-            return { prepSteps, cookSteps };
-        }
-    }
-
-    const prepSteps: string[] = [];
-    const cookSteps: string[] = [];
-    normalizeSteps(rawData?.steps ?? rawData).forEach((raw) => {
-        if (/^\[Cuisson\]\s*/i.test(raw)) {
-            cookSteps.push(raw.replace(/^\[Cuisson\]\s*/i, '').trim());
-        } else if (/^\[Préparation\]\s*/i.test(raw)) {
-            prepSteps.push(raw.replace(/^\[Préparation\]\s*/i, '').trim());
-        } else {
-            const titlePart = raw.split(':')[0]?.toLowerCase() || raw.toLowerCase();
-            if (COOKING_STEP_KEYWORDS.some(kw => titlePart.includes(kw))) {
-                cookSteps.push(raw.trim());
-            } else {
-                prepSteps.push(raw.trim());
-            }
-        }
-    });
-    return { prepSteps, cookSteps };
-}
-
-function mergeRecipePhaseSteps(prepSteps: string[], cookSteps: string[]): string[] {
-    return [
-        ...prepSteps.map(s => s.trim()).filter(Boolean).map(s => `[Préparation] ${s.replace(/^\[Préparation\]\s*/i, '')}`),
-        ...cookSteps.map(s => s.trim()).filter(Boolean).map(s => `[Cuisson] ${s.replace(/^\[Cuisson\]\s*/i, '')}`),
-    ];
+function splitRecipePhaseSteps(rawData: any): PhaseSteps {
+    const prepSteps = normalizeSteps(rawData?.prep_steps);
+    const cookSteps = normalizeSteps(rawData?.cook_steps);
+    if (prepSteps.length > 0 || cookSteps.length > 0) return splitSteps(mergeSteps(prepSteps, cookSteps));
+    return splitSteps(normalizeSteps(rawData?.steps ?? rawData));
 }
 
 const INITIAL_STATE = {
@@ -289,7 +256,7 @@ export function RecipeForm() {
             const [item] = source.splice(index, 1);
             if (item === undefined) return prev;
             if (from === 'prep') {
-                return { ...prev, prep_steps: source, cook_steps: [...prev.cook_steps, item] };
+                return { ...prev, prep_steps: source, cook_steps: [item, ...prev.cook_steps] };
             }
             return { ...prev, cook_steps: source, prep_steps: [...prev.prep_steps, item] };
         });
@@ -337,7 +304,7 @@ export function RecipeForm() {
             if (data) {
                 const ingredients = normalizeIngredients(data.ingredients);
                 const { prepSteps, cookSteps } = splitRecipePhaseSteps(data);
-                const steps = mergeRecipePhaseSteps(prepSteps, cookSteps);
+                const steps = mergeSteps(prepSteps, cookSteps);
                 setFormData(prev => ({
                     ...prev,
                     alias: data.alias || prev.alias,
@@ -383,7 +350,7 @@ export function RecipeForm() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
-        const mergedSteps = mergeRecipePhaseSteps(formData.prep_steps || [], formData.cook_steps || []);
+        const mergedSteps = mergeSteps(formData.prep_steps || [], formData.cook_steps || []);
         const cleanData = {
             ...formData,
             ingredients: (formData.ingredients || []).filter(i => i.name.trim().length > 0),
@@ -873,8 +840,8 @@ export function RecipeForm() {
                                             </p>
                                             <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-faint)', fontWeight: 500 }}>
                                                 {isPrep
-                                                    ? 'Nettoyage, découpe, mélange, marinade, dressage (affiché dans le bouton Préparation)'
-                                                    : 'Ébullition, friture, mijotage, four, vapeur (affiché dans le bouton Cuisson)'}
+                                                    ? 'Tout ce qu’on fait avant la première cuisson, dans l’ordre (bouton Préparation)'
+                                                    : 'De la première cuisson jusqu’au service, dans l’ordre (bouton Cuisson)'}
                                             </p>
                                         </div>
                                     </div>

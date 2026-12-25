@@ -6,6 +6,8 @@
  * Ce qui ne passe pas le contrôle est gardé mais marqué « à vérifier ».
  */
 
+import { mergeSteps } from './recipeSteps';
+
 export interface RecipeSource {
     id: string;
     kind: 'wiki' | 'link' | 'text';
@@ -179,7 +181,7 @@ RÈGLES
         ? 'Donne dans chaque étape le geste, et la durée, le feu et le signe de réussite quand ils sont connus.'
         : 'Une ou deux phrases courtes par étape.'}
 7. Chaque ingrédient de la liste sert dans une étape, et chaque ingrédient cité dans une étape est dans la liste.
-8. phase "prep" : lavage, trempage, découpe, marinade, mélange à froid. phase "cook" : tout ce qui chauffe.
+8. Écris les étapes dans l’ordre réel, du début jusqu’au service. phase "prep" : les étapes faites avant la première cuisson. phase "cook" : la première étape qui chauffe et toutes celles qui la suivent, dressage et service compris.
 9. Garde les étapes de sécurité (rinçage des feuilles amères, cuisson complète du manioc, des haricots, de la volaille) quand les sources en parlent ; si elles les oublient, signale-le dans "warnings".
 10. "benefits" : faits nutritionnels simples, jamais de promesse de guérison.
 11. Si tu ne reconnais pas ce plat${hasSources ? ' dans les sources, ou si elles ne donnent pas à la fois des ingrédients et des étapes' : ''}, réponds "possible": false et explique pourquoi en une phrase dans "reason". Ne remplace jamais le plat demandé par un autre.
@@ -229,8 +231,9 @@ function toDraft(raw: Raw, request: ResearchRequest, sources: RecipeSource[], ca
         key: newKey(), phase: s.phase === 'cook' ? 'cook' : 'prep',
         title: str(s.title).replace(/\s*:\s*/g, ', '), description: str(s.description), ...cite(s, sources),
     }));
-    // Les applis affichent la préparation puis la cuisson.
-    steps.sort((a, b) => Number(a.phase === 'cook') - Number(b.phase === 'cook'));
+    // L'app lit la préparation puis la cuisson : tout ce qui suit la première cuisson y reste, dans l'ordre.
+    const firstCooking = steps.findIndex(s => s.phase === 'cook');
+    if (firstCooking >= 0) steps.slice(firstCooking).forEach(s => { s.phase = 'cook'; });
 
     const fieldChecks: RecipeDraft['fieldChecks'] = {};
     if (!text.category) fieldChecks.category = 'Choisissez la catégorie.';
@@ -326,6 +329,6 @@ export function toRecipeFields(draft: RecipeDraft) {
         ingredients: draft.ingredients.filter(i => i.name.trim()).map(({ name, amount, unit, isOptional, substitute }) => ({ name: name.trim(), amount, unit, isOptional, substitute })),
         prep_steps,
         cook_steps,
-        steps: [...prep_steps.map(s => `[Préparation] ${s}`), ...cook_steps.map(s => `[Cuisson] ${s}`)],
+        steps: mergeSteps(prep_steps, cook_steps),
     };
 }
