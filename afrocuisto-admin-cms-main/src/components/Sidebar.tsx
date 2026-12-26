@@ -8,6 +8,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  Eye,
+  Globe,
   LayoutDashboard,
   Layers,
   LayoutGrid,
@@ -19,8 +21,11 @@ import {
   Smartphone,
   Sparkles,
   UserCheck,
+  TrendingUp,
   Users,
+  Zap,
 } from './SolarIcons';
+import { SITE_PAGES } from '../lib/sitePages';
 import { supabaseAdmin } from '../lib/supabase';
 import { canOpen, exceptAdmins, roleLabel, useMe } from '../lib/adminAccounts';
 import logoAdmin from '../assets/logo_mark_white.svg';
@@ -46,12 +51,16 @@ interface NavItemConfig {
   icon: React.FC<{ size?: number | string }>;
   badgeKey?: keyof SidebarCounts;
   badgeTone?: 'neutral' | 'amber' | 'red';
+  /** Sous-menu, déplié quand une de ses pages est ouverte. */
+  children?: NavItemConfig[];
 }
 
 interface NavGroupConfig {
   label: string;
   items: NavItemConfig[];
 }
+
+const SITE_ICONS = [LayoutDashboard, Eye, Zap, TrendingUp];
 
 const NAV_GROUPS: NavGroupConfig[] = [
   {
@@ -65,13 +74,19 @@ const NAV_GROUPS: NavGroupConfig[] = [
     ],
   },
   {
+    label: 'Audience',
+    items: [
+      { to: '/site', label: 'Site web', icon: Globe, children: SITE_PAGES.map((page, index) => ({ ...page, icon: SITE_ICONS[index] })) },
+      { to: '/waitlist', label: 'Inscrits Play Store', icon: UserCheck },
+    ],
+  },
+  {
     label: 'Communauté et app',
     items: [
       { to: '/users', label: 'Utilisateurs de l’app', icon: Users, badgeKey: 'users', badgeTone: 'neutral' },
       { to: '/community', label: 'Communauté', icon: Share2 },
       { to: '/feedback', label: 'Avis', icon: MessageSquare },
       { to: '/bugs', label: 'Bugs', icon: Bug, badgeKey: 'bugs', badgeTone: 'red' },
-      { to: '/waitlist', label: 'Inscrits Play Store', icon: UserCheck },
       { to: '/notifications', label: 'Notifications', icon: Bell },
       { to: '/releases', label: 'Mises à jour', icon: Smartphone },
       { to: '/backups', label: 'Sauvegardes', icon: Database },
@@ -139,18 +154,19 @@ export function Sidebar({
   const displayName = me.name || me.email.split('@')[0];
   const initials = displayName.slice(0, 2).toUpperCase();
 
-  const renderNavLink = (item: NavItemConfig) => {
+  const renderNavLink = (item: NavItemConfig, isChild = false): React.ReactNode => {
     const Icon = item.icon;
-    const isCurrent =
-      location.pathname === item.to ||
-      location.pathname.startsWith(`${item.to}/`);
+    const isInside = location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+    // Quand le sous-menu est ouvert, c’est la page affichée qui est marquée, pas son titre.
+    const isCurrent = !item.children && (isChild ? location.pathname.replace(/\/$/, '') === item.to : isInside);
     const badgeVal = item.badgeKey ? counts[item.badgeKey] : 0;
     const showBadge = Boolean(item.badgeKey && badgeVal > 0);
 
-    return (
+    const link = (
       <NavLink
         key={item.to}
         to={item.to}
+        end={isChild}
         className={`sb-link ${isCurrent ? 'is-active' : ''}`}
       >
         {isCurrent && (
@@ -165,6 +181,7 @@ export function Sidebar({
           <Icon size={17} />
         </span>
         <span className="sb-link-label">{item.label}</span>
+        {item.children && <span className={`sb-chevron ${isInside ? 'is-open' : ''}`}><ChevronRight size={14} /></span>}
 
         {showBadge && (
           <span
@@ -185,6 +202,13 @@ export function Sidebar({
           {showBadge ? ` · ${badgeVal}` : ''}
         </span>
       </NavLink>
+    );
+    if (!item.children) return link;
+    return (
+      <React.Fragment key={item.to}>
+        {link}
+        {isInside && <div className="sb-submenu">{item.children.map((child) => renderNavLink(child, true))}</div>}
+      </React.Fragment>
     );
   };
 
@@ -223,7 +247,7 @@ export function Sidebar({
           .map((group) => (
           <div key={group.label} className="sb-group">
             <span className="sb-group-title">{group.label}</span>
-            {group.items.map(renderNavLink)}
+            {group.items.map((item) => renderNavLink(item))}
           </div>
         ))}
       </nav>
@@ -249,7 +273,7 @@ export function Sidebar({
 
       {/* Settings + Profile Footer */}
       <div className="sb-bottom">
-        {FOOTER_LINKS.filter((item) => canOpen(me.role, item.to)).map(renderNavLink)}
+        {FOOTER_LINKS.filter((item) => canOpen(me.role, item.to)).map((item) => renderNavLink(item))}
 
         <div className="sb-user-card">
           <Link to="/account" className="sb-avatar" title="Mon compte" aria-label="Mon compte">

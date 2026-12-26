@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
-const API_ROUTES = ['admins', 'ai', 'ai-models', 'backup', 'supabase', 'waitlist']
+const API_ROUTES = ['admins', 'ai', 'ai-models', 'backup', 'site-stats', 'supabase', 'waitlist']
 
 /** Fait tourner en local les mêmes fonctions qu’en production (dossier api/), contrôle d’accès compris. */
 function localApiProxyPlugin(): Plugin {

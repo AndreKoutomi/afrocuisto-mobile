@@ -649,3 +649,10 @@
   .topbar-cta { width: 36px; padding: 0; justify-content: center; }
   .content-area { padding: 20px 16px 48px; }
 }
+
+/* Sous-menu */
+.sb-chevron { display: flex; margin-left: auto; color: var(--sb-faint); transition: transform 0.2s var(--ease); }
+.sb-chevron.is-open { transform: rotate(90deg); }
+.sb-submenu { display: flex; flex-direction: column; gap: 2px; margin-left: 18px; padding-left: 8px; border-left: 1px solid var(--sb-line); }
+.sb-aside.is-collapsed .sb-chevron { display: none; }
+.sb-aside.is-collapsed .sb-submenu { margin-left: 0; padding: 2px 0; border-left: 0; border-block: 1px solid var(--sb-line); }
