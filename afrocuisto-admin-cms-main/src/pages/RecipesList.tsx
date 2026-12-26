@@ -13,9 +13,10 @@
 
 import { useEffect, useState, useMemo } from 'react'; // Hooks React pour le cycle de vie et le calcul optimisé
 import { supabaseAdmin } from '../lib/supabase'; // Client pour communiquer avec la base de données
-import { Plus, Edit2, Trash2, Search, RefreshCw, ChefHat, Clock, MapPin, Filter, X, Sparkles, Database, Eye, EyeOff } from '../components/SolarIcons'; // Collection d'icônes
+import { Plus, Edit2, Trash2, Search, RefreshCw, ChefHat, Clock, MapPin, Filter, X, Sparkles, Database, Eye, EyeOff, Layers } from '../components/SolarIcons'; // Collection d'icônes
 import { Link, useSearchParams } from 'react-router-dom'; // Outils de navigation
 import { RecipeAIWizard } from '../components/RecipeAIWizard';
+import { RecipeBatchWizard } from '../components/RecipeBatchWizard';
 import { confirmAction, notify } from '../lib/dialogs';
 import { AdminSelect } from '../components/AdminSelect';
 import { seedDemoRecipesAndSections } from '../lib/seedRecipes';
@@ -69,6 +70,7 @@ export function RecipesList() {
     const [savingVisibility, setSavingVisibility] = useState<Set<string>>(new Set());
     const [savingKidsId, setSavingKidsId] = useState<string | null>(null);
     const [showAIWizard, setShowAIWizard] = useState(false); // Est-ce qu'on montre l'assistant IA ?
+    const [showBatch, setShowBatch] = useState(false); // Génération de plusieurs plats à la suite
     const [seeding, setSeeding] = useState(false);
 
     async function handleSeedDemo() {
@@ -254,6 +256,12 @@ export function RecipesList() {
                         title="Importer les recettes de démonstration dans Supabase"
                     >
                         <Database size={14} /> {seeding ? 'Import…' : 'Importer la démo'}
+                    </button>
+                    <button
+                        onClick={() => setShowBatch(true)}
+                        className="btn btn-secondary"
+                    >
+                        <Layers size={15} /> Générer en lot
                     </button>
                     <button
                         onClick={() => setShowAIWizard(true)}
@@ -611,6 +619,12 @@ export function RecipesList() {
             {showAIWizard && (
                 <RecipeAIWizard
                     onClose={() => setShowAIWizard(false)}
+                    onSaved={() => { fetchRecipes(); }}
+                />
+            )}
+            {showBatch && (
+                <RecipeBatchWizard
+                    onClose={() => setShowBatch(false)}
                     onSaved={() => { fetchRecipes(); }}
                 />
             )}

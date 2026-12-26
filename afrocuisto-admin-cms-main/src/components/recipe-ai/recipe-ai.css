@@ -90,3 +90,20 @@
   .ra-dialog .sm-foot-actions { width: 100%; }
   .ra-dialog .sm-foot-actions .btn { flex: 1 1 auto; }
 }
+
+/* Génération en lot */
+.rb-bar { height: 6px; border-radius: 99px; background: var(--fill); overflow: hidden; margin-bottom: 16px; }
+.rb-bar span { display: block; height: 100%; background: var(--primary); border-radius: inherit; transition: width .4s ease; }
+.rb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rb-item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+.rb-item:last-child { border-bottom: 0; }
+.rb-item strong { display: block; font-size: 14px; font-weight: 500; }
+.rb-item strong small { font-weight: 400; color: var(--text-muted); }
+.rb-item p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.rb-item a { font-size: 13px; font-weight: 500; color: var(--primary); }
+.rb-icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--text-muted); }
+.rb-item.is-running .rb-icon { color: var(--primary); }
+.rb-item.is-added .rb-icon { background: var(--success-soft); color: var(--success); }
+.rb-item.is-failed .rb-icon { background: var(--danger-soft); color: var(--danger); }
+.rb-item.is-failed p { color: var(--danger); }
+.rb-item.is-skipped { opacity: .65; }
