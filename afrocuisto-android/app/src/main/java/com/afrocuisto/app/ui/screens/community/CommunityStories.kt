@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.community
 
+import androidx.compose.ui.res.painterResource
+import com.afrocuisto.app.R
 import com.afrocuisto.app.ui.components.AfroSheet
 import com.afrocuisto.app.ui.theme.md_theme_dark_surfaceVariant
 import com.afrocuisto.app.ui.theme.md_theme_dark_surface
@@ -50,8 +52,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -814,9 +814,9 @@ fun FacebookStoryViewerDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = if (currentStory.isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                painter = painterResource(if (currentStory.isLiked) R.drawable.ic_solar_heart_liked else R.drawable.ic_solar_heart_linear),
                                 contentDescription = "J'aime",
-                                tint = if (currentStory.isLiked) Color(0xFFEF4444) else Color.White,
+                                tint = Color.Unspecified,
                                 modifier = Modifier.size(18.dp)
                             )
                             if (currentStory.likesCount > 0) {

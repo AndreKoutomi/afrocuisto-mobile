@@ -147,7 +147,7 @@ internal val SMART_COLLECTIONS = listOf(
         it.ingredients.size in 1..7
     },
     SmartCollection("smart_top", "Les mieux notés", "Les plats préférés de la communauté", R.drawable.ic_solar_star_linear) {
-        it.rating >= 4.9
+        it.ratingCount > 0 && it.rating >= 4.5
     },
     SmartCollection("smart_slow", "Longs mijotés", "Des plats qui prennent leur temps", R.drawable.ic_solar_cat_ladle_outline) {
         (minutesOf(it.cookTime) ?: 0) >= 45

@@ -37,7 +37,10 @@ data class Recipe(
     val style: String? = null,
     val origineHumaine: String? = null,
     val videoUrl: String? = null,
-    val rating: Double = 4.8,
+    /** Average of the users' reviews, 0 while nobody has rated the recipe. */
+    val rating: Double = 0.0,
+    /** Number of reviews behind [rating]. */
+    val ratingCount: Int = 0,
     /** Shown on the children's page and nowhere else. */
     val isKids: Boolean = false,
     /** On the children's page as well. Null while the server does not know this column. */
@@ -57,3 +60,7 @@ fun Recipe.compactPrepTime(fallback: String = "15 min"): String =
         .substringBefore("/")
         .trim()
         .ifBlank { prepTime.trim().ifBlank { fallback } }
+
+/** The rating as shown: "4,5", or "0" while nobody has rated the recipe. */
+val Recipe.ratingLabel: String
+    get() = if (ratingCount <= 0) "0" else String.format(java.util.Locale.FRANCE, "%.1f", rating)

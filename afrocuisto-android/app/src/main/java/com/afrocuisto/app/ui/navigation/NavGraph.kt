@@ -180,6 +180,14 @@ fun NavGraph(
     val communityRepository = remember { CommunityRepository(context.applicationContext) }
     val initialAuthSession = remember(authRepository) { authRepository.getInitialSessionState() }
     val authSession by authRepository.sessionFlow.collectAsState(initial = initialAuthSession)
+    // A review sent: the recipe's average comes back with the next refresh.
+    val submitReview: suspend (String, Int) -> Boolean = remember(authRepository, recipeRepository) {
+        { recipeId, stars ->
+            authRepository.submitReviewRemote(recipeId, stars).also { sent ->
+                if (sent) runCatching { recipeRepository.refreshFromSupabase() }
+            }
+        }
+    }
     val userPrefs by prefsRepo.preferencesFlow.collectAsState(initial = UserPreferencesState())
     val selectedVoiceId by voicePrefs.selectedVoiceId.collectAsState(initial = GeminiVoiceCatalog.voices.first().id)
     val favoriteIds by recipeRepository.favoriteIds.collectAsState(initial = emptySet())
@@ -783,7 +791,8 @@ fun NavGraph(
                                     repository = recipeRepository,
                                     shoppingRepository = shoppingRepository,
                                     userPreferencesRepository = prefsRepo,
-                                    initialUserPrefs = userPrefs
+                                    initialUserPrefs = userPrefs,
+                                    onSubmitReview = submitReview
                                 )
                             }
                         }
@@ -1086,7 +1095,8 @@ fun NavGraph(
                             shoppingRepository = shoppingRepository,
                             userPreferencesRepository = prefsRepo,
                             initialUserPrefs = userPrefs,
-                            isForKids = currentRoute == Screen.Kids.route
+                            isForKids = currentRoute == Screen.Kids.route,
+                            onSubmitReview = submitReview
                         )
                     }
                 }

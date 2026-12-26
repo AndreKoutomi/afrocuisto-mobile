@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.home
 
+import com.afrocuisto.app.ui.components.RatingStar
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.core.CubicBezierEasing
@@ -45,6 +46,7 @@ import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.afrocuisto.app.R
+import com.afrocuisto.app.data.model.ratingLabel
 import com.afrocuisto.app.data.model.Recipe
 import com.afrocuisto.app.data.model.compactPrepTime
 import com.afrocuisto.app.ui.components.AfroHapticKind
@@ -59,7 +61,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal val HomeGutter = 20.dp
-private val RatingAmber = Color(0xFFF2A33A)
 
 /** One hairline for every card of the page: neutral, so it sits on the warm background. */
 @Composable
@@ -266,12 +267,9 @@ internal fun HomeRecipeFacts(recipe: Recipe, color: Color, modifier: Modifier = 
             fontSize = 13.sp, fontWeight = FontWeight.Medium, color = color, maxLines = 1,
             modifier = Modifier.padding(start = 4.dp, end = 12.dp)
         )
-        Icon(
-            painterResource(R.drawable.ic_solar_star_linear), null,
-            tint = RatingAmber, modifier = Modifier.size(14.dp)
-        )
+        RatingStar(15.dp)
         Text(
-            text = String.format(Locale.FRANCE, "%.1f", recipe.rating),
+            text = recipe.ratingLabel,
             fontSize = 13.sp, fontWeight = FontWeight.Medium, color = color, maxLines = 1,
             modifier = Modifier.padding(start = 4.dp)
         )

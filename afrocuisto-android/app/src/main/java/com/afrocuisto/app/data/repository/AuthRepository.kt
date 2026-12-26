@@ -1505,6 +1505,33 @@ class AuthRepository(
         }
     }
 
+    /**
+     * Saves the user's stars for a recipe (one review per user and recipe, a new one replaces it).
+     * Only the stars leave the phone: the personal note stays private. The server then
+     * recomputes the recipe's average (migration 23). True once the server has it.
+     */
+    suspend fun submitReviewRemote(recipeId: String, rating: Int): Boolean = withContext(Dispatchers.IO) {
+        val cleanId = recipeId.trim()
+        if (cleanId.isEmpty() || rating !in 1..5) return@withContext false
+        withAuthenticatedToken { baseUrl, session ->
+            val payload = buildJsonObject {
+                put("user_id", session.userId)
+                put("recipe_id", cleanId)
+                put("rating", rating)
+                put("updated_at", java.time.Instant.now().toString())
+            }.toString()
+            val request = Request.Builder()
+                .url("$baseUrl/rest/v1/reviews?on_conflict=user_id,recipe_id")
+                .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
+                .addHeader("Authorization", "Bearer ${session.accessToken}")
+                .addHeader("Content-Type", "application/json")
+                .addHeader("Prefer", "resolution=merge-duplicates,return=minimal")
+                .post(payload.toRequestBody(jsonMediaType))
+                .build()
+            runCatching { httpClient.newCall(request).execute().use { it.isSuccessful } }.getOrDefault(false)
+        } ?: false
+    }
+
     suspend fun syncShoppingItemsRemote(
         activeItems: List<ShoppingItem>,
         archivedItems: List<ShoppingItem>,

@@ -225,7 +225,9 @@ class RecipeRepository {
             style = obj["style"]?.jsonPrimitive?.contentOrNull,
             origineHumaine = obj["origine_humaine"]?.jsonPrimitive?.contentOrNull,
             videoUrl = obj["video_url"]?.jsonPrimitive?.contentOrNull,
-            rating = obj["rating"]?.jsonPrimitive?.doubleOrNull ?: 4.8,
+            // Real average of the reviews; 0 while there are none (old fixed values are ignored).
+            ratingCount = obj["rating_count"]?.jsonPrimitive?.intOrNull ?: 0,
+            rating = if ((obj["rating_count"]?.jsonPrimitive?.intOrNull ?: 0) > 0) obj["rating"]?.jsonPrimitive?.doubleOrNull ?: 0.0 else 0.0,
             isKids = obj["is_kids"]?.jsonPrimitive?.booleanOrNull ?: false,
             showInKids = obj["show_in_kids"]?.jsonPrimitive?.booleanOrNull,
             kidsMoment = obj["kids_moment"]?.jsonPrimitive?.contentOrNull,
@@ -387,7 +389,7 @@ class RecipeRepository {
                 suggestedSides = listOf("Sauce Piment Pili-Pili", "Jus de Bissap Glacé"),
                 benefits = "Riche en glucides complexes énergétiques et en protéines de haute valeur biologique.",
                 isFeatured = true,
-                rating = 4.9,
+                rating = 0.0,
                 videoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
             ),
             Recipe(
@@ -415,7 +417,7 @@ class RecipeRepository {
                     "Laisser mijoter 20 min à feu doux."
                 ),
                 isFeatured = true,
-                rating = 4.8
+                rating = 0.0
             ),
             Recipe(
                 id = "P11",
@@ -442,7 +444,7 @@ class RecipeRepository {
                     "Servir chaud avec la friture piquante, la viande frite et les œufs."
                 ),
                 isFeatured = true,
-                rating = 4.8
+                rating = 0.0
             ),
             Recipe(
                 id = "V03",
@@ -468,7 +470,7 @@ class RecipeRepository {
                     "Griller sur le barbecue très chaud 3 min par face."
                 ),
                 isFeatured = true,
-                rating = 4.9
+                rating = 0.0
             ),
             Recipe(
                 id = "J01",
@@ -494,7 +496,7 @@ class RecipeRepository {
                     "Sucrer et parfumer, puis placer au réfrigérateur au moins 3 heures."
                 ),
                 isFeatured = false,
-                rating = 4.9
+                rating = 0.0
             ),
             Recipe(
                 id = "M04",
@@ -525,7 +527,7 @@ class RecipeRepository {
                 diasporaSubstitutes = "Utiliser du beurre de cacahuète 100 % pur sans sucre ni huile ajoutée.",
                 suggestedSides = listOf("Riz blanc parfumé", "Jus de Bissap Glacé"),
                 isFeatured = true,
-                rating = 4.9
+                rating = 0.0
             )
         )
     }

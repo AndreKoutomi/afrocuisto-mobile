@@ -1,5 +1,7 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.components.RatingStar
+import com.afrocuisto.app.ui.theme.StarGold
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import androidx.compose.ui.graphics.lerp
 import com.afrocuisto.app.ui.theme.md_theme_dark_outline
@@ -71,9 +73,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -887,9 +887,12 @@ private fun computeRecipeVersionSignature(recipe: Recipe): String {
 fun RecipeRatingAndNoteSection(
     recipe: Recipe,
     isDark: Boolean,
-    onInputFocusChanged: (Boolean) -> Unit = {}
+    onInputFocusChanged: (Boolean) -> Unit = {},
+    /** Sends the stars to the server; true once it has them. */
+    onSubmitReview: suspend (recipeId: String, rating: Int) -> Boolean = { _, _ -> false }
 ) {
     val context = LocalContext.current
+    val reviewScope = rememberCoroutineScope()
     val dismissKeyboard = rememberKeyboardDismisser()
     val haptics = rememberAfroHaptics()
     val colorScheme = MaterialTheme.colorScheme
@@ -925,6 +928,15 @@ fun RecipeRatingAndNoteSection(
 
     DisposableEffect(recipe.id) {
         onDispose { onInputFocusChanged(false) }
+    }
+
+    // Stars saved while offline (or before the server knew reviews) are sent at the next visit.
+    LaunchedEffect(recipe.id) {
+        val pending = prefs.getBoolean("rating_pending_${recipe.id}", false)
+        val stars = prefs.getInt("rating_${recipe.id}", 0)
+        if (pending && stars in 1..5 && onSubmitReview(recipe.id, stars)) {
+            prefs.edit().remove("rating_pending_${recipe.id}").apply()
+        }
     }
 
     var rating by remember(recipe.id, recipeSignature) {
@@ -997,7 +1009,7 @@ fun RecipeRatingAndNoteSection(
         targetValue = when {
             isLocked -> lockedContentGrey
             isSuccess -> ExtraEmerald
-            else -> AfroOrange
+            else -> StarGold
         },
         animationSpec = tween(durationMillis = 320),
         label = "recipeRatingActiveStarTint"
@@ -1116,12 +1128,7 @@ fun RecipeRatingAndNoteSection(
                         .background(AfroOrange.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = afroReadableAccent(),
-                        modifier = Modifier.size(20.dp)
-                    )
+                    RatingStar(21.dp)
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -1149,13 +1156,19 @@ fun RecipeRatingAndNoteSection(
                         shape = CircleShape,
                         color = ExtraEmerald.copy(alpha = 0.14f)
                     ) {
-                        Text(
-                            text = "$rating/5 ★",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = ExtraEmerald,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
+                        ) {
+                            RatingStar(13.dp)
+                            Text(
+                                text = "$rating/5",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ExtraEmerald
+                            )
+                        }
                     }
                 }
 
@@ -1285,7 +1298,7 @@ fun RecipeRatingAndNoteSection(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (active) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                    painter = painterResource(if (active) R.drawable.ic_solar_star_bold else R.drawable.ic_solar_star_linear),
                                     contentDescription = "$star étoiles",
                                     tint = if (active) activeStarTint else inactiveStarTint,
                                     modifier = Modifier
@@ -1373,7 +1386,15 @@ fun RecipeRatingAndNoteSection(
                             .putString("note_${recipe.id}", trimmedNote)
                             .putString("rated_signature_${recipe.id}", recipeSignature)
                             .putLong("rated_at_${recipe.id}", System.currentTimeMillis())
+                            .putBoolean("rating_pending_${recipe.id}", true)
                             .apply()
+                        val sentId = recipe.id
+                        val sentStars = rating
+                        reviewScope.launch {
+                            if (onSubmitReview(sentId, sentStars) && prefs.getInt("rating_$sentId", 0) == sentStars) {
+                                prefs.edit().remove("rating_pending_$sentId").apply()
+                            }
+                        }
                         hasSavedReview = true
                         submissionState = ReviewSubmissionState.SUCCESS
                     },
@@ -1650,12 +1671,7 @@ private fun SuggestionDishCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = Color(0xFFFBBF24),
-                            modifier = Modifier.size(12.dp)
-                        )
+                        RatingStar(13.dp)
                         Text(
                             text = "${item.rating}",
                             fontSize = 12.sp,

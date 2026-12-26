@@ -52,6 +52,15 @@ enum class AppTip(
             "Elige con antelación lo que cocinarás cada día."
         )
     ),
+    RECIPE_RATING(
+        "recipe_rating", TipSurface.RECIPE, since = 118,
+        TipText("La note de la communauté", "The community's rating", "La nota de la comunidad"),
+        TipText(
+            "C'est la moyenne des avis laissés dans Kokot. Touchez-la pour donner vos étoiles : elles comptent pour tous.",
+            "It is the average of the reviews left in Kokot. Tap it to give your stars: they count for everyone.",
+            "Es la media de las opiniones dejadas en Kokot. Tócala para dar tus estrellas: cuentan para todos."
+        )
+    ),
     RECIPE_SERVINGS(
         "recipe_servings", TipSurface.RECIPE, since = 1,
         TipText("Combien serez-vous ?", "How many of you?", "¿Cuántos seréis?"),

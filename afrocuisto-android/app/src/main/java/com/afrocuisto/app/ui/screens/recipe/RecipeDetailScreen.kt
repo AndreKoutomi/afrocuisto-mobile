@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.recipe
 
+import com.afrocuisto.app.ui.components.RatingStar
 import com.afrocuisto.app.data.shopping.avoidedIn
 import com.afrocuisto.app.ui.tips.AppTip
 import com.afrocuisto.app.ui.tips.tipAnchor
@@ -121,7 +122,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TipsAndUpdates
@@ -193,6 +193,7 @@ import com.afrocuisto.app.ui.screens.kids.CloudTopShape
 import com.afrocuisto.app.ui.screens.kids.KidsAdviceCard
 import com.afrocuisto.app.ui.screens.kids.KokotPeeking
 import com.afrocuisto.app.ui.screens.kids.kidsTones
+import com.afrocuisto.app.data.model.ratingLabel
 import com.afrocuisto.app.data.model.Ingredient
 import com.afrocuisto.app.data.shopping.Need
 import com.afrocuisto.app.data.shopping.ingredientExactQuantity
@@ -233,7 +234,6 @@ import com.afrocuisto.app.ui.theme.DifficultyHard
 import com.afrocuisto.app.ui.theme.DifficultyMedium
 import com.afrocuisto.app.ui.theme.ExpressivePillShape
 import com.afrocuisto.app.ui.theme.NexaFontFamily
-import com.afrocuisto.app.ui.theme.StarGold
 import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import com.afrocuisto.app.ui.theme.nexaTitleEmphasis
 import kotlinx.coroutines.delay
@@ -335,7 +335,9 @@ fun RecipeDetailScreen(
     userPreferencesRepository: UserPreferencesRepository? = null,
     initialUserPrefs: UserPreferencesState = UserPreferencesState(),
     /** Opened from the children's page: the same recipe, in its colours. */
-    isForKids: Boolean = false
+    isForKids: Boolean = false,
+    /** Sends the user's stars to the server; true once it has them. */
+    onSubmitReview: suspend (recipeId: String, rating: Int) -> Boolean = { _, _ -> false }
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -1007,21 +1009,16 @@ fun RecipeDetailScreen(
                             shape = ExpressivePillShape,
                             color = palette.sheet.copy(alpha = 0.94f),
                             shadowElevation = 4.dp,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.weight(1f, fill = false).tipAnchor(AppTip.RECIPE_RATING)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Star,
-                                    contentDescription = null,
-                                    tint = StarGold,
-                                    modifier = Modifier.size(15.dp)
-                                )
+                                RatingStar(16.dp)
                                 Spacer(Modifier.width(5.dp))
                                 Text(
-                                    text = String.format(Locale.FRENCH, "%.1f", recipe.rating),
+                                    text = recipe.ratingLabel,
                                     color = palette.ink,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -2409,7 +2406,8 @@ fun RecipeDetailScreen(
                     RecipeRatingAndNoteSection(
                         recipe = recipe,
                         isDark = isDark,
-                        onInputFocusChanged = { isNoteInputFocused = it }
+                        onInputFocusChanged = { isNoteInputFocused = it },
+                        onSubmitReview = onSubmitReview
                     )
                 }
             }

@@ -1,10 +1,10 @@
 [
   {
-    "title": { "fr": "Un seul appareil à la fois", "en": "One device at a time", "es": "Un solo dispositivo a la vez" },
+    "title": { "fr": "Des notes qui comptent", "en": "Ratings that count", "es": "Notas que cuentan" },
     "text": {
-      "fr": "Votre compte est mieux protégé : s'il s'ouvre sur un autre appareil, il se ferme aussitôt ici et Kokot vous prévient.",
-      "en": "Your account is better protected: if it opens on another device, it closes here right away and Kokot tells you.",
-      "es": "Tu cuenta está mejor protegida: si se abre en otro dispositivo, se cierra aquí al instante y Kokot te avisa."
+      "fr": "La note d'une recette est maintenant la moyenne des avis de la communauté. Donnez vos étoiles : elles comptent pour tous.",
+      "en": "A recipe's rating is now the average of the community's reviews. Give your stars: they count for everyone.",
+      "es": "La nota de una receta es ahora la media de las opiniones de la comunidad. Da tus estrellas: cuentan para todos."
     }
   }
 ]

@@ -1,5 +1,6 @@
 package com.afrocuisto.app.ui.screens.home
 
+import com.afrocuisto.app.ui.components.RatedFacts
 import com.afrocuisto.app.ui.components.AfroSheet
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
@@ -92,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
+import com.afrocuisto.app.data.model.ratingLabel
 import com.afrocuisto.app.data.model.Recipe
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 import com.afrocuisto.app.data.model.compactPrepTime
@@ -1003,8 +1005,9 @@ fun HomeTerroirAtlasSection(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        text = "${recipe.compactPrepTime("15 min")} • ${recipe.difficulty} • ★ ${String.format(Locale.FRANCE, "%.1f", recipe.rating)}",
+                                    RatedFacts(
+                                        facts = "${recipe.compactPrepTime("15 min")} • ${recipe.difficulty} •",
+                                        rating = recipe.ratingLabel,
                                         fontSize = 12.sp,
                                         color = subtitleColor
                                     )
@@ -1158,8 +1161,8 @@ private fun WideRecipeCard(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     WideCardMetric(
-                        iconRes = R.drawable.ic_solar_star_linear,
-                        label = String.format(Locale.FRANCE, "%.1f", recipe.rating)
+                        iconRes = R.drawable.ic_solar_star_bold,
+                        label = recipe.ratingLabel
                     )
                 }
             }

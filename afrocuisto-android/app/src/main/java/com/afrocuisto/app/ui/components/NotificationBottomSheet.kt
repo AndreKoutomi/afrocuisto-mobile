@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.afrocuisto.app.R
+import com.afrocuisto.app.data.model.ratingLabel
 import com.afrocuisto.app.data.model.Recipe
 import com.afrocuisto.app.data.repository.AppNotification
 import com.afrocuisto.app.data.repository.AppNotificationType
@@ -633,8 +634,9 @@ private fun NewRecipeNotificationCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (recipe != null) {
-                        Text(
-                            text = "${recipe.region} • ${recipe.prepTime} • ★ ${recipe.rating}",
+                        RatedFacts(
+                            facts = "${recipe.region} • ${recipe.prepTime} •",
+                            rating = recipe.ratingLabel,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White.copy(alpha = 0.9f)

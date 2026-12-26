@@ -69,7 +69,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -95,16 +94,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -132,6 +127,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import com.afrocuisto.app.ui.components.ProgressiveBlur
+import com.afrocuisto.app.ui.components.deepTone
+import com.afrocuisto.app.ui.components.easedFade
+import com.afrocuisto.app.ui.screens.recipe.rememberDominantDishColor
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.afrocuisto.app.R
@@ -139,6 +138,7 @@ import com.afrocuisto.app.ui.i18n.LocalAppLanguage
 import com.afrocuisto.app.ui.i18n.tr
 import com.afrocuisto.app.ui.i18n.translateCategory
 import com.afrocuisto.app.ui.i18n.translateDifficulty
+import com.afrocuisto.app.data.model.ratingLabel
 import com.afrocuisto.app.data.model.Recipe
 import com.afrocuisto.app.ui.components.AutoFitButtonText
 import com.afrocuisto.app.data.model.compactPrepTime
@@ -1219,38 +1219,25 @@ private fun PortraitDishCarouselCard(
                     .graphicsLayer(block = photoParallax)
             )
 
-            // 2. Liquid-glass progressive blur: light blur ramps in first, heavy blur takes over toward the bottom
-            // Two layers are enough for a continuous ramp, and a third of the GPU work is saved.
-            LiquidGlassBlurLayer(
-                model = imageModel,
-                blurRadius = 9.dp,
-                fadeStart = 0.50f,
-                fadeFull = 0.64f,
-                photoParallax = photoParallax
-            )
-            LiquidGlassBlurLayer(
-                model = imageModel,
-                blurRadius = 28.dp,
-                fadeStart = 0.60f,
-                fadeFull = 0.80f,
-                photoParallax = photoParallax
-            )
+            // 2. Blur that grows continuously toward the bottom
+            ProgressiveBlur {
+                RecipeImageOrSkeleton(
+                    model = imageModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    iconSize = 36.dp,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(block = photoParallax)
+                )
+            }
 
-            // 3. Glass depth: smooth dark tint confined to the lower text zone (no white wash, no lines)
+            // 3. Shade in the colour of the dish, behind the text only
+            val shade = deepTone(rememberDominantDishColor(recipe.image))
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Transparent,
-                                0.48f to Color.Transparent,
-                                0.66f to Color.Black.copy(alpha = 0.26f),
-                                0.84f to Color.Black.copy(alpha = 0.44f),
-                                1.0f to Color.Black.copy(alpha = 0.56f)
-                            )
-                        )
-                    )
+                    .background(Brush.verticalGradient(colorStops = easedFade(0.40f, 0.80f, shade.copy(alpha = 0.68f))))
             )
 
             // 4. Top-right heart
@@ -1328,46 +1315,6 @@ private fun PortraitDishCarouselCard(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun LiquidGlassBlurLayer(
-    model: Any?,
-    blurRadius: androidx.compose.ui.unit.Dp,
-    fadeStart: Float,
-    fadeFull: Float,
-    photoParallax: GraphicsLayerScope.() -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.Transparent,
-                            fadeStart to Color.Transparent,
-                            (fadeStart + fadeFull) / 2f to Color.Black.copy(alpha = 0.6f),
-                            fadeFull to Color.Black
-                        )
-                    ),
-                    blendMode = BlendMode.DstIn
-                )
-            }
-            .blur(blurRadius)
-    ) {
-        RecipeImageOrSkeleton(
-            model = model,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            iconSize = 36.dp,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer(block = photoParallax)
-        )
     }
 }
 
@@ -1527,7 +1474,7 @@ fun SunRecipeCard(
     val bodyColor = if (isDark) colorScheme.onSurfaceVariant else Color(0xFF1E1E2D)
     val ratingPillBg = if (isDark) colorScheme.surfaceContainerHighest else Color(0xFF000000)
 
-    val ratingFormatted = String.format(Locale.FRANCE, "%.1f", recipe.rating)
+    val ratingFormatted = recipe.ratingLabel
     val shortCat = recipe.category.substringBefore(" &").ifBlank { "Plat" }
     val originText = if (recipe.region.isNotBlank()) "${recipe.region} | $shortCat" else shortCat
     val descriptionText = recipe.description?.takeIf { it.isNotBlank() }
@@ -1646,7 +1593,8 @@ fun SunRecipeCard(
                 )
                 ProductCardMetricPill(
                     backgroundColor = ratingPillBg,
-                    iconRes = R.drawable.ic_solar_star_linear,
+                    iconRes = R.drawable.ic_solar_star_bold,
+                    iconTint = Color.Unspecified,
                     label = ratingFormatted
                 )
             }
@@ -1659,7 +1607,8 @@ private fun ProductCardMetricPill(
     backgroundColor: Color,
     iconRes: Int,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconTint: Color = Color.White
 ) {
     Surface(
         modifier = modifier.height(26.dp),
@@ -1674,8 +1623,8 @@ private fun ProductCardMetricPill(
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(12.dp)
+                tint = iconTint,
+                modifier = Modifier.size(13.dp)
             )
             Text(
                 text = label,

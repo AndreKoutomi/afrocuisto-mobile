@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -34,12 +35,16 @@ import androidx.compose.ui.unit.dp
 import com.afrocuisto.app.R
 import com.afrocuisto.app.ui.theme.AfroOrange
 import com.afrocuisto.app.ui.theme.LikeRed
+import com.afrocuisto.app.ui.theme.isAfroDarkTheme
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val HeartInk = Color(0xFF3A2A30)
+
 /**
+ * White disc on light, dark disc on dark, so that the heart reads on any photo.
  * Unified Like / Favorite button shared across all cards and screens:
  * - Multi-stage elastic spring pop + joyful micro-tilt when liked
  * - Radial shockwave ring + 6-spark particle burst on false -> true transition
@@ -54,6 +59,7 @@ fun ProductLikeButton(
     iconSize: Dp = 16.dp
 ) {
     val haptics = rememberAfroHaptics()
+    val isDark = isAfroDarkTheme()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -159,8 +165,9 @@ fun ProductLikeButton(
                     scaleX = pressScale * popScale.value
                     scaleY = pressScale * popScale.value
                 }
+                .shadow(if (isDark) 0.dp else 3.dp, CircleShape)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.50f))
+                .background(if (isDark) Color(0xE61F191C) else Color.White)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null
@@ -175,7 +182,7 @@ fun ProductLikeButton(
                     id = if (isLiked) R.drawable.ic_solar_heart_liked else R.drawable.ic_solar_heart_linear
                 ),
                 contentDescription = "Favori",
-                tint = Color.Unspecified,
+                tint = if (isLiked || isDark) Color.Unspecified else HeartInk,
                 modifier = Modifier
                     .size(iconSize)
                     .graphicsLayer {
